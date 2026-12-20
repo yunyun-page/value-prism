@@ -20,7 +20,7 @@ import {
 import { QuickSearchModal } from './QuickSearchModal';
 import { useQuickSearch } from './useQuickSearch';
 import { AnchorRibbon } from './AnchorRibbon';
-import { GlobalHeader, RibbonStrip, type ShellChromeState } from './ShellChrome';
+import { GlobalHeader, type ShellChromeState } from './ShellChrome';
 
 /**
  * One global navigation bar (the Pulse header form, sticky on every route)
@@ -230,72 +230,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     </div>
   ) : null;
 
-  const mainPy6 = (
-    <main className="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-6">{children}</main>
-  );
-  const mainPy5 = (
-    <main className="flex-1 max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5">{children}</main>
+  const mainContent = (
+    <main className="flex-1 min-h-[70vh] max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5">
+      {children}
+    </main>
   );
 
-  let shell: ReactNode;
-  switch (variant) {
-    case 'screener':
-    case 'compare':
-    case 'stocks':
-    case 'etfs':
-      shell = (
-        <div data-shell={variant} className="min-h-screen flex flex-col" style={shellStyle}>
-          {globalHeader}
-          <AnchorRibbon variant="standalone" />
-          {authBanner}
-          {mainPy6}
-          <ComplianceFooter />
-        </div>
-      );
-      break;
-    case 'etf-detail':
-      shell = (
-        <div data-shell="etf-detail" className="min-h-screen flex flex-col" style={shellStyle}>
-          {globalHeader}
-          <RibbonStrip variant="inline" />
-          {authBanner}
-          {mainPy5}
-          <ComplianceFooter />
-        </div>
-      );
-      break;
-    case 'wire':
-      shell = (
-        <div data-shell="wire" className="min-h-screen flex flex-col" style={shellStyle}>
-          {globalHeader}
-          <RibbonStrip variant="inline-compact" xlOnly />
-          {authBanner}
-          {mainPy6}
-          <ComplianceFooter />
-        </div>
-      );
-      break;
-    case 'sync':
-      shell = (
-        <div data-shell="sync" className="min-h-screen flex flex-col" style={shellStyle}>
-          {globalHeader}
-          <RibbonStrip variant="inline-xs" />
-          {authBanner}
-          {mainPy6}
-          <ComplianceFooter />
-        </div>
-      );
-      break;
-    default:
-      shell = (
-        <div data-shell="pulse" className="min-h-screen flex flex-col" style={shellStyle}>
-          {globalHeader}
-          {authBanner}
-          {mainPy5}
-          <ComplianceFooter />
-        </div>
-      );
-  }
+  const shell: ReactNode = (
+    <div data-shell={variant} className="min-h-screen flex flex-col" style={shellStyle}>
+      {globalHeader}
+      {variant !== 'pulse' && <AnchorRibbon variant="standalone" />}
+      {authBanner}
+      {mainContent}
+      <ComplianceFooter />
+    </div>
+  );
 
   return (
     <>

@@ -5,8 +5,9 @@ import type { ThemeMode } from '@/client/lib/theme';
 import { AnchorRibbon } from './AnchorRibbon';
 
 /**
- * Global header chrome: one sticky global navigation bar (Pulse form) on every
- * route, with per-route anchor-ETF ribbon strips below it.
+ * Global header chrome: Option B single-row sticky navigation bar on desktop
+ * (`lg+`, 56px) with a responsive horizontal-scroll menu row on tablet/mobile.
+ * No backdrop blur, no gradients, uniform nav font weight so neighbours never shift.
  */
 
 export interface ShellNavItem {
@@ -30,7 +31,7 @@ export interface ShellChromeState {
   readonly onToggleTheme: () => void;
 }
 
-/** Faceted prism brand mark, blue facets (Pulse hero + lockup headers). */
+/** Faceted prism brand mark, blue facets. */
 export function PrismMarkBlue({
   className,
   attrSize = 32,
@@ -56,7 +57,7 @@ export function PrismMarkBlue({
   );
 }
 
-/** Faceted prism brand mark, monochrome zinc facets (sync mobile header). */
+/** Faceted prism brand mark, monochrome zinc facets. */
 export function PrismMarkMono({
   className,
   onDark = false,
@@ -102,10 +103,10 @@ export function HubMark({
   );
 }
 
-/** Dual-logo lockup used by the compare/stocks/etfs headers in Stitch. */
+/** Dual-logo lockup leading the global header. */
 export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
   return (
-    <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 select-none [-webkit-user-drag:none]">
+    <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 select-none [-webkit-user-drag:none]">
       <a
         href="https://yunyun.page"
         aria-label="윤윤 서비스 허브로 이동"
@@ -126,11 +127,11 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
       <Link
         to="/"
         draggable={false}
-        className="flex items-center gap-1.5 sm:gap-3 min-w-0 select-none [-webkit-user-drag:none]"
+        className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 select-none [-webkit-user-drag:none]"
       >
         <PrismMarkBlue className="block w-7 h-7 sm:w-8 sm:h-8 shrink-0 select-none [-webkit-user-drag:none]" />
         <span
-          className="text-[15px] sm:text-lg font-bold tracking-tight whitespace-nowrap"
+          className="text-[15px] sm:text-[17px] font-bold tracking-tight whitespace-nowrap"
           style={{ color: 'var(--ink-primary)' }}
         >
           Value Prism
@@ -144,7 +145,7 @@ export interface HeaderUtilitiesProps {
   readonly chrome: ShellChromeState;
 }
 
-/** Global header utilities: search pill, tier pill, locale and theme toggles. */
+/** Global header utilities: compact h-8 search pill, tier pill, locale and theme toggles. */
 export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
   const {
     theme,
@@ -166,13 +167,13 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
   const tierTitle = 'Cycle demo session tier: Guest → Free (5/day) → Pro (50/day)';
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <button
         ref={searchTriggerRef}
         type="button"
         aria-haspopup="dialog"
         onClick={onOpenSearch}
-        className="inline-flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg border text-sm cursor-pointer whitespace-nowrap transition-colors"
+        className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-hover)]"
         style={{
           background: 'var(--bg-surface-subtle)',
           borderColor: 'var(--border-default)',
@@ -180,10 +181,10 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         }}
         aria-label="Open quick equity search"
       >
-        <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span className="hidden sm:inline whitespace-nowrap">{searchLabel}</span>
         <kbd
-          className="hidden sm:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded border whitespace-nowrap"
+          className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded border whitespace-nowrap leading-none"
           style={{
             background: 'var(--bg-surface)',
             borderColor: 'var(--border-default)',
@@ -196,8 +197,13 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onCycleTier}
-        className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:opacity-80"
-        style={{ ...boxStyle, color: tierActive ? 'var(--accent-blue)' : 'var(--ink-secondary)' }}
+        className="inline-flex items-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-subtle)]"
+        style={{
+          ...boxStyle,
+          color: tierActive ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+          borderColor: tierActive ? 'var(--accent-blue-border)' : 'var(--border-default)',
+          background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
+        }}
         title={tierTitle}
       >
         <UserCheck className="hidden sm:inline w-3.5 h-3.5" aria-hidden="true" />
@@ -207,7 +213,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleLocale}
         aria-label="Toggle UI language between English and Korean"
-        className="inline-flex items-center justify-center h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
+        className="inline-flex items-center justify-center h-8 px-2 sm:px-2.5 rounded-md border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
         style={boxStyle}
       >
         <span>{locale === 'en' ? 'EN' : 'KO'}</span>
@@ -216,7 +222,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleTheme}
         aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-        className="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg border cursor-pointer transition-colors"
+        className="inline-flex items-center justify-center w-8 h-8 rounded-md border cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
         style={boxStyle}
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -225,36 +231,48 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
   );
 }
 
+const navLinkClassName =
+  'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors hover:bg-[var(--bg-surface-subtle)]';
+
+const getNavLinkStyle = ({ isActive }: { isActive: boolean }) =>
+  isActive
+    ? {
+        background: 'var(--accent-blue-soft)',
+        color: 'var(--accent-blue-ink)',
+        borderColor: 'var(--accent-blue-border)',
+      }
+    : {
+        color: 'var(--ink-secondary)',
+        borderColor: 'transparent',
+      };
+
 export interface TopNavProps {
   readonly chrome: ShellChromeState;
 }
 
 /**
- * Global main navigation: a top menu row directly under the header row,
- * sticky together with the global header on every route.
+ * Secondary horizontal-scroll navigation row shown below the header bar on
+ * viewports smaller than `lg` (tablet/mobile). Desktop (`lg+`) renders the
+ * same links inline inside the single 56px GlobalHeader row.
  */
 export function TopNav({ chrome }: TopNavProps) {
-  const activeStyle = { background: 'var(--accent-blue-soft)', color: 'var(--accent-blue)' };
-
   return (
     <nav
       aria-label="Main navigation"
-      className="border-t"
+      className="lg:hidden border-t"
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-11 flex items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-10 flex items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none">
         {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             title={label}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-8 rounded-lg text-sm font-medium whitespace-nowrap shrink-0 transition-colors hover:bg-[var(--bg-surface-hover)]"
-            style={({ isActive }) =>
-              isActive ? activeStyle : { color: 'var(--ink-secondary)' }
-            }
+            className={navLinkClassName}
+            style={getNavLinkStyle}
           >
-            <Icon className="w-4 h-4" aria-hidden="true" />
+            <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{label}</span>
           </NavLink>
         ))}
@@ -268,19 +286,37 @@ export interface GlobalHeaderProps {
 }
 
 /**
- * Global navigation bar (Pulse form) pinned sticky to the top on every route:
- * brand lockup + utilities row, then the top menu row. Each routed page owns
- * its own `<h1>` inside `<main>`.
+ * Unified sticky global header (Option B Precision Research Workstation):
+ * - Desktop (`lg+`): single 56px row (lockup + inline nav + utilities).
+ * - Tablet/Mobile (`<lg`): 56px lockup/utilities row + 40px scrollable nav row.
  */
 export function GlobalHeader({ chrome }: GlobalHeaderProps) {
   return (
     <header
-      className="sticky top-0 z-40 border-b backdrop-blur-sm"
+      className="sticky top-0 z-40 border-b"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
     >
       <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-4 xl:gap-6 min-w-0">
           <BrandLockup theme={chrome.theme} />
+          <nav
+            aria-label="Main navigation"
+            className="hidden lg:flex items-center gap-1 min-w-0"
+          >
+            {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                title={label}
+                className={navLinkClassName}
+                style={getNavLinkStyle}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </nav>
         </div>
         <HeaderUtilities chrome={chrome} />
       </div>
@@ -290,20 +326,15 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
 }
 
 export interface RibbonStripProps {
-  readonly variant: 'inline' | 'inline-compact' | 'inline-xs';
+  readonly variant?: 'inline' | 'inline-compact' | 'inline-xs';
   readonly xlOnly?: boolean;
 }
 
-/** Anchor-ETF ribbon strip directly under the global header (scrolls away). */
-export function RibbonStrip({ variant, xlOnly = false }: RibbonStripProps) {
+/** Anchor-ETF ribbon strip directly under the global header (unified 36px height). */
+export function RibbonStrip({ xlOnly = false }: RibbonStripProps) {
   return (
-    <div
-      className={`border-b ${xlOnly ? 'hidden xl:block' : ''}`}
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
-    >
-      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 h-12 flex items-center min-w-0">
-        <AnchorRibbon variant={variant} />
-      </div>
+    <div className={xlOnly ? 'hidden xl:block' : ''}>
+      <AnchorRibbon variant="standalone" />
     </div>
   );
 }

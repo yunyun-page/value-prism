@@ -7,17 +7,14 @@ interface SessionClocksProps {
 }
 
 /**
- * One-line session status bar (compressed from the previous card grid):
- * city + local time + OPEN/CLOSED state on a single row so the universe
- * map starts higher on the first screen.
+ * Compact session-clock segment inside the unified Pulse Command Status Bar.
  */
 export function SessionClocks({ sessions }: SessionClocksProps) {
   const { t } = useI18n();
 
   return (
     <section
-      className="lg:col-span-6 rounded-xl border px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
+      className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 min-w-0"
       aria-label={t('pulse.sessions')}
     >
       <span className="inline-flex items-center gap-1.5 shrink-0">
@@ -32,18 +29,18 @@ export function SessionClocks({ sessions }: SessionClocksProps) {
           <span key={ex.mic} className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${ex.label} · ${ex.status}`}>
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
-              style={{ background: isOpen ? 'var(--positive)' : 'var(--border-default)' }}
+              style={{ background: isOpen ? 'var(--positive)' : 'var(--ink-muted)', opacity: isOpen ? 1 : 0.45 }}
               aria-hidden="true"
             />
-            <span className="text-xs font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <span className="text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
               {ex.city}
             </span>
-            <span className="text-[11px] font-mono-num tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+            <span className="text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
               {ex.label} {ex.localTime}
             </span>
             <span
               className="text-[10px] font-bold tracking-wide"
-              style={{ color: isOpen ? 'var(--positive-ink)' : 'var(--ink-muted)' }}
+              style={{ color: isOpen ? 'var(--positive)' : 'var(--ink-muted)' }}
             >
               {ex.status}
             </span>

@@ -11,20 +11,11 @@ interface KpiStatStripProps {
   topYielder?: ScreenerRow;
 }
 
-const cardStyle = {
-  background: 'var(--bg-surface)',
-  borderColor: 'var(--border-default)',
-  boxShadow: 'var(--shadow-card)',
-} as const;
-
 const labelStyle = { color: 'var(--ink-muted)' } as const;
 
 /**
- * 4-column KPI stat strip (Stitch "Command Center" redesign): anchor-ETF
- * breadth (replaces the old shell ticker ribbon on Pulse), top 1D gainer /
- * decliner, and the highest shareholder yielder. The three leader cards
- * come from usePulse's derived lists; breadth reuses the anchor-ETF
- * endpoint the ribbon previously consumed in AppShell.
+ * Compact 4-column KPI stat strip (Option B Precision Research Workstation):
+ * anchor-ETF breadth + top 1D gainer / decliner + highest shareholder yield.
  */
 export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStripProps) {
   const { t } = useI18n();
@@ -51,26 +42,26 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
       label: t('pulse.topYielders'),
       row: topYielder,
       metric: topYielder ? `${topYielder.shareholderYieldPct.toFixed(2)}%` : '—',
-      metricColor: 'var(--positive)',
+      metricColor: 'var(--accent-blue)',
     },
   ];
 
   return (
-    <section aria-label={t('pulse.kpiSectionLabel')} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <section aria-label={t('pulse.kpiSectionLabel')} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
       {/* KPI 1: Anchor ETF Breadth */}
-      <div className="rounded-xl border p-4 flex flex-col justify-between gap-2" style={cardStyle}>
+      <div className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider min-w-0 leading-tight" style={labelStyle}>
             {t('pulse.kpiBreadth')}
           </span>
           <span
-            className="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap"
+            className="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded shrink-0 whitespace-nowrap"
             style={{ background: 'var(--positive-soft)', color: 'var(--positive-ink)' }}
           >
             {etfs.length > 0 ? `${upCount}/7 ${t('pulse.kpiUp')}` : '—'}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
           {etfs.map((etf) => {
             const pos = etf.dayChangePct >= 0;
             return (
@@ -78,7 +69,7 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
                 key={etf.ticker}
                 to={`/etfs/${etf.ticker}`}
                 title={`${etf.ticker} · $${etf.priceUsd.toFixed(2)} · ${formatPct(etf.dayChangePct)} · P/E ${etf.weightedPe.toFixed(1)}x`}
-                className="inline-flex items-center justify-between gap-1 hover:opacity-80 min-w-0"
+                className="inline-flex items-center justify-between gap-1 px-1.5 py-0.5 rounded vp-row-hover transition-colors min-w-0"
               >
                 <span className="font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
                   {etf.ticker}
@@ -101,16 +92,19 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
           <Link
             key={leader.label}
             to={`/stocks/${leader.row.shareClassFigi}`}
-            className="rounded-xl border p-4 flex flex-col justify-between gap-2 hover:opacity-90 transition-opacity"
-            style={cardStyle}
+            className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between gap-2 transition-colors hover:border-[var(--accent-blue-border)]"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider min-w-0 leading-tight" style={labelStyle}>
                 {leader.label}
               </span>
               <span
-                className="font-mono-num text-xs font-bold px-2 py-0.5 rounded shrink-0 whitespace-nowrap"
-                style={{ background: 'var(--accent-blue-soft)', color: 'var(--accent-blue)' }}
+                className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap"
+                style={{
+                  background: 'var(--accent-blue-soft)',
+                  borderColor: 'var(--accent-blue-border)',
+                  color: 'var(--accent-blue-ink)',
+                }}
               >
                 {leader.row.primaryListing.localTicker} · {leader.row.countryCode}
               </span>
@@ -120,13 +114,16 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
                 {leader.row.name}
               </span>
               <span
-                className="font-mono-num text-xl font-extrabold shrink-0 whitespace-nowrap"
+                className="font-mono-num text-xl font-bold shrink-0 whitespace-nowrap tracking-tight"
                 style={{ color: leader.metricColor }}
               >
                 {leader.metric}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[11px] pt-1 border-t" style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}>
+            <div
+              className="flex items-center justify-between gap-2 text-[11px] pt-1.5 border-t"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}
+            >
               <span className="truncate">
                 {t(`sector.${leader.row.gicsSector}`) === `sector.${leader.row.gicsSector}`
                   ? leader.row.gicsSector
@@ -138,11 +135,11 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
             </div>
           </Link>
         ) : (
-          <div key={leader.label} className="rounded-xl border p-4 flex flex-col justify-between" style={cardStyle}>
+          <div key={leader.label} className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider" style={labelStyle}>
               {leader.label}
             </span>
-            <div className="mt-2 font-mono-num text-xl font-extrabold" style={labelStyle}>
+            <div className="mt-2 font-mono-num text-xl font-bold" style={labelStyle}>
               —
             </div>
           </div>

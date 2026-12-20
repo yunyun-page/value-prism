@@ -7,18 +7,21 @@ interface FxStripProps {
   fx: NonNullable<PulseResponse['fx']>;
 }
 
+/**
+ * Compact ECB FX segment inside the unified Pulse Command Status Bar.
+ */
 export function FxStrip({ fx }: FxStripProps) {
   const { t } = useI18n();
 
   return (
     <section
-      className="lg:col-span-6 rounded-xl border px-4 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
+      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0 pt-2 border-t lg:pt-0 lg:border-t-0 lg:border-l lg:pl-4"
+      style={{ borderColor: 'var(--border-default)' }}
     >
-      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider shrink-0" style={{ color: 'var(--ink-secondary)' }}>
         <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
         <span>{t('pulse.fxStrip')}</span>
-        <span className="font-mono-num tabular-nums font-normal text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+        <span className="font-mono-num font-normal text-[11px]" style={{ color: 'var(--ink-muted)' }}>
           ({fx.asOfDate})
         </span>
       </div>
@@ -30,7 +33,7 @@ export function FxStrip({ fx }: FxStripProps) {
             <span
               key={ccy}
               className="px-1.5 py-0.5 rounded border whitespace-nowrap"
-              style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-primary)' }}
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
             >
               <span style={{ color: 'var(--ink-muted)' }}>USD/{ccy} </span>
               <strong>{rate >= 50 ? rate.toFixed(1) : rate.toFixed(3)}</strong>

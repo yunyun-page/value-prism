@@ -6,7 +6,7 @@ import { useI18n } from '@/client/lib/i18n';
 export function PageSkeleton({ blocks = 2 }: { blocks?: 1 | 2 | 3 }) {
   const heights = ['h-16', 'h-80', 'h-64'];
   return (
-    <div className="space-y-4 animate-pulse" aria-hidden="true">
+    <div className="space-y-4 animate-pulse min-h-[60vh]" aria-hidden="true">
       {Array.from({ length: blocks }).map((_, i) => (
         <div
           key={i}

@@ -11,9 +11,8 @@ import { RecentFilings } from './components/RecentFilings';
 import { SessionClocks } from './components/SessionClocks';
 
 /**
- * Pulse (home) feature composition root. Data/derived lists live in usePulse;
- * ValueTreemap stays a shared chart component (also used with pulse data only
- * via this page, but kept in components/charts with the other chart primitives).
+ * Pulse (home) feature composition root — Option B Precision Research Workstation
+ * (Light) + Option C Obsidian Quantitative Terminal (Dark).
  */
 export function PulsePage() {
   const { t } = useI18n();
@@ -40,9 +39,15 @@ export function PulsePage() {
           <PageSkeleton />
         )
       ) : (
-        <div className="space-y-5">
-          {/* Integrated Exchange Sessions & ECB FX Reference Rates Strips */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div className="space-y-4">
+          {/* Integrated Command Status Bar: Exchange Sessions + ECB FX Reference Rates */}
+          <div
+            className="rounded-lg border px-3.5 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4"
+            style={{
+              background: 'var(--bg-surface-subtle)',
+              borderColor: 'var(--border-default)',
+            }}
+          >
             <SessionClocks sessions={data.exchangeSessions} />
             {data.fx && <FxStrip fx={data.fx} />}
           </div>
@@ -50,16 +55,16 @@ export function PulsePage() {
           {/* KPI Stat Strip: anchor-ETF breadth + 1D leaders + top yielder */}
           <KpiStatStrip topGainer={topGainers[0]} topDecliner={topDecliners[0]} topYielder={topYielders[0]} />
 
-          {/* Main Grid: Treemap (left) + Daily Gemini 4 Rotation Brief (right) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-            <div className="xl:col-span-8">
+          {/* Primary Focal Workspace: Treemap (8-col) + AI Rotation Brief (4-col) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+            <div className="xl:col-span-8 flex flex-col">
               <ValueTreemap securities={data.treemapSecurities} />
             </div>
 
             <BriefingCard briefing={data.briefing} />
           </div>
 
-          {/* Market Movers & Value Leaders */}
+          {/* Market Movers & Value Leaders Matrix */}
           <MoversGrid
             topGainers={topGainers}
             topDecliners={topDecliners}
@@ -68,7 +73,7 @@ export function PulsePage() {
           />
 
           {/* Bottom Row: High-Signal Catalyst Wire + Primary Filings */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <CatalystWire
               filteredWire={filteredWire}
               catalystFilter={catalystFilter}

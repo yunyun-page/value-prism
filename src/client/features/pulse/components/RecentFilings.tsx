@@ -12,13 +12,10 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
   const { t } = useI18n();
 
   return (
-    <section
-      className="lg:col-span-4 rounded-xl border p-5"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="lg:col-span-4 vp-card rounded-lg overflow-hidden">
       <div
-        className="flex items-center justify-between mb-4 pb-3 border-b"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="flex items-center justify-between px-4 py-3 border-b"
+        style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}
       >
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--ink-muted)' }}>
@@ -37,9 +34,13 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
       </div>
 
       <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-        {filings.length === 0 && <EmptyState message={t('common.empty')} compact />}
+        {filings.length === 0 && (
+          <div className="px-4 py-6">
+            <EmptyState message={t('common.empty')} compact />
+          </div>
+        )}
         {filings.map((f) => (
-          <div key={f.id} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
+          <div key={f.id} className="px-4 py-3 space-y-1.5 vp-row-hover transition-colors">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-mono-num font-bold" style={{ color: 'var(--accent-blue)' }}>
                 {f.regime.replace('_', ' ')} · {f.docCode}
@@ -52,7 +53,7 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
                 {f.primaryTicker}
               </Link>
             </div>
-            <div className="text-sm font-semibold leading-snug" style={{ color: 'var(--ink-primary)' }}>
+            <div className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--ink-primary)' }}>
               {f.title}
             </div>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>

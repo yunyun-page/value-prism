@@ -1,6 +1,5 @@
 import { Globe2, Layers } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
-import { useTheme } from '@/client/lib/theme';
 import type { EtfDetailResponse } from '../etfDetail.types';
 
 interface ExposureBreakdownsProps {
@@ -10,18 +9,12 @@ interface ExposureBreakdownsProps {
 
 export function ExposureBreakdowns({ sectorBreakdown, countryBreakdown }: ExposureBreakdownsProps) {
   const { t } = useI18n();
-  const { theme } = useTheme();
-  // Stitch screens: sector bars in charcoal, country bars in #3F3F46 (light) / #A1A1AA (dark).
-  const countryBar = theme === 'dark' ? '#A1A1AA' : '#3F3F46';
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <section
-        className="rounded-xl border p-5 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
-        <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4" style={{ color: 'var(--accent-charcoal)' }} aria-hidden="true" />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <section className="vp-card rounded-lg p-4 space-y-3">
+        <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+          <Layers className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
           <h2 className="text-sm font-bold">{t('etfDetail.sectorAllocation')}</h2>
         </div>
         <div className="space-y-2.5">
@@ -32,19 +25,16 @@ export function ExposureBreakdowns({ sectorBreakdown, countryBreakdown }: Exposu
                 <span className="font-mono-num font-bold">{s.weightPct.toFixed(1)}%</span>
               </div>
               <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
-                <div className="h-full rounded-full" style={{ width: `${Math.min(100, s.weightPct)}%`, background: 'var(--accent-charcoal)' }} />
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, s.weightPct)}%`, background: 'var(--accent-blue)' }} />
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      <section
-        className="rounded-xl border p-5 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
-        <div className="flex items-center gap-2">
-          <Globe2 className="w-4 h-4" style={{ color: 'var(--accent-charcoal)' }} aria-hidden="true" />
+      <section className="vp-card rounded-lg p-4 space-y-3">
+        <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+          <Globe2 className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
           <h2 className="text-sm font-bold">{t('etfDetail.countryExposure')} ({countryBreakdown.length} {t('etfDetail.markets')})</h2>
         </div>
         <div className="space-y-2.5">
@@ -58,7 +48,7 @@ export function ExposureBreakdowns({ sectorBreakdown, countryBreakdown }: Exposu
                 <span className="font-mono-num font-bold">{c.weightPct.toFixed(1)}%</span>
               </div>
               <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
-                <div className="h-full rounded-full" style={{ width: `${Math.min(100, c.weightPct)}%`, background: countryBar }} />
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, c.weightPct)}%`, background: 'var(--ink-secondary)' }} />
               </div>
             </div>
           ))}

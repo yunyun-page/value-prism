@@ -11,11 +11,10 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
   const { t } = useI18n();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  // Stitch screens render every percentile bar and the radar polygon in
-  // monochrome ink (#18181B in light; inverted to zinc-100 in dark).
-  const barColor = isDark ? '#F4F4F5' : '#18181B';
-  const radarFill = isDark ? 'rgba(244,244,245,0.12)' : 'rgba(24,24,27,0.12)';
-  const radarStroke = isDark ? '#F4F4F5' : '#18181B';
+  // Unified design system: Prism Blue for quantitative factor radar & bars.
+  const barColor = 'var(--accent-blue)';
+  const radarFill = isDark ? 'rgba(96, 165, 250, 0.18)' : 'rgba(29, 78, 216, 0.14)';
+  const radarStroke = isDark ? '#60A5FA' : '#1D4ED8';
 
   if (!factorPercentiles) return null;
 

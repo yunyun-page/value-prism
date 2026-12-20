@@ -15,16 +15,18 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
   const { t } = useI18n();
 
   return (
-    <section className="space-y-3">
-      <div>
-        <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-          {t('pulse.moversEyebrow')}
+    <section className="space-y-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+            {t('pulse.moversEyebrow')}
+          </div>
+          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+            {t('pulse.moversTitle')}
+          </h2>
         </div>
-        <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
-          {t('pulse.moversTitle')}
-        </h2>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         {[
           {
             title: t('pulse.topGainers'),
@@ -61,24 +63,24 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div
-              key={card.title}
-              className="rounded-xl border p-4 space-y-2.5"
-              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-            >
+            <div key={card.title} className="vp-card rounded-lg overflow-hidden">
               <div
-                className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider pb-2 border-b"
-                style={{ color: 'var(--ink-secondary)', borderColor: 'var(--border-subtle)' }}
+                className="flex items-center gap-1.5 px-3.5 py-2 border-b text-[11px] font-bold uppercase tracking-wider"
+                style={{
+                  background: 'var(--bg-surface-subtle)',
+                  color: 'var(--ink-secondary)',
+                  borderColor: 'var(--border-subtle)',
+                }}
               >
-                <Icon className="w-3.5 h-3.5" style={{ color: card.accent }} aria-hidden="true" />
-                <span>{card.title}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: card.accent }} aria-hidden="true" />
+                <span className="truncate">{card.title}</span>
               </div>
               <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
                 {card.items.map((s) => (
                   <Link
                     key={s.shareClassFigi}
                     to={`/stocks/${s.shareClassFigi}`}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2 text-xs hover:opacity-85"
+                    className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs vp-row-hover transition-colors"
                   >
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">
                       <span className="font-mono-num font-bold shrink-0" style={{ color: 'var(--accent-blue)' }}>

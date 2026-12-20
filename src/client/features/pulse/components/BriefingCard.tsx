@@ -7,12 +7,6 @@ interface BriefingCardProps {
   briefing: DailyBriefing;
 }
 
-/**
- * Exact-match Korean renderings for the templated briefing strings (live
- * Gemini summaries are free-form English and pass through untranslated;
- * the briefing title and session notes are fixed templates, so they always
- * localize when the UI locale is KO).
- */
 const KO_BRIEFING_TEXT: Record<string, string> = {
   'Global Developed Value Rotation Brief — Tokyo → Europe → North America':
     '글로벌 선진 가치주 로테이션 브리핑 — 도쿄 → 유럽 → 북미',
@@ -37,58 +31,80 @@ const KO_REGION_LABELS: Record<string, string> = {
   'North America': '북미',
 };
 
+/**
+ * Dedicated AI Indigo synthesis module (Option B Light white+indigo frame /
+ * Option C Dark indigo-obsidian frame) clearly separating Gemini synthesis
+ * from factual market data with EU AI Act Art. 50 provenance.
+ */
 export function BriefingCard({ briefing }: BriefingCardProps) {
   const { locale, t } = useI18n();
   const localize = (text: string) => (locale === 'ko' ? (KO_BRIEFING_TEXT[text] ?? text) : text);
   const regionLabel = (region: string) => (locale === 'ko' ? (KO_REGION_LABELS[region] ?? region) : region);
 
   return (
-    <aside
-      className="xl:col-span-4 rounded-xl border p-5 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <aside className="xl:col-span-4 vp-card-ai rounded-lg overflow-hidden flex flex-col justify-between">
       <div>
-        <div className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--accent-ai)' }}>
-          {t('pulse.briefing')}
+        <div className="vp-ai-header px-4 py-3.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <AiProvenanceBadge provenance={briefing.aiProvenance} />
+            <span className="text-[11px] font-mono-num font-medium opacity-85">
+              EU AI Act Art. 50
+            </span>
+          </div>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--accent-ai)' }}>
+              {t('pulse.briefing')}
+            </div>
+            <h2 className="text-[15px] font-bold leading-snug" style={{ color: 'var(--ink-primary)' }}>
+              {localize(briefing.title)}
+            </h2>
+            <div className="text-[11px] font-mono-num mt-1" style={{ color: 'var(--ink-muted)' }}>
+              Gemini Brief · {briefing.asOfDate}
+            </div>
+          </div>
         </div>
-        <h2 className="text-base font-bold leading-snug" style={{ color: 'var(--ink-primary)' }}>
-          {localize(briefing.title)}
-        </h2>
-        {/* AI disclosure lives in the meta line under the title (EU AI Act Art. 50
-            badge kept, just no longer squeezed beside the heading). */}
-        <div className="flex flex-wrap items-center gap-2 mt-2">
-          <span className="text-[11px] font-mono-num tabular-nums" style={{ color: 'var(--ink-muted)' }}>
-            Gemini Brief · {briefing.asOfDate}
-          </span>
-          <AiProvenanceBadge provenance={briefing.aiProvenance} />
+
+        <div className="p-4 space-y-4">
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            {localize(briefing.summary)}
+          </p>
+
+          <ul className="space-y-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            {briefing.keyTakeaways.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <TrendingUp className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-ai)' }} aria-hidden="true" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
-      <p className="text-sm leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-        {localize(briefing.summary)}
-      </p>
-
-      <ul className="space-y-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-        {briefing.keyTakeaways.map((item) => (
-          <li key={item} className="flex items-start gap-2">
-            <TrendingUp className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="pt-3 border-t space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-        <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+      <div className="px-4 pb-4 space-y-2">
+        <div
+          className="text-[11px] font-bold uppercase tracking-wider pt-3 border-t"
+          style={{ borderColor: 'var(--accent-ai-border)', color: 'var(--accent-ai)' }}
+        >
           {t('pulse.sessionHandoff')}
         </div>
-        {briefing.sessionHighlights.map((s) => (
-          <p key={s.region} className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-            <span className="font-bold mr-1.5 whitespace-nowrap" style={{ color: 'var(--ink-primary)' }}>
-              {regionLabel(s.region)}:
-            </span>
-            {localize(s.note)}
-          </p>
-        ))}
+        <div className="space-y-1.5">
+          {briefing.sessionHighlights.map((s) => (
+            <div
+              key={s.region}
+              className="rounded-md border px-2.5 py-2 text-xs leading-relaxed"
+              style={{
+                background: 'var(--bg-surface-subtle)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--ink-secondary)',
+              }}
+            >
+              <span className="font-bold mr-1.5 whitespace-nowrap" style={{ color: 'var(--ink-primary)' }}>
+                {regionLabel(s.region)}:
+              </span>
+              {localize(s.note)}
+            </div>
+          ))}
+        </div>
       </div>
     </aside>
   );

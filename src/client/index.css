@@ -1,22 +1,30 @@
 @import "tailwindcss";
 
+/* Unified Design System — Stitch V2 Option B (Precision Research Workstation, Light)
+   + Option C (Obsidian Quantitative Terminal, Dark).
+   Every route shares one consistent palette, surface hierarchy, and AI module framing. */
 :root,
 [data-theme="light"] {
   --bg-canvas: #F8FAFC;
   --bg-surface: #FFFFFF;
   --bg-surface-subtle: #F1F5F9;
+  --bg-surface-elevated: #F8FAFC;
   --bg-surface-hover: #E2E8F0;
   --border-default: #CBD5E1;
   --border-subtle: #E2E8F0;
+  --border-strong: #94A3B8;
   --ink-primary: #0F172A;
   --ink-secondary: #334155;
   --ink-muted: #475569;
   --accent-blue: #1D4ED8;
   --accent-blue-soft: #EFF6FF;
+  --accent-blue-ink: #1E3A8A;
   --accent-blue-border: #BFDBFE;
   --accent-ai: #4338CA;
   --accent-ai-soft: #EEF2FF;
+  --accent-ai-ink: #312E81;
   --accent-ai-border: #C7D2FE;
+  --accent-ai-surface: #FFFFFF;
   --positive: #15803D;
   --positive-soft: #DCFCE7;
   --positive-ink: #166534;
@@ -26,211 +34,87 @@
   --warning: #B45309;
   --warning-soft: #FEF3C7;
   --warning-ink: #92400E;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05);
-  /* Extra tokens used by the zinc routes (etfs / etf-detail / wire / sync);
-     defined here as fallbacks so var() always resolves. */
-  --border-strong: #CBD5E1;
-  --accent-charcoal: #18181B;
-  --accent-charcoal-soft: #F4F4F5;
-  --accent-charcoal-border: #D4D4D8;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  /* Legacy aliases mapped to unified tokens */
+  --accent-charcoal: #1D4ED8;
+  --accent-charcoal-soft: #EFF6FF;
+  --accent-charcoal-border: #BFDBFE;
   --info-soft: #EFF6FF;
   --info-ink: #1D4ED8;
 }
 
-/* Dark base = Stitch "Command Center" zinc terminal (Pulse dark screen tokens). */
 [data-theme="dark"] {
   --bg-canvas: #09090B;
   --bg-surface: #111114;
   --bg-surface-subtle: #18181B;
+  --bg-surface-elevated: #1C1C21;
   --bg-surface-hover: #27272A;
   --border-default: #27272A;
-  --border-subtle: #27272A;
+  --border-subtle: #1E1E24;
+  --border-strong: #3F3F46;
   --ink-primary: #F4F4F5;
   --ink-secondary: #D4D4D8;
   --ink-muted: #A1A1AA;
   --accent-blue: #60A5FA;
-  --accent-blue-soft: rgba(59, 130, 246, 0.16);
-  --accent-blue-border: rgba(96, 165, 250, 0.35);
+  --accent-blue-soft: #172554;
+  --accent-blue-ink: #BFDBFE;
+  --accent-blue-border: rgba(96, 165, 250, 0.38);
   --accent-ai: #818CF8;
-  --accent-ai-soft: rgba(99, 102, 241, 0.16);
-  --accent-ai-border: rgba(129, 140, 248, 0.35);
-  --positive: #22C55E;
-  --positive-soft: rgba(34, 197, 94, 0.16);
-  --positive-ink: #86EFAC;
-  --negative: #EF4444;
-  --negative-soft: rgba(239, 68, 68, 0.16);
-  --negative-ink: #FCA5A5;
-  --warning: #F59E0B;
-  --warning-soft: rgba(245, 158, 11, 0.16);
-  --warning-ink: #FDE68A;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.5);
-  --border-strong: #3F3F46;
-  --accent-charcoal: #27272A;
-  --accent-charcoal-soft: #18181B;
-  --accent-charcoal-border: #3F3F46;
-  --info-soft: rgba(59, 130, 246, 0.16);
-  --info-ink: #93C5FD;
-}
-
-/* Per-route palettes from the Stitch screens (data-shell set on the shell root).
-   The screens carry inline <html> vars that override their stylesheets:
-   screener/compare/stocks keep slate inks but switch to zinc canvas (#F9F9FA,
-   screener also subtle #F4F4F5) with charcoal accent-blue (#18181B);
-   /etfs, /etfs/:ticker, /wire, /sync use the full zinc light palette.
-   Dark: every route is zinc; screener/compare/stocks/etfs keep the dark
-   functional colors (#4ADE80/#F87171/#FBBF24, shadow 0.35) from their screens. */
-[data-theme="light"] [data-shell="screener"] {
-  --bg-canvas: #F9F9FA;
-  --bg-surface-subtle: #F4F4F5;
-  --border-default: #E4E4E7;
-  --border-subtle: #E4E4E7;
-  --accent-blue: #18181B;
-  --accent-blue-soft: #F4F4F5;
-  --accent-blue-border: #D4D4D8;
-}
-
-[data-theme="light"] [data-shell="compare"] {
-  --bg-canvas: #F9F9FA;
-  --border-default: #E4E4E7;
-  --border-subtle: #E4E4E7;
-  --accent-blue: #18181B;
-  --accent-blue-soft: #F4F4F5;
-}
-
-[data-theme="light"] [data-shell="stocks"] {
-  --bg-canvas: #F9F9FA;
-  --border-default: #E4E4E7;
-  --border-subtle: #E4E4E7;
-  --accent-blue: #18181B;
-  --accent-blue-soft: #F4F4F5;
-  --accent-blue-border: #D4D4D8;
-}
-
-[data-theme="dark"] [data-shell="screener"],
-[data-theme="dark"] [data-shell="compare"],
-[data-theme="dark"] [data-shell="stocks"] {
-  --positive: #4ADE80;
-  --negative: #F87171;
-  --warning: #FBBF24;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-[data-theme="light"] [data-shell="etfs"] {
-  --bg-canvas: #FAFAFA;
-  --bg-surface-subtle: #F4F4F5;
-  --bg-surface-hover: #E4E4E7;
-  --border-default: #E4E4E7;
-  --border-subtle: #E4E4E7;
-  --ink-primary: #18181B;
-  --ink-secondary: #3F3F46;
-  --ink-muted: #71717A;
-  --accent-blue: #18181B;
-  --accent-blue-soft: #F4F4F5;
-  --accent-blue-border: #18181B;
-}
-
-[data-theme="dark"] [data-shell="etfs"] {
-  --bg-canvas: #09090B;
-  --bg-surface: #111114;
-  --bg-surface-subtle: #18181B;
-  --bg-surface-hover: #27272A;
-  --border-default: #27272A;
-  --border-subtle: #27272A;
-  --ink-primary: #F4F4F5;
-  --ink-secondary: #D4D4D8;
-  --ink-muted: #A1A1AA;
-  --accent-blue: #F4F4F5;
-  --accent-blue-soft: #27272A;
-  --accent-blue-border: #3F3F46;
-  --positive: #4ADE80;
-  --negative: #F87171;
-  --warning: #FBBF24;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-}
-
-[data-theme="light"] [data-shell="etf-detail"] {
-  --bg-canvas: #F9F9FA;
-  --bg-surface-subtle: #F4F4F5;
-  --bg-surface-hover: #E4E4E7;
-  --border-default: #E4E4E7;
-  --border-subtle: #F4F4F5;
-  --ink-primary: #09090B;
-  --ink-secondary: #3F3F46;
-  --ink-muted: #71717A;
-  --accent-charcoal: #18181B;
-  --accent-charcoal-soft: #F4F4F5;
-  --accent-charcoal-border: #D4D4D8;
-  --info-soft: #EFF6FF;
-  --info-ink: #1D4ED8;
-  --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04);
-}
-
-[data-theme="dark"] [data-shell="etf-detail"] {
-  --border-subtle: #1F1F23;
-  --accent-charcoal: #F4F4F5;
-  --positive-soft: rgba(34, 197, 94, 0.15);
-  --positive-ink: #4ADE80;
-  --negative-soft: rgba(239, 68, 68, 0.15);
-  --warning-soft: rgba(245, 158, 11, 0.15);
-  --warning-ink: #FCD34D;
-  --info-soft: rgba(59, 130, 246, 0.15);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-}
-
-[data-theme="light"] [data-shell="wire"] {
-  --bg-canvas: #FAFAFA;
-  --bg-surface-subtle: #F4F4F5;
-  --bg-surface-hover: #E4E4E7;
-  --border-default: #E4E4E7;
-  --border-subtle: #F4F4F5;
-  --border-strong: #D4D4D8;
-  --ink-primary: #18181B;
-  --ink-secondary: #3F3F46;
-  --ink-muted: #71717A;
-  --accent-charcoal: #18181B;
-  --accent-charcoal-soft: #F4F4F5;
-  --accent-charcoal-border: #D4D4D8;
-  --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04);
-}
-
-[data-theme="dark"] [data-shell="wire"] {
-  --border-subtle: #18181B;
-  --border-strong: #3F3F46;
-  --accent-charcoal: #27272A;
-  --accent-ai: #A5B4FC;
   --accent-ai-soft: #1E1B4B;
-  --accent-ai-border: #312E81;
-  --positive-soft: #052E16;
-  --negative-soft: #450A0A;
-  --warning-soft: #451A03;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-}
-
-[data-theme="light"] [data-shell="sync"] {
-  --bg-canvas: #FAFAFA;
-  --bg-surface-subtle: #F4F4F5;
-  --bg-surface-hover: #E4E4E7;
-  --border-default: #E4E4E7;
-  --border-subtle: #F4F4F5;
-  --ink-primary: #09090B;
-  --ink-secondary: #3F3F46;
-  --ink-muted: #71717A;
-  --accent-charcoal: #18181B;
-  --accent-blue: #18181B;
-  --accent-blue-soft: #F4F4F5;
-  --shadow-card: 0 1px 2px rgba(9, 9, 11, 0.04);
-}
-
-[data-theme="dark"] [data-shell="sync"] {
-  --accent-charcoal: #F4F4F5;
-  --accent-blue: #F4F4F5;
-  --accent-blue-soft: #27272A;
+  --accent-ai-ink: #C7D2FE;
+  --accent-ai-border: rgba(129, 140, 248, 0.45);
+  --accent-ai-surface: #141326;
   --positive: #4ADE80;
-  --positive-ink: #86EFAC;
+  --positive-soft: #052E16;
+  --positive-ink: #BBF7D0;
   --negative: #F87171;
-  --negative-ink: #FCA5A5;
+  --negative-soft: #450A0A;
+  --negative-ink: #FECACA;
   --warning: #FBBF24;
+  --warning-soft: #451A03;
   --warning-ink: #FDE68A;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+  /* Legacy aliases mapped to unified tokens */
+  --accent-charcoal: #60A5FA;
+  --accent-charcoal-soft: #172554;
+  --accent-charcoal-border: rgba(96, 165, 250, 0.38);
+  --info-soft: #172554;
+  --info-ink: #BFDBFE;
+}
+
+/* Reusable structural surface tiers (no gradients, no backdrop blur) */
+.vp-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-card);
+}
+
+.vp-card-focal {
+  background: var(--bg-surface);
+  border: 1px solid var(--accent-blue-border);
+  border-top: 2px solid var(--accent-blue);
+  box-shadow: var(--shadow-card);
+}
+
+[data-theme="dark"] .vp-card-focal {
+  border-color: var(--border-strong);
+  border-top-color: var(--accent-blue);
+}
+
+.vp-card-ai {
+  background: var(--accent-ai-surface);
+  border: 1px solid var(--accent-ai-border);
+  box-shadow: var(--shadow-card);
+}
+
+.vp-ai-header {
+  background: var(--accent-ai-soft);
+  border-bottom: 1px solid var(--accent-ai-border);
+  color: var(--accent-ai-ink);
+}
+
+.vp-row-hover:hover {
+  background: var(--bg-surface-subtle);
 }
 
 * {
@@ -284,4 +168,3 @@ body {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
-
