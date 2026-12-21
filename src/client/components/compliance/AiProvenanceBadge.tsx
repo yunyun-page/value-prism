@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState, type FocusEvent } from 'react';
 import { Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { AiProvenance } from '@/shared/types';
 import { PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
@@ -9,11 +9,64 @@ interface AiProvenanceBadgeProps {
 
 export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const utcLabel = provenance.generatedAt.replace('T', ' ').slice(0, 16) + ' UTC';
 
+  const closeAndRestoreFocus = () => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        containerRef.current &&
+        target instanceof Node &&
+        !containerRef.current.contains(target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [open]);
+
+  const handleContainerBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!open) return;
+    const nextTarget = event.relatedTarget;
+    if (nextTarget instanceof Node && !containerRef.current?.contains(nextTarget)) {
+      setOpen(false);
+    }
+  };
+
   return (
-    <div className="relative inline-block">
+    <div
+      ref={containerRef}
+      className="relative inline-block"
+      onBlur={handleContainerBlur}
+    >
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors border"
@@ -23,6 +76,7 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
           borderColor: 'var(--accent-ai-border)',
         }}
         aria-expanded={open}
+        aria-controls={panelId}
         aria-label="AI provenance and EU AI Act Art. 50 disclosure"
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -33,6 +87,7 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
 
       {open && (
         <div
+          id={panelId}
           className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 border z-50 text-left"
           style={{
             background: 'var(--bg-surface)',
@@ -47,8 +102,8 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
             </span>
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              className="text-xs px-1.5 py-0.5 rounded cursor-pointer"
+              onClick={closeAndRestoreFocus}
+              className="inline-flex items-center justify-center min-h-[24px] min-w-[24px] px-2 py-1 text-xs rounded cursor-pointer"
               style={{ color: 'var(--ink-muted)' }}
             >
               Close
@@ -74,7 +129,7 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs hover:underline break-all"
+                      className="inline-flex items-center gap-1 min-h-[24px] min-w-[24px] py-0.5 text-xs hover:underline break-all"
                       style={{ color: 'var(--accent-blue)' }}
                     >
                       <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />

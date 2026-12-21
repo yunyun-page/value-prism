@@ -217,4 +217,82 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.getByText('Last sync').first()).toBeVisible();
     await expect(page.getByText('Recent Sync Runs')).toBeVisible();
   });
+
+  test('AI provenance popover supports aria-controls, Escape/Close/Tab/outside-click dismissal, focus restoration, and 24px targets', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+
+    const trigger = page.getByRole('button', { name: 'AI provenance and EU AI Act Art. 50 disclosure' }).first();
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    const panelId = await trigger.getAttribute('aria-controls');
+    expect(panelId).toBeTruthy();
+
+    // Open popover and verify aria-controls links to the rendered panel
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.locator(`[id="${panelId}"]`);
+    await expect(panel).toBeVisible();
+
+    // Verify 24px minimum target sizes for Close button and Primary Sources links
+    const closeButton = panel.getByRole('button', { name: 'Close' });
+    await expect(closeButton).toBeVisible();
+    const closeBox = await closeButton.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(closeBox!.width).toBeGreaterThanOrEqual(24);
+    expect(closeBox!.height).toBeGreaterThanOrEqual(24);
+
+    const sourceLinks = panel.locator('ul a');
+    const sourceLinkCount = await sourceLinks.count();
+    expect(sourceLinkCount).toBeGreaterThan(0);
+    const linkBoxes = [];
+    for (let i = 0; i < sourceLinkCount; i++) {
+      const box = await sourceLinks.nth(i).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+      linkBoxes.push(box!);
+    }
+    for (let i = 1; i < linkBoxes.length; i++) {
+      const prevCenterY = linkBoxes[i - 1].y + linkBoxes[i - 1].height / 2;
+      const currCenterY = linkBoxes[i].y + linkBoxes[i].height / 2;
+      expect(currCenterY - prevCenterY).toBeGreaterThanOrEqual(24);
+    }
+
+    // 1. Escape dismissal restores focus to trigger even when focus is inside the panel
+    await closeButton.focus();
+    await expect(closeButton).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+
+    // 2. Close button dismissal restores focus to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await closeButton.click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+
+    // 3. Tab focus-out dismissal closes the panel without hijacking focus back to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    const lastFocusableInPanel = sourceLinks.nth(sourceLinkCount - 1);
+    await lastFocusableInPanel.focus();
+    await expect(lastFocusableInPanel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).not.toBeFocused();
+
+    // 4. Outside-click dismissal closes the panel without hijacking focus back to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await page.getByText('Global Developed Value Universe Map').click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).not.toBeFocused();
+  });
 });
