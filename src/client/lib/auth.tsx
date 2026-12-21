@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { fetchJson } from './api';
+import { ApiError, fetchJson } from './api';
 
 export interface AuthUser {
   userId: string;
@@ -8,10 +8,13 @@ export interface AuthUser {
   tier: 'free' | 'pro';
 }
 
+export type AuthMode = 'demo' | 'verified';
+
 interface AuthContextValue {
   authenticated: boolean;
   user: AuthUser | null;
   geminiEnabled: boolean;
+  authMode: AuthMode;
   watchlistFigis: Set<string>;
   /** Last auth/watchlist request failure message, surfaced instead of failing silently. */
   authError: string | null;
@@ -25,6 +28,7 @@ const AuthContext = createContext<AuthContextValue>({
   authenticated: false,
   user: null,
   geminiEnabled: false,
+  authMode: 'verified',
   watchlistFigis: new Set(),
   authError: null,
   signInAsTier: async () => {},
@@ -37,12 +41,26 @@ interface MeResponse {
   authenticated?: boolean;
   user?: AuthUser | null;
   geminiEnabled?: boolean;
+  authMode?: AuthMode;
+  signInUrl?: string | null;
+}
+
+function isSafeRedirectUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (url.startsWith('/') && !url.startsWith('//')) return true;
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [geminiEnabled, setGeminiEnabled] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode>('verified');
+  const [signInUrl, setSignInUrl] = useState<string | null>(null);
   const [watchlistFigis, setWatchlistFigis] = useState<Set<string>>(new Set());
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -53,6 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthenticated(isAuthed);
       setUser(me.user ?? null);
       setGeminiEnabled(Boolean(me.geminiEnabled));
+      setAuthMode(me.authMode === 'demo' ? 'demo' : 'verified');
+      setSignInUrl(isSafeRedirectUrl(me.signInUrl) ? me.signInUrl : null);
       setAuthError(null);
 
       if (isAuthed) {
@@ -71,23 +91,51 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshAuth();
   }, [refreshAuth]);
 
-  const signInAsTier = useCallback(
-    async (tier: 'free' | 'pro') => {
-      const email = tier === 'pro' ? 'pro.analyst@valueprism.app' : 'free.member@valueprism.app';
-      const displayName = tier === 'pro' ? 'Pro Analyst' : 'Free Member';
+  const attemptSignInAsTier = useCallback(
+    async (tier: 'free' | 'pro'): Promise<boolean> => {
       try {
-        await fetchJson('/api/auth/session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, displayName, tier }),
-        });
+        if (authMode === 'demo') {
+          // Local development only: cycle demo identities for quick testing.
+          const email = tier === 'pro' ? 'pro.analyst@valueprism.app' : 'free.member@valueprism.app';
+          const displayName = tier === 'pro' ? 'Pro Analyst' : 'Free Member';
+          await fetchJson('/api/auth/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, displayName, tier }),
+          });
+        } else {
+          // Production: never submit unverified demo emails. Rely on the edge identity
+          // assertion (e.g. Cloudflare Access) or redirect to the configured IdP sign-in URL.
+          await fetchJson('/api/auth/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tier }),
+          });
+        }
       } catch (err) {
+        if (
+          authMode === 'verified' &&
+          err instanceof ApiError &&
+          (err.status === 401 || err.status === 403) &&
+          isSafeRedirectUrl(signInUrl)
+        ) {
+          window.location.assign(signInUrl);
+          return false;
+        }
         setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
-        return;
+        return false;
       }
       await refreshAuth();
+      return true;
     },
-    [refreshAuth],
+    [authMode, refreshAuth, signInUrl],
+  );
+
+  const signInAsTier = useCallback(
+    async (tier: 'free' | 'pro') => {
+      await attemptSignInAsTier(tier);
+    },
+    [attemptSignInAsTier],
   );
 
   const signOut = useCallback(async () => {
@@ -104,7 +152,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (figi: string) => {
       try {
         if (!authenticated) {
-          await signInAsTier('free');
+          const signedIn = await attemptSignInAsTier('free');
+          if (!signedIn) return;
         }
         const isSaved = watchlistFigis.has(figi);
         const data = await fetchJson<{ figis?: string[] }>(`/api/watchlist/${encodeURIComponent(figi)}`, {
@@ -116,7 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthError(err instanceof Error ? err.message : 'Watchlist update failed.');
       }
     },
-    [authenticated, signInAsTier, watchlistFigis],
+    [attemptSignInAsTier, authenticated, watchlistFigis],
   );
 
   const value = useMemo<AuthContextValue>(
@@ -124,6 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authenticated,
       user,
       geminiEnabled,
+      authMode,
       watchlistFigis,
       authError,
       signInAsTier,
@@ -135,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authenticated,
       user,
       geminiEnabled,
+      authMode,
       watchlistFigis,
       authError,
       signInAsTier,
