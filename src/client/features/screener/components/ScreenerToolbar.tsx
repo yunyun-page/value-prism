@@ -103,8 +103,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
-          style={{ background: 'var(--accent-blue)' }}
+          className="vp-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           {t('screener.export')}

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Plus, Search, X } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
-import { COMPARE_SERIES_COLORS } from '@/client/components/charts/CompareReturnChart';
+import { useTheme } from '@/client/lib/theme';
+import { getCompareSeriesColors } from '@/client/components/charts/CompareReturnChart';
 import type { CompareSecurityItem } from '@/shared/types';
 import type { SearchRow } from '../compare.types';
 
@@ -25,6 +26,8 @@ export function ComparePicker({
   onRemoveFigi,
 }: ComparePickerProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
+  const seriesColors = getCompareSeriesColors(theme);
 
   return (
     <section
@@ -33,7 +36,7 @@ export function ComparePicker({
     >
       <div className="flex flex-wrap items-center gap-2">
         {items.map((item, idx) => {
-          const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+          const color = seriesColors[idx % seriesColors.length];
           return (
             <div
               key={item.security.shareClassFigi}

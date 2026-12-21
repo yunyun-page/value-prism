@@ -40,8 +40,7 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
         {compareFigis.length >= 2 && (
           <Link
             to={`/compare?figis=${encodeURIComponent(compareFigis.join(','))}`}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white"
-            style={{ background: 'var(--accent-blue)' }}
+            className="vp-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold"
           >
             <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
             {t('screener.compareSelected')} ({compareFigis.length})

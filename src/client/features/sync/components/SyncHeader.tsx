@@ -43,8 +43,7 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-            style={{ background: 'var(--accent-blue)' }}
+            className="vp-btn-primary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{refreshing ? t('sync.refreshing') : t('sync.refresh')}</span>

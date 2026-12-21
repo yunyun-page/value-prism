@@ -23,8 +23,7 @@ export function NotFoundPage() {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-white"
-          style={{ background: 'var(--accent-blue)' }}
+          className="vp-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
         >
           <Home className="w-3.5 h-3.5" aria-hidden="true" />
           {t('notfound.home')}

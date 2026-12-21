@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '@/client/lib/i18n';
-import { COMPARE_SERIES_COLORS } from '@/client/components/charts/CompareReturnChart';
+import { useTheme } from '@/client/lib/theme';
+import { getCompareSeriesColors } from '@/client/components/charts/CompareReturnChart';
 import type { CompareSecurityItem } from '@/shared/types';
 import { buildValuationRows } from '../valuation';
 
@@ -11,6 +12,8 @@ interface ValuationMatrixProps {
 
 export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
+  const seriesColors = getCompareSeriesColors(theme);
   const valuationRows = buildValuationRows(items, range);
 
   return (
@@ -36,7 +39,7 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
                   <Link to={`/stocks/${it.security.shareClassFigi}`} className="inline-flex items-center gap-1.5 hover:underline">
                     <span
                       className="w-2 h-2 rounded-full"
-                      style={{ background: COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length] }}
+                      style={{ background: seriesColors[idx % seriesColors.length] }}
                     />
                     <span className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>
                       {it.primaryListing.localTicker}
