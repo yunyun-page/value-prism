@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
+import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { RegulatoryFiling } from '@/shared/types';
@@ -59,16 +60,13 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
               {f.aiSummary}
             </p>
-            <a
+            <ExternalSourceLink
               href={f.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-              style={{ color: 'var(--accent-blue)' }}
-            >
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              {t('wire.officialSource')}
-            </a>
+              label={t('wire.officialSource')}
+              ticker={f.primaryTicker}
+              regime={f.regime.replace(/_/g, ' ')}
+              docCode={f.docCode}
+            />
           </div>
         ))}
       </div>

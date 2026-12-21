@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { StatusIcon } from '@/client/components/StatusIcon';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple } from '@/shared/currency';
 import { PIOTROSKI_SIGNAL_ROWS } from '@/shared/piotroski';
@@ -88,9 +89,9 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
                   {item.label}
                 </span>
                 {pass ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} aria-label="Pass" />
+                  <StatusIcon icon={CheckCircle2} label="Pass" className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} />
                 ) : (
-                  <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} aria-label="Fail" />
+                  <StatusIcon icon={XCircle} label="Fail" className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} />
                 )}
               </div>
             );

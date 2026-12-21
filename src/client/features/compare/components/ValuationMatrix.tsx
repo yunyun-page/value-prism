@@ -1,4 +1,15 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
+import { Star } from 'lucide-react';
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableColumnHeader,
+  DataTableHead,
+  DataTableRow,
+  DataTableRowHeader,
+} from '@/client/components/DataTable';
 import { useI18n } from '@/client/lib/i18n';
 import { COMPARE_SERIES_COLORS } from '@/client/components/charts/CompareReturnChart';
 import type { CompareSecurityItem } from '@/shared/types';
@@ -11,6 +22,7 @@ interface ValuationMatrixProps {
 
 export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
   const { t } = useI18n();
+  const headingId = useId();
   const valuationRows = buildValuationRows(items, range);
 
   return (
@@ -19,60 +31,74 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+        <h2 id={headingId} className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('compare.valuationMatrix')}
         </h2>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr
-              className="border-b text-xs uppercase tracking-wider"
-              style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
-            >
-              <th className="py-3 px-4 font-semibold">Metric</th>
-              {items.map((it, idx) => (
-                <th key={it.security.shareClassFigi} className="py-3 px-4 font-semibold text-right">
-                  <Link to={`/stocks/${it.security.shareClassFigi}`} className="inline-flex items-center gap-1.5 hover:underline">
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ background: COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length] }}
-                    />
-                    <span className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>
-                      {it.primaryListing.localTicker}
-                    </span>
-                    <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                      ({it.security.countryCode})
-                    </span>
-                  </Link>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-            {valuationRows.map((row) => (
-              <tr key={row.label}>
-                <td className="py-2.5 px-4 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {row.label}
-                </td>
-                {row.values.map((val, idx) => (
-                  <td
+      <DataTable aria-labelledby={headingId} className="w-full text-left border-collapse text-sm">
+        <DataTableHead>
+          <DataTableRow
+            className="border-b text-xs uppercase tracking-wider"
+            style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
+          >
+            <DataTableColumnHeader className="py-3 px-4 font-semibold">Metric</DataTableColumnHeader>
+            {items.map((it, idx) => (
+              <DataTableColumnHeader key={it.security.shareClassFigi} className="py-3 px-4 font-semibold text-right">
+                <Link to={`/stocks/${it.security.shareClassFigi}`} className="inline-flex items-center gap-1.5 hover:underline">
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ background: COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length] }}
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>
+                    {it.primaryListing.localTicker}
+                  </span>
+                  <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    ({it.security.countryCode})
+                  </span>
+                </Link>
+              </DataTableColumnHeader>
+            ))}
+          </DataTableRow>
+        </DataTableHead>
+        <DataTableBody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+          {valuationRows.map((row) => (
+            <DataTableRow key={row.label}>
+              <DataTableRowHeader className="py-2.5 px-4 text-left text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {row.label}
+              </DataTableRowHeader>
+              {row.values.map((val, idx) => {
+                const isBest = row.best === idx;
+                return (
+                  <DataTableCell
                     key={`${row.label}-${items[idx]?.security.shareClassFigi ?? idx}`}
                     className="py-2.5 px-4 text-right font-mono-num text-xs"
                     style={{
-                      fontWeight: row.best === idx ? 700 : 500,
-                      color: row.best === idx ? 'var(--positive)' : 'var(--ink-primary)',
-                      background: row.best === idx ? 'var(--positive-soft)' : 'transparent',
+                      fontWeight: isBest ? 700 : 500,
+                      color: isBest ? 'var(--positive)' : 'var(--ink-primary)',
+                      background: isBest ? 'var(--positive-soft)' : 'transparent',
                     }}
                   >
-                    {val}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                    <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                      <span>{val}</span>
+                      {isBest && (
+                        <span
+                          className="inline-flex items-center gap-0.5 rounded border px-1 py-0.5 text-[10px] font-sans font-semibold uppercase tracking-wide"
+                          style={{ borderColor: 'var(--positive)', color: 'var(--positive-ink)' }}
+                        >
+                          <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
+                          <span>Best</span>
+                          <span className="sr-only"> (best value for {row.label})</span>
+                        </span>
+                      )}
+                    </span>
+                  </DataTableCell>
+                );
+              })}
+            </DataTableRow>
+          ))}
+        </DataTableBody>
+      </DataTable>
     </section>
   );
 }

@@ -1,5 +1,15 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Grid3X3 } from 'lucide-react';
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableColumnHeader,
+  DataTableHead,
+  DataTableRow,
+  DataTableRowHeader,
+} from '@/client/components/DataTable';
 import { useI18n } from '@/client/lib/i18n';
 import type { OverlapResponse } from '../etf.types';
 
@@ -19,6 +29,7 @@ export function OverlapMatrix({
   onSelectedPairChange,
 }: OverlapMatrixProps) {
   const { t } = useI18n();
+  const headingId = useId();
 
   return (
     <section
@@ -29,7 +40,7 @@ export function OverlapMatrix({
         <div>
           <div className="flex items-center gap-2">
             <Grid3X3 className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-            <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <h2 id={headingId} className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
               {t('etfs.overlapTitle')}
             </h2>
           </div>
@@ -65,72 +76,70 @@ export function OverlapMatrix({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-center border-collapse text-xs">
-          <thead>
-            <tr>
-              <th className="py-2 px-2 text-left font-mono-num" style={{ color: 'var(--ink-muted)' }}>
-                ETF
-              </th>
-              {overlap.etfTickers.map((col) => (
-                <th key={col} className="py-2 px-2 font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
-                  {col}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {overlap.etfTickers.map((rowTicker) => (
-              <tr key={rowTicker}>
-                <td className="py-1.5 px-2 text-left font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
-                  {rowTicker}
-                </td>
-                {overlap.etfTickers.map((colTicker) => {
-                  const cell = overlap.matrix[rowTicker]?.[colTicker];
-                  const pct = cell
-                    ? overlapMode === 'weight'
-                      ? cell.weightOverlapPct
-                      : cell.countOverlapPct
-                    : 0;
-                  const isSelf = rowTicker === colTicker;
-                  const isSelected = selectedPair.a === rowTicker && selectedPair.b === colTicker;
-                  const bg = isSelf
-                    ? 'var(--bg-surface-subtle)'
-                    : pct >= 50
-                      ? 'var(--accent-blue-soft)'
-                      : pct >= 20
-                        ? 'var(--positive-soft)'
-                        : 'transparent';
-                  const ink = isSelf
-                    ? 'var(--ink-muted)'
-                    : pct >= 50
-                      ? 'var(--accent-blue)'
-                      : pct >= 20
-                        ? 'var(--positive-ink)'
-                        : 'var(--ink-secondary)';
-
-                  return (
-                    <td key={colTicker} className="p-1">
-                      <button
-                        type="button"
-                        onClick={() => onSelectedPairChange({ a: rowTicker, b: colTicker })}
-                        className="w-full py-2 px-1.5 rounded-md border font-mono-num font-semibold cursor-pointer transition-opacity hover:opacity-85"
-                        style={{
-                          background: bg,
-                          borderColor: isSelected ? 'var(--accent-blue)' : 'var(--border-subtle)',
-                          color: ink,
-                        }}
-                      >
-                        {pct.toFixed(1)}%
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
+      <DataTable aria-labelledby={headingId} className="w-full text-center border-collapse text-xs">
+        <DataTableHead>
+          <DataTableRow>
+            <DataTableColumnHeader className="py-2 px-2 text-left font-mono-num" style={{ color: 'var(--ink-muted)' }}>
+              ETF
+            </DataTableColumnHeader>
+            {overlap.etfTickers.map((col) => (
+              <DataTableColumnHeader key={col} className="py-2 px-2 font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
+                {col}
+              </DataTableColumnHeader>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </DataTableRow>
+        </DataTableHead>
+        <DataTableBody>
+          {overlap.etfTickers.map((rowTicker) => (
+            <DataTableRow key={rowTicker}>
+              <DataTableRowHeader className="py-1.5 px-2 text-left font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
+                {rowTicker}
+              </DataTableRowHeader>
+              {overlap.etfTickers.map((colTicker) => {
+                const cell = overlap.matrix[rowTicker]?.[colTicker];
+                const pct = cell
+                  ? overlapMode === 'weight'
+                    ? cell.weightOverlapPct
+                    : cell.countOverlapPct
+                  : 0;
+                const isSelf = rowTicker === colTicker;
+                const isSelected = selectedPair.a === rowTicker && selectedPair.b === colTicker;
+                const bg = isSelf
+                  ? 'var(--bg-surface-subtle)'
+                  : pct >= 50
+                    ? 'var(--accent-blue-soft)'
+                    : pct >= 20
+                      ? 'var(--positive-soft)'
+                      : 'transparent';
+                const ink = isSelf
+                  ? 'var(--ink-muted)'
+                  : pct >= 50
+                    ? 'var(--accent-blue)'
+                    : pct >= 20
+                      ? 'var(--positive-ink)'
+                      : 'var(--ink-secondary)';
+
+                return (
+                  <DataTableCell key={colTicker} className="p-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectedPairChange({ a: rowTicker, b: colTicker })}
+                      className="w-full py-2 px-1.5 rounded-md border font-mono-num font-semibold cursor-pointer transition-opacity hover:opacity-85"
+                      style={{
+                        background: bg,
+                        borderColor: isSelected ? 'var(--accent-blue)' : 'var(--border-subtle)',
+                        color: ink,
+                      }}
+                    >
+                      {pct.toFixed(1)}%
+                    </button>
+                  </DataTableCell>
+                );
+              })}
+            </DataTableRow>
+          ))}
+        </DataTableBody>
+      </DataTable>
 
       {/* Drilldown for Selected Pair */}
       {(() => {
