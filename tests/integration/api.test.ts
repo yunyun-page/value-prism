@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp, type Env } from '@/worker/index';
 import { signSessionToken } from '@/worker/lib/auth';
 
@@ -690,5 +690,85 @@ describe('Production Security Hardening (fail-closed guards)', () => {
       body: JSON.stringify({ holdingsCsvByEtf: { IWVL: 'Ticker,Name\nINGA,x' }, updateExistingOnly: true }),
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('Malformed session cookie resilience', () => {
+  const app = createApp();
+  const env: Env = { ENVIRONMENT: 'development' };
+
+  it('treats malformed percent-encoded vp_session cookies as unauthenticated across all session-reading endpoints without logging unhandled errors', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const meRes = await app.fetch(
+        new Request('http://localhost/api/auth/me', { headers: { Cookie: 'vp_session=%ZZ' } }),
+        env,
+      );
+      expect(meRes.status).toBe(200);
+      expect(await meRes.json()).toMatchObject({ authenticated: false, user: null });
+
+      const watchlistGetRes = await app.fetch(
+        new Request('http://localhost/api/watchlist', { headers: { Cookie: 'vp_session=%E0%A4%A' } }),
+        env,
+      );
+      expect(watchlistGetRes.status).toBe(200);
+      expect(await watchlistGetRes.json()).toEqual({ authenticated: false, figis: [] });
+
+      const watchlistPostRes = await app.fetch(
+        new Request('http://localhost/api/watchlist/BBG000B9XRY4', {
+          method: 'POST',
+          headers: { Cookie: 'vp_session=%ZZ' },
+        }),
+        env,
+      );
+      expect(watchlistPostRes.status).toBe(401);
+      expect(await watchlistPostRes.json()).toMatchObject({ code: 'AUTH_REQUIRED' });
+
+      const watchlistDeleteRes = await app.fetch(
+        new Request('http://localhost/api/watchlist/BBG000B9XRY4', {
+          method: 'DELETE',
+          headers: { Cookie: 'vp_session=%E0%A4%A' },
+        }),
+        env,
+      );
+      expect(watchlistDeleteRes.status).toBe(401);
+      expect(await watchlistDeleteRes.json()).toMatchObject({ code: 'AUTH_REQUIRED' });
+
+      const screenerRes = await app.fetch(
+        new Request('http://localhost/api/screener?watchlistOnly=true', {
+          headers: { Cookie: 'vp_session=%ZZ' },
+        }),
+        env,
+      );
+      expect(screenerRes.status).toBe(200);
+      const screenerBody = (await screenerRes.json()) as { rows: unknown[]; totalCount: number };
+      expect(screenerBody.rows).toEqual([]);
+      expect(screenerBody.totalCount).toBe(0);
+
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  it('ignores a malformed sibling vp_session cookie when a valid vp_session cookie is also present', async () => {
+    const loginRes = await app.request('/api/auth/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'sibling@valueprism.app', displayName: 'Sibling', tier: 'free' }),
+    });
+    expect(loginRes.status).toBe(200);
+    const validCookie = (loginRes.headers.get('set-cookie') ?? '').split(';')[0];
+
+    const meRes = await app.fetch(
+      new Request('http://localhost/api/auth/me', {
+        headers: { Cookie: `vp_session=%ZZ; ${validCookie}` },
+      }),
+      env,
+    );
+    expect(meRes.status).toBe(200);
+    const meBody = (await meRes.json()) as { authenticated: boolean; user: { email: string } | null };
+    expect(meBody.authenticated).toBe(true);
+    expect(meBody.user?.email).toBe('sibling@valueprism.app');
   });
 });
