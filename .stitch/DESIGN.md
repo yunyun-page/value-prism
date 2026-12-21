@@ -1,202 +1,234 @@
 ---
-name: Value Prism
-colors:
-  light:
-    surface: '#ffffff'
-    surface-dim: '#e2e8f0'
-    surface-bright: '#ffffff'
-    surface-container-lowest: '#ffffff'
-    surface-container-low: '#f1f5f9'
-    surface-container: '#f1f5f9'
-    surface-container-high: '#e2e8f0'
-    surface-container-highest: '#cbd5e1'
-    on-surface: '#0f172a'
-    on-surface-variant: '#475569'
-    inverse-surface: '#0b111a'
-    inverse-on-surface: '#f1f5f9'
-    outline: '#cbd5e1'
-    outline-variant: '#e2e8f0'
-    surface-tint: '#1d4ed8'
-    primary: '#1d4ed8'
-    on-primary: '#ffffff'
-    primary-container: '#eff6ff'
-    on-primary-container: '#1e3a8a'
-    inverse-primary: '#60a5fa'
-    secondary: '#334155'
-    on-secondary: '#ffffff'
-    secondary-container: '#f1f5f9'
-    on-secondary-container: '#334155'
-    tertiary: '#4338ca'
-    on-tertiary: '#ffffff'
-    tertiary-container: '#eef2ff'
-    on-tertiary-container: '#312e81'
-    error: '#b91c1c'
-    on-error: '#ffffff'
-    error-container: '#fee2e2'
-    on-error-container: '#991b1b'
-    background: '#f8fafc'
-    on-background: '#0f172a'
-    surface-variant: '#e2e8f0'
-    positive: '#15803d'
-    positive-container: '#dcfce7'
-    positive-on-container: '#166534'
-    warning: '#b45309'
-    warning-container: '#fef3c7'
-    warning-on-container: '#92400e'
-    negative: '#b91c1c'
-    negative-container: '#fee2e2'
-    negative-on-container: '#991b1b'
-  dark:
-    surface: '#111114'
-    surface-dim: '#09090b'
-    surface-bright: '#18181b'
-    surface-container-lowest: '#09090b'
-    surface-container-low: '#18181b'
-    surface-container: '#1c1c21'
-    surface-container-high: '#27272a'
-    surface-container-highest: '#3f3f46'
-    on-surface: '#f4f4f5'
-    on-surface-variant: '#a1a1aa'
-    inverse-surface: '#f8fafc'
-    inverse-on-surface: '#0f172a'
-    outline: '#27272a'
-    outline-variant: '#1e1e24'
-    surface-tint: '#60a5fa'
-    primary: '#60a5fa'
-    on-primary: '#09090b'
-    primary-container: '#172554'
-    on-primary-container: '#bfdbfe'
-    inverse-primary: '#1d4ed8'
-    secondary: '#a1a1aa'
-    on-secondary: '#09090b'
-    secondary-container: '#27272a'
-    on-secondary-container: '#e4e4e7'
-    tertiary: '#818cf8'
-    on-tertiary: '#09090b'
-    tertiary-container: '#1e1b4b'
-    on-tertiary-container: '#c7d2fe'
-    error: '#f87171'
-    on-error: '#09090b'
-    error-container: '#450a0a'
-    on-error-container: '#fecaca'
-    background: '#09090b'
-    on-background: '#f4f4f5'
-    surface-variant: '#27272a'
-    positive: '#4ade80'
-    positive-container: '#052e16'
-    positive-on-container: '#bbf7d0'
-    warning: '#fbbf24'
-    warning-container: '#451a03'
-    warning-on-container: '#fde68a'
-    negative: '#f87171'
-    negative-container: '#450a0a'
-    negative-on-container: '#fecaca'
-typography:
-  display-lg:
-    fontFamily: Inter
-    fontSize: 24px
-    fontWeight: '700'
-    lineHeight: 32px
-    letterSpacing: -0.01em
-  headline-lg:
-    fontFamily: Inter
-    fontSize: 20px
-    fontWeight: '700'
-    lineHeight: 28px
-    letterSpacing: -0.01em
-  headline-md:
-    fontFamily: Inter
-    fontSize: 18px
-    fontWeight: '700'
-    lineHeight: 24px
-    letterSpacing: -0.01em
-  headline-sm:
-    fontFamily: Inter
-    fontSize: 15px
-    fontWeight: '700'
-    lineHeight: 22px
-    letterSpacing: '0'
-  body-base:
-    fontFamily: Inter
-    fontSize: 15px
-    fontWeight: '400'
-    lineHeight: 24px
-    letterSpacing: '0'
-  body-sm:
-    fontFamily: Inter
-    fontSize: 13px
-    fontWeight: '400'
-    lineHeight: 20px
-    letterSpacing: '0'
-  body-bold:
-    fontFamily: Inter
-    fontSize: 13px
-    fontWeight: '600'
-    lineHeight: 20px
-    letterSpacing: '0'
-  label-caps:
-    fontFamily: Inter
-    fontSize: 12px
-    fontWeight: '700'
-    lineHeight: 16px
-    letterSpacing: 0.05em
-  label-md:
-    fontFamily: Inter
-    fontSize: 12px
-    fontWeight: '600'
-    lineHeight: 16px
-    letterSpacing: 0.01em
-  label-sm:
-    fontFamily: Inter
-    fontSize: 12px
-    fontWeight: '500'
-    lineHeight: 14px
-    letterSpacing: 0.02em
-  stat-mono:
-    fontFamily: 'JetBrains Mono'
-    fontSize: 13px
-    fontWeight: '600'
-    lineHeight: 18px
-    letterSpacing: '0'
-  ticker-mono:
-    fontFamily: 'JetBrains Mono'
-    fontSize: 12px
-    fontWeight: '400'
-    lineHeight: 16px
-    letterSpacing: '0'
-rounded:
-  sm: 0.25rem
-  DEFAULT: 0.375rem
-  md: 0.375rem
-  lg: 0.5rem
-  xl: 0.75rem
-  full: 9999px
-spacing:
-  unit: 4px
-  xs: 4px
-  sm: 8px
-  md: 16px
-  lg: 24px
-  xl: 32px
-  gutter: 16px
-  margin-mobile: 16px
-  margin-desktop: 24px
+name: "Value Prism — Halftone Cyan"
+description: "Airy, editorial-tech intelligence terminal for global developed value ETFs, pairing pure white and ice-sky surfaces with Halftone Cyan textures, Deep Cobalt authority, and Halftone Pink AI synthesis framing."
 ---
 
-# Design System: Value Prism (Unified Option B Light + Option C Dark)
-**Stitch V2 Project ID:** `16859254871827374791`
+## Overview
 
-## 1. Visual Theme & Atmosphere
-Value Prism unifies all 8 routes under one institutional theme:
-- **Light (`Option B — Precision Research Workstation`)**: Slate-paper canvas (`#F8FAFC`), white hairline cards (`#FFFFFF`), subtle mist headers (`#F1F5F9`), crisp `#CBD5E1` borders, and near-black `#0F172A` ink.
-- **Dark (`Option C — Obsidian Quantitative Terminal`)**: Zinc-obsidian canvas (`#09090B`), calibrated elevation surfaces (`#111114` / `#18181B` / `#1C1C21`), subtle `#27272A` borders, and `#F4F4F5` ink.
-- **Prism Blue (`#1D4ED8` light / `#60A5FA` dark)**: Navigation active states, links, focal workspace accent (`border-top: 2px`), and quantitative charts.
-- **AI Indigo (`#4338CA` light / `#818CF8` dark)**: Reserved exclusively for AI-generated synthesis (`BriefingCard`, `ValueTrapCard`, `AiProvenanceBadge`) using `.vp-card-ai` + `.vp-ai-header` framing and EU AI Act Art. 50 disclosure.
-- **Semantic Market Movement**: Positive (`#15803D` light / `#4ADE80` dark), Negative (`#B91C1C` light / `#F87171` dark), Warning (`#B45309` light / `#FBBF24` dark), always paired with explicit signs or text labels.
+Value Prism is a Global Developed Value ETF Intelligence Terminal built for institutional-minded retail and quantitative researchers tracking 7 anchor developed-market value ETFs (`IWVL`, `XDEV`, `EFV`, `VLUE`, `VTV`, `DFIV`, `AVDV`) across 23 MSCI World markets.
+**Stitch V2 Project ID:** `10499632730329761062`
 
-## 2. Navigation, Ribbon & Layout Tiers
-- **Single-row desktop sticky header (`56px`, `lg+`)**: Brand lockup (`yunyun` hub | divider | prism + `Value Prism`) + inline 6-item nav (`Pulse`, `Screener`, `Compare`, `ETFs`, `Wire`, `Status`) + compact `h-8` utilities (`Search Ctrl K`, tier pill, `EN`/`KO`, theme toggle). On `<lg`, nav drops to a compact `40px` horizontal-scroll row. No backdrop blur, no left rail, no bottom bar.
-- **Unified Anchor-ETF Ribbon (`36px`)**: Single consistent strip directly under the global header on all 7 sub-routes (Pulse integrates the 7-ETF breadth inside its KPI strip).
-- **Pulse Command Status Bar**: Exchange Session Clocks + ECB FX Reference Rates combined into one border-divided strip above the KPI strip.
-- **Surface Hierarchy**: `.vp-card` (standard data containers), `.vp-card-focal` (primary workspace Treemap), `.vp-card-ai` + `.vp-ai-header` (AI synthesis modules).
-- **Compliance**: Impersonal analytical tone only, TradingView Lightweight Charts v5 attribution, and SEC Publisher's Exclusion footer on every route.
+The **Halftone Cyan** system replaces legacy gray-slate financial boxes with an airy, editorial-tech aesthetic: generous `16px` rounded cards, pill-shaped navigation and filter controls, expressive neo-grotesque display typography (`Plus Jakarta Sans`), tabular `JetBrains Mono` numerics, and delicate CSS halftone cyan dot-matrix textures (`radial-gradient`) in hero/status headers. Factual market data is anchored in Deep Cobalt (`#0B3D91`) and Halftone Cyan (`#00A3D9`), while AI-generated synthesis is strictly framed in Halftone Pink (`#FF5CAE`) with `EU AI Act Art. 50` provenance badges.
+
+## Colors
+
+The strict **Halftone Cyan** (`05/10`) palette governs both **Light** (primary editorial workspace) and **Dark** (Deep Cobalt-Obsidian terminal) modes:
+
+- **Brand & Palette Tokens**: `#FFFFFF` (Pure White), `#EEF6FF` (Ice Sky), `#FF5CAE` (Halftone Pink for AI framing), `#00A3D9` (Halftone Cyan for active accents and dot-matrix textures), `#0B3D91` (Deep Cobalt for primary CTAs, brand ink, and dark-mode structural anchor).
+- **Accessible Ink Pairing**: On light surfaces, `#00A3D9` pairs with `#006689` / `#0B3D91` for small text, and `#FF5CAE` pairs with `#8E1153` magenta ink for WCAG AA >= 4.5:1 legibility.
+- **Semantic Market Movement**: Positive, Warning, and Negative roles carry explicit signs (`+`/`-`) and text labels—never color alone.
+
+```yaml
+colors:
+  halftone-white: "#FFFFFF"
+  ice-sky: "#EEF6FF"
+  halftone-pink: "#FF5CAE"
+  halftone-pink-bright: "#FF75BC"
+  magenta-ink: "#8E1153"
+  halftone-cyan: "#00A3D9"
+  halftone-cyan-bright: "#2EC4F1"
+  cyan-ink: "#006689"
+  deep-cobalt: "#0B3D91"
+  light:
+    primary: "#0B3D91"
+    on-primary: "#FFFFFF"
+    primary-container: "#EEF6FF"
+    on-primary-container: "#0B3D91"
+    secondary: "#006689"
+    on-secondary: "#FFFFFF"
+    secondary-container: "#E2F3FF"
+    on-secondary-container: "#004C68"
+    tertiary: "#8E1153"
+    on-tertiary: "#FFFFFF"
+    tertiary-container: "#FFECF1"
+    on-tertiary-container: "#8E1153"
+    background: "#F6FAFF"
+    on-background: "#0B192E"
+    surface: "#F6FAFF"
+    surface-dim: "#D7E6F7"
+    surface-bright: "#FFFFFF"
+    surface-container-lowest: "#FFFFFF"
+    surface-container-low: "#EEF6FF"
+    surface-container: "#E4EFFB"
+    surface-container-high: "#D7E6F7"
+    surface-container-highest: "#C7DBF2"
+    on-surface: "#0B192E"
+    surface-variant: "#E4EFFB"
+    on-surface-variant: "#3D4F6B"
+    outline: "#6B82A6"
+    outline-variant: "#D0E2F5"
+    inverse-surface: "#0B192E"
+    inverse-on-surface: "#EEF6FF"
+    inverse-primary: "#2EC4F1"
+    error: "#BA1A1A"
+    on-error: "#FFFFFF"
+    error-container: "#FFDAD6"
+    on-error-container: "#93000A"
+    positive: "#006C45"
+    on-positive: "#FFFFFF"
+    positive-container: "#E6F7EF"
+    on-positive-container: "#004D30"
+    warning: "#9B4500"
+    on-warning: "#FFFFFF"
+    warning-container: "#FFF2E5"
+    on-warning-container: "#662C00"
+    negative: "#BB0F43"
+    on-negative: "#FFFFFF"
+    negative-container: "#FFECEF"
+    on-negative-container: "#80072B"
+  dark:
+    primary: "#2EC4F1"
+    on-primary: "#04182B"
+    primary-container: "#0B3D91"
+    on-primary-container: "#D6E8FF"
+    secondary: "#78D1FF"
+    on-secondary: "#002B3D"
+    secondary-container: "#004C68"
+    on-secondary-container: "#C3E8FF"
+    tertiary: "#FF75BC"
+    on-tertiary: "#3D0023"
+    tertiary-container: "#63003C"
+    on-tertiary-container: "#FFD8E5"
+    background: "#060D1C"
+    on-background: "#EAF2FF"
+    surface: "#060D1C"
+    surface-dim: "#040914"
+    surface-bright: "#14274A"
+    surface-container-lowest: "#040914"
+    surface-container-low: "#0A1529"
+    surface-container: "#0E1D38"
+    surface-container-high: "#14274A"
+    surface-container-highest: "#1D3766"
+    on-surface: "#EAF2FF"
+    surface-variant: "#14274A"
+    on-surface-variant: "#9DB4D6"
+    outline: "#3B598C"
+    outline-variant: "#1D3766"
+    inverse-surface: "#EAF2FF"
+    inverse-on-surface: "#060D1C"
+    inverse-primary: "#0B3D91"
+    error: "#FFB4AB"
+    on-error: "#690005"
+    error-container: "#93000A"
+    on-error-container: "#FFDAD6"
+    positive: "#4ADE80"
+    on-positive: "#002914"
+    positive-container: "#053B20"
+    on-positive-container: "#BBF7D0"
+    warning: "#FBBF24"
+    on-warning: "#331A00"
+    warning-container: "#4D2800"
+    on-warning-container: "#FDE68A"
+    negative: "#FF8797"
+    on-negative: "#400011"
+    negative-container: "#670020"
+    on-negative-container: "#FFD9DC"
+```
+
+## Typography
+
+Expressive neo-grotesque display headings in **Plus Jakarta Sans** establish editorial authority, **Inter** carries crisp analytical prose and UI controls, and **JetBrains Mono** renders all prices, yields, ratios, and tickers with strict `tabular-nums` alignment.
+
+```yaml
+typography:
+  display-lg:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 36px
+    fontWeight: 800
+    lineHeight: 44px
+    letterSpacing: -0.025em
+  display-lg-mobile:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 28px
+    fontWeight: 800
+    lineHeight: 34px
+    letterSpacing: -0.02em
+  headline-lg:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 24px
+    fontWeight: 700
+    lineHeight: 32px
+    letterSpacing: -0.02em
+  headline-md:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 18px
+    fontWeight: 700
+    lineHeight: 26px
+    letterSpacing: -0.015em
+  headline-sm:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 15px
+    fontWeight: 700
+    lineHeight: 22px
+    letterSpacing: -0.01em
+  body-lg:
+    fontFamily: "Inter"
+    fontSize: 15px
+    fontWeight: 400
+    lineHeight: 24px
+    letterSpacing: 0em
+  body-md:
+    fontFamily: "Inter"
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 20px
+    letterSpacing: 0em
+  body-sm:
+    fontFamily: "Inter"
+    fontSize: 12px
+    fontWeight: 400
+    lineHeight: 18px
+    letterSpacing: 0em
+  label-lg:
+    fontFamily: "Inter"
+    fontSize: 13px
+    fontWeight: 600
+    lineHeight: 18px
+    letterSpacing: 0.01em
+  label-md:
+    fontFamily: "Inter"
+    fontSize: 12px
+    fontWeight: 600
+    lineHeight: 16px
+    letterSpacing: 0.02em
+  label-sm:
+    fontFamily: "Inter"
+    fontSize: 12px
+    fontWeight: 700
+    lineHeight: 14px
+    letterSpacing: 0.05em
+  stat-lg:
+    fontFamily: "JetBrains Mono"
+    fontSize: 22px
+    fontWeight: 700
+    lineHeight: 28px
+    letterSpacing: -0.02em
+  stat-mono:
+    fontFamily: "JetBrains Mono"
+    fontSize: 13px
+    fontWeight: 600
+    lineHeight: 18px
+    letterSpacing: 0em
+  ticker-mono:
+    fontFamily: "JetBrains Mono"
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 16px
+    letterSpacing: 0.02em
+```
+
+## Layout & Spacing
+
+Desktop screens target a `1440px` viewport with a `1392px` max-width content container and `24px` horizontal page padding, built on a 12-column CSS Grid with `16px` gutters (`8+4` primary workspaces, `4-column` KPI and mover matrices). Sticky single-row navigation sits at `64px` height; sub-routes add a `36px` `#EEF6FF` (or `#0A1529` dark) anchor-ETF pill ribbon directly beneath.
+
+## Elevation & Depth
+
+Cards sit on `#FFFFFF` over a `#F6FAFF` canvas with subtle cobalt-tinted borders (`1px solid #D0E2F5` light / `1px solid #1D3766` dark) and soft cobalt ambient shadows (`0 4px 20px -4px rgba(11, 61, 145, 0.06)` in light mode). No backdrop blur or glassmorphism is used on sticky headers.
+
+- **Halftone Dot-Matrix Texture**: Hero/status headers and section accent bands apply a delicate CSS `radial-gradient` cyan dot-matrix wash (`background-image: radial-gradient(rgba(0, 163, 217, 0.16) 1px, transparent 1px); background-size: 8px 8px;`)—kept strictly behind non-numerical headers or subtle edge bands so figures remain crisp.
+- **Focal Workspace Accent**: Primary analytical modules (Treemap, TradingView Chart) carry a `2px` top accent rule in `#00A3D9`.
+- **AI Synthesis Framing**: AI modules (`Gemini Daily Rotation Brief`, `Value Thesis vs. Value Trap`) use `#FF5CAE` top/border framing, a soft `#FFECF1` (light) / `#2B0A22` (dark) header wash, and an `EU AI Act Art. 50` provenance pill.
+
+## Shapes
+
+Generous `16px` (`rounded-2xl`) card corners replace sharp legacy boxes, paired with `9999px` (`rounded-full`) pill navigation links, filter chips, ETF badges, and primary action buttons. Inner nested wells and table headers step down to `12px` (`rounded-xl`) or `10px` (`rounded-lg`).

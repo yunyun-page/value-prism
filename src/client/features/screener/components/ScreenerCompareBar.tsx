@@ -36,11 +36,11 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
       <StatusAnnouncer visuallyHidden message={liveMessage} />
       {compareFigis.length > 0 && (
         <div
-          className="sticky bottom-4 z-30 rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="sticky bottom-4 z-30 rounded-2xl border px-5 py-3 flex flex-wrap items-center justify-between gap-3"
           style={{
             background: 'var(--bg-surface)',
             borderColor: 'var(--accent-blue-border)',
-            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.18)',
+            boxShadow: 'var(--shadow-elevated)',
           }}
         >
           <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--ink-primary)' }}>
@@ -59,8 +59,8 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
             {compareFigis.length >= 2 && (
               <Link
                 to={`/compare?figis=${encodeURIComponent(compareFigis.join(','))}`}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold text-white"
-                style={{ background: 'var(--accent-blue)' }}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white hover:opacity-90 transition-opacity"
+                style={{ background: 'var(--brand-cobalt)' }}
               >
                 <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
                 {t('screener.compareSelected')} ({compareFigis.length})

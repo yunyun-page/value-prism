@@ -46,7 +46,7 @@ export function ScreenerToolbar({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-bold" style={{ color: 'var(--ink-primary)' }}>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
           {t('screener.title')}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--ink-muted)' }}>
@@ -59,7 +59,7 @@ export function ScreenerToolbar({
         <div
           role="group"
           aria-label={t('screener.currencyGroupLabel')}
-          className="inline-flex rounded-lg border p-0.5 text-xs"
+          className="inline-flex rounded-full border p-1 text-xs"
           style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
         >
           {(['NATIVE', 'USD'] as const).map((ccy) => (
@@ -68,10 +68,10 @@ export function ScreenerToolbar({
               type="button"
               aria-pressed={currency === ccy}
               onClick={() => onCurrencyChange(ccy)}
-              className="px-3 py-1.5 rounded-md font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full font-semibold cursor-pointer transition-colors"
               style={{
-                background: currency === ccy ? 'var(--bg-surface)' : 'transparent',
-                color: currency === ccy ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                background: currency === ccy ? 'var(--brand-cobalt)' : 'transparent',
+                color: currency === ccy ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
               {ccy === 'NATIVE' ? t('screener.nativeCurrency') : 'USD (ECB FX)'}
@@ -83,7 +83,7 @@ export function ScreenerToolbar({
           type="button"
           aria-pressed={watchlistOnly}
           onClick={() => onWatchlistOnlyChange(!watchlistOnly)}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{
             background: watchlistOnly ? 'var(--warning-soft)' : 'var(--bg-surface)',
             borderColor: watchlistOnly ? 'var(--warning)' : 'var(--border-default)',
@@ -97,7 +97,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={copyFilterLink}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
         >
           {copiedLink ? (
@@ -112,7 +112,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -122,8 +122,8 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
-          style={{ background: 'var(--accent-blue)' }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white cursor-pointer transition-opacity hover:opacity-90"
+          style={{ background: 'var(--brand-cobalt)' }}
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           {t('screener.export')}
