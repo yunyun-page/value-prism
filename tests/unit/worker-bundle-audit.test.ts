@@ -96,6 +96,6 @@ describe('Cloudflare Worker Bundle & Import Hygiene Audit', () => {
     // Seed fixtures must be split into a lazy chunk rather than eagerly evaluated at startup.
     expect(seedChunkCount).toBeGreaterThanOrEqual(1);
     expect(eagerBundle).not.toContain('iShares Edge MSCI World Value Factor UCITS ETF');
-    expect(eagerBundle).toMatch(/import\(["']\.\/seedData-[^"']+\.js["']\)/);
+    expect(eagerBundle).toMatch(/import\(["'`]\.\/(?:assets\/)?seedData-[^"'`]+\.js["'`]\)/);
   });
 });

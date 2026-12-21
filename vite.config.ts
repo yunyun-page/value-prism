@@ -20,7 +20,7 @@ export default defineConfig({
   environments: {
     value_prism: {
       build: {
-        minify: 'esbuild',
+        minify: true,
         sourcemap: false,
       },
     },
