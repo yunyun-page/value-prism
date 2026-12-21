@@ -32,7 +32,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
       aria-label={t('nav.search')}
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
       style={{ background: 'rgba(15, 23, 42, 0.45)' }}
-      onClick={closeSearch}
+      onClick={() => closeSearch(true)}
     >
       <div
         className="w-full max-w-lg rounded-xl border overflow-hidden"
@@ -76,7 +76,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
           />
           <button
             type="button"
-            onClick={closeSearch}
+            onClick={() => closeSearch(true)}
             className="p-1 rounded cursor-pointer"
             style={{ color: 'var(--ink-muted)' }}
             aria-label="Close search"

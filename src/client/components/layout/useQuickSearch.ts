@@ -29,11 +29,13 @@ export function useQuickSearch() {
   const [activeSearchIdx, setActiveSearchIdx] = useState(0);
   const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  const closeSearch = useCallback(() => {
+  const closeSearch = useCallback((restoreFocus = true) => {
     setSearchOpen(false);
     setSearchQuery('');
     setSearchLoading(false);
-    searchTriggerRef.current?.focus();
+    if (restoreFocus) {
+      searchTriggerRef.current?.focus();
+    }
   }, []);
 
   useEffect(() => {
@@ -71,13 +73,13 @@ export function useQuickSearch() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
-      } else if (e.key === 'Escape') {
-        closeSearch();
+      } else if (e.key === 'Escape' && searchOpen) {
+        closeSearch(true);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeSearch]);
+  }, [closeSearch, searchOpen]);
 
   const filteredSearch = searchRows;
   const totalSearchItems = searchEtfHits.length + filteredSearch.length;
@@ -86,13 +88,13 @@ export function useQuickSearch() {
     if (index < searchEtfHits.length) {
       const etfHit = searchEtfHits[index];
       if (!etfHit) return;
-      closeSearch();
+      closeSearch(false);
       navigate(`/etfs/${etfHit.ticker}`);
       return;
     }
     const secHit = filteredSearch[index - searchEtfHits.length];
     if (!secHit) return;
-    closeSearch();
+    closeSearch(false);
     navigate(`/stocks/${secHit.shareClassFigi}`);
   };
 
