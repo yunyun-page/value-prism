@@ -23,12 +23,15 @@ function round1(n: number): number {
   return Number(n.toFixed(1));
 }
 
+const MAX_SHARED_HOLDINGS = 15;
+
 /**
- * Computes normalized within-ETF weights (summing to 100%) for indexed holdings.
+ * Computes raw and normalized within-ETF weights (summing to 100%) for indexed holdings.
  */
-function buildNormalizedEtfWeights(
-  holdings: EtfHoldingSnapshot[],
-): Map<string, Map<string, number>> {
+function buildNormalizedEtfWeights(holdings: EtfHoldingSnapshot[]): {
+  rawByEtf: Map<string, Map<string, number>>;
+  normalized: Map<string, Map<string, number>>;
+} {
   const rawByEtf = new Map<string, Map<string, number>>();
   const sumByEtf = new Map<string, number>();
 
@@ -39,9 +42,10 @@ function buildNormalizedEtfWeights(
       map = new Map<string, number>();
       rawByEtf.set(ticker, map);
     }
-    const nextW = (map.get(h.securityId) ?? 0) + Math.max(0, h.weightPct);
+    const weight = Math.max(0, h.weightPct);
+    const nextW = (map.get(h.securityId) ?? 0) + weight;
     map.set(h.securityId, nextW);
-    sumByEtf.set(ticker, (sumByEtf.get(ticker) ?? 0) + Math.max(0, h.weightPct));
+    sumByEtf.set(ticker, (sumByEtf.get(ticker) ?? 0) + weight);
   }
 
   const normalized = new Map<string, Map<string, number>>();
@@ -55,7 +59,7 @@ function buildNormalizedEtfWeights(
     }
     normalized.set(ticker, normMap);
   }
-  return normalized;
+  return { rawByEtf, normalized };
 }
 
 /**
@@ -69,31 +73,22 @@ export function computePairwiseEtfOverlap(
 ): { etfTickers: string[]; matrix: Record<string, Record<string, EtfPairOverlap>> } {
   const etfTickers = etfs.map((e) => e.ticker);
   const secMap = new Map(securities.map((s) => [s.id, s]));
-  const normWeights = buildNormalizedEtfWeights(holdings);
-
-  const rawByEtf = new Map<string, Map<string, number>>();
-  for (const h of holdings) {
-    const ticker = h.etfTicker.toUpperCase();
-    let map = rawByEtf.get(ticker);
-    if (!map) {
-      map = new Map<string, number>();
-      rawByEtf.set(ticker, map);
-    }
-    map.set(h.securityId, (map.get(h.securityId) ?? 0) + Math.max(0, h.weightPct));
-  }
+  const { rawByEtf, normalized: normWeights } = buildNormalizedEtfWeights(holdings);
 
   const matrix: Record<string, Record<string, EtfPairOverlap>> = {};
+  for (const ticker of etfTickers) {
+    matrix[ticker] = {};
+  }
 
-  for (const etfA of etfTickers) {
-    matrix[etfA] = {};
+  for (let i = 0; i < etfTickers.length; i += 1) {
+    const etfA = etfTickers[i];
     const mapA = normWeights.get(etfA) ?? new Map<string, number>();
     const rawA = rawByEtf.get(etfA) ?? new Map<string, number>();
 
-    for (const etfB of etfTickers) {
-      const mapB = normWeights.get(etfB) ?? new Map<string, number>();
-      const rawB = rawByEtf.get(etfB) ?? new Map<string, number>();
+    for (let j = i; j < etfTickers.length; j += 1) {
+      const etfB = etfTickers[j];
 
-      if (etfA === etfB) {
+      if (i === j) {
         const selfShared: EtfSharedHolding[] = [];
         for (const [secId, wA] of rawA.entries()) {
           const sec = secMap.get(secId);
@@ -114,10 +109,13 @@ export function computePairwiseEtfOverlap(
           sharedCount: mapA.size,
           countOverlapPct: 100,
           weightOverlapPct: 100,
-          sharedHoldings: selfShared.slice(0, 15),
+          sharedHoldings: selfShared.slice(0, MAX_SHARED_HOLDINGS),
         };
         continue;
       }
+
+      const mapB = normWeights.get(etfB) ?? new Map<string, number>();
+      const rawB = rawByEtf.get(etfB) ?? new Map<string, number>();
 
       const sharedHoldings: EtfSharedHolding[] = [];
       let weightOverlap = 0;
@@ -143,16 +141,32 @@ export function computePairwiseEtfOverlap(
         (a, b) => Math.min(b.weightA, b.weightB) - Math.min(a.weightA, a.weightB),
       );
 
+      const sharedCount = sharedHoldings.length;
       const minCount = Math.min(mapA.size, mapB.size);
-      const countOverlapPct = minCount > 0 ? round1((sharedHoldings.length / minCount) * 100) : 0;
+      const countOverlapPct = minCount > 0 ? round1((sharedCount / minCount) * 100) : 0;
+      const weightOverlapPct = round1(Math.min(100, weightOverlap));
+      const topSharedHoldings = sharedHoldings.slice(0, MAX_SHARED_HOLDINGS);
 
       matrix[etfA][etfB] = {
         etfA,
         etfB,
-        sharedCount: sharedHoldings.length,
+        sharedCount,
         countOverlapPct,
-        weightOverlapPct: round1(Math.min(100, weightOverlap)),
-        sharedHoldings,
+        weightOverlapPct,
+        sharedHoldings: topSharedHoldings,
+      };
+
+      matrix[etfB][etfA] = {
+        etfA: etfB,
+        etfB: etfA,
+        sharedCount,
+        countOverlapPct,
+        weightOverlapPct,
+        sharedHoldings: topSharedHoldings.map((h) => ({
+          ...h,
+          weightA: h.weightB,
+          weightB: h.weightA,
+        })),
       };
     }
   }
@@ -173,7 +187,7 @@ export function computePortfolioXRay(
 ): PortfolioXRayResult {
   const etfMap = new Map(etfs.map((e) => [e.ticker.toUpperCase(), e]));
   const secMap = new Map(securities.map((s) => [s.id, s]));
-  const normWeights = buildNormalizedEtfWeights(holdings);
+  const { normalized: normWeights } = buildNormalizedEtfWeights(holdings);
 
   const validInput = allocations
     .map((a) => ({ ticker: a.ticker.trim().toUpperCase(), weightPct: Math.max(0, a.weightPct) }))
