@@ -7,7 +7,7 @@ import {
   signSessionToken,
 } from '../lib/auth';
 import { getAuthenticatedUser, resolveRequestedTier } from '../lib/requestAuth';
-import { isGeminiEnabled } from '../services/gemini/client';
+import { isGeminiEnabled } from '../services/gemini/runtime';
 import { AuthSessionBodySchema } from '../schemas';
 import { repoOf, type ApiApp } from './helpers';
 

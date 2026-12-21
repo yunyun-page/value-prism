@@ -1,16 +1,16 @@
-import {
-  SEED_ANCHOR_ETFS,
-  SEED_DAILY_BRIEFINGS,
-  SEED_ECB_FX_RATES,
-  SEED_FILINGS,
-  SEED_HOLDINGS,
-  SEED_LISTINGS,
-  SEED_NEWS_CLUSTERS,
-  SEED_REBALANCING_DIFFS,
-  SEED_SECURITIES,
-  SEED_VALUE_TRAP_REPORTS,
-  generateDeterministicBarsForListing,
-} from './seedData';
+import { SEED_SECURITY_COUNT } from './fxFallback';
+
+let seedDataPromise: Promise<typeof import('./seedData')> | null = null;
+
+function loadSeedData(): Promise<typeof import('./seedData')> {
+  if (!seedDataPromise) {
+    seedDataPromise = import('./seedData').catch((err) => {
+      seedDataPromise = null;
+      throw err;
+    });
+  }
+  return seedDataPromise;
+}
 
 const INIT_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS anchor_etfs (
@@ -205,7 +205,7 @@ async function runEnsureDatabaseReady(db: D1Database): Promise<void> {
         'SELECT (SELECT COUNT(*) FROM securities) AS sec_cnt, (SELECT COUNT(*) FROM securities_fts) AS fts_cnt',
       )
       .first<{ sec_cnt: number; fts_cnt: number }>();
-    if (counts && counts.sec_cnt >= SEED_SECURITIES.length) {
+    if (counts && counts.sec_cnt >= SEED_SECURITY_COUNT) {
       if (!counts.fts_cnt || counts.fts_cnt < counts.sec_cnt) {
         await rebuildFtsSearchIndex(db);
       }
@@ -219,12 +219,25 @@ async function runEnsureDatabaseReady(db: D1Database): Promise<void> {
 
   const existing = await db.prepare('SELECT COUNT(*) as cnt FROM securities').first<{ cnt: number }>();
   const ftsExisting = await db.prepare('SELECT COUNT(*) as cnt FROM securities_fts').first<{ cnt: number }>();
-  if (existing && existing.cnt >= SEED_SECURITIES.length) {
+  if (existing && existing.cnt >= SEED_SECURITY_COUNT) {
     if (!ftsExisting || ftsExisting.cnt < existing.cnt) {
       await rebuildFtsSearchIndex(db);
     }
     return;
   }
+
+  const {
+    SEED_ANCHOR_ETFS,
+    SEED_DAILY_BRIEFINGS,
+    SEED_ECB_FX_RATES,
+    SEED_FILINGS,
+    SEED_HOLDINGS,
+    SEED_LISTINGS,
+    SEED_NEWS_CLUSTERS,
+    SEED_REBALANCING_DIFFS,
+    SEED_SECURITIES,
+    SEED_VALUE_TRAP_REPORTS,
+  } = await loadSeedData();
 
   const stmts: D1PreparedStatement[] = [];
 
@@ -420,6 +433,7 @@ export async function ensureBarsForListing(db: D1Database, listingId: string): P
     return;
   }
 
+  const { SEED_LISTINGS, generateDeterministicBarsForListing } = await loadSeedData();
   const listing = SEED_LISTINGS.find((l) => l.id === listingId);
   if (!listing) return;
 

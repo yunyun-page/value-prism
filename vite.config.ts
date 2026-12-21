@@ -17,6 +17,14 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  environments: {
+    value_prism: {
+      build: {
+        minify: 'esbuild',
+        sourcemap: false,
+      },
+    },
+  },
   build: {
     // The Cloudflare Vite plugin emits Worker source maps by default; opt out explicitly so
     // production builds never ship source maps (3+ MB) alongside the Worker bundle.
