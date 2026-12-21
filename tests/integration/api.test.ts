@@ -36,12 +36,124 @@ describe('Value Prism Hono Edge API Integration', () => {
   it('GET /api/search finds developed equities by name, ticker, or FIGI', async () => {
     const res = await app.request('/api/search?q=toyota');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { hits: Array<{ primaryTicker: string; countryCode: string }> };
+    const body = (await res.json()) as { engine: string; hits: Array<{ primaryTicker: string; countryCode: string }> };
+    expect(body.engine).toBe('in-memory');
     expect(body.hits.some((h) => h.primaryTicker === '7203' && h.countryCode === 'JP')).toBe(true);
 
     const figiRes = await app.request('/api/search?q=BBG001S5V8V9');
     const figiBody = (await figiRes.json()) as { hits: Array<{ shareClassFigi: string }> };
     expect(figiBody.hits[0]?.shareClassFigi).toBe('BBG001S5V8V9');
+  });
+
+  it('GET /api/search in D1 mode uses bounded FTS5 queries without full-table scans', async () => {
+    const recorded: Array<{ sql: string; params: unknown[] }> = [];
+    const makeStmt = (sql: string, params: unknown[] = []): D1PreparedStatement =>
+      ({
+        bind: (...args: unknown[]) => makeStmt(sql, args),
+        first: async () => {
+          recorded.push({ sql, params });
+          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45 };
+          return null;
+        },
+        all: async () => {
+          recorded.push({ sql, params });
+          if (sql.includes('FROM anchor_etfs')) {
+            return {
+              results: [
+                {
+                  id: 'etf-iwvl',
+                  ticker: 'IWVL',
+                  name: 'iShares Edge MSCI World Value Factor UCITS ETF',
+                  issuer: 'BlackRock iShares',
+                  index_name: 'MSCI World Enhanced Value Index',
+                  region_scope: 'Global Developed',
+                  ter_pct: 0.3,
+                  rebalance_freq: 'Semi-Annual',
+                  strategy_type: 'Multi-Factor Value',
+                  aum_billions_usd: 4.5,
+                  holdings_count: 400,
+                  weighted_pe: 11.2,
+                  weighted_pb: 1.4,
+                  price_usd: 45.2,
+                  day_change_pct: 0.4,
+                  last_synced_at: '2026-12-20T00:00:00Z',
+                },
+              ],
+              success: true,
+              meta: {},
+            };
+          }
+          if (sql.includes('FROM securities_fts')) {
+            return { results: [{ security_id: 'sec-toyota' }], success: true, meta: {} };
+          }
+          if (sql.includes('FROM securities')) {
+            return {
+              results: [
+                {
+                  id: 'sec-toyota',
+                  share_class_figi: 'BBG001S5T8T1',
+                  isin: 'JP3633400001',
+                  name: 'Toyota Motor Corporation',
+                  country_code: 'JP',
+                  gics_sector: 'Consumer Discretionary',
+                  etf_overlap_count: 5,
+                  piotroski_f_score: 7,
+                },
+              ],
+              success: true,
+              meta: {},
+            };
+          }
+          if (sql.includes('FROM exchange_listings')) {
+            return {
+              results: [{ security_id: 'sec-toyota', local_ticker: '7203', mic: 'XTKS', is_primary: 1 }],
+              success: true,
+              meta: {},
+            };
+          }
+          return { results: [], success: true, meta: {} };
+        },
+        run: async () => {
+          recorded.push({ sql, params });
+          return { results: [], success: true, meta: {} };
+        },
+      }) as unknown as D1PreparedStatement;
+
+    const spyDb = {
+      prepare: (sql: string) => makeStmt(sql),
+      batch: async (stmts: D1PreparedStatement[]) => Promise.all(stmts.map((s) => s.run())),
+    } as unknown as NonNullable<Env['DB']>;
+
+    const res = await app.request('/api/search?q=toyota&limit=6', undefined, { DB: spyDb } as Env);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      query: string;
+      count: number;
+      engine: string;
+      hits: Array<{
+        securityId: string;
+        primaryTicker: string;
+        primaryMic: string;
+        countryCode: string;
+      }>;
+      etfHits: Array<{ ticker: string }>;
+    };
+    expect(body.engine).toBe('d1-fts5');
+    expect(body.query).toBe('toyota');
+    expect(body.count).toBe(1);
+    expect(body.hits[0]).toMatchObject({
+      securityId: 'sec-toyota',
+      primaryTicker: '7203',
+      primaryMic: 'XTKS',
+      countryCode: 'JP',
+    });
+    expect(body.etfHits).toEqual([]);
+    expect(recorded.some((q) => /SELECT \* FROM securities/i.test(q.sql))).toBe(false);
+    expect(recorded.some((q) => /SELECT \* FROM exchange_listings/i.test(q.sql))).toBe(false);
+    const ftsQuery = recorded.find((q) =>
+      q.sql.includes('FROM securities_fts WHERE securities_fts MATCH ? LIMIT ?'),
+    );
+    expect(ftsQuery?.params).toEqual(['"toyota"*', 6]);
   });
 
   it('GET /api/screener filters by country, F-Score, and converts GBX to USD', async () => {
