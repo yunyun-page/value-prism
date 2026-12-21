@@ -28,11 +28,11 @@ export function SignalAndEtfMatrices({ items }: SignalAndEtfMatricesProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <section
-        className="lg:col-span-7 rounded-xl border overflow-hidden"
+        className="lg:col-span-7 vp-card rounded-2xl overflow-hidden"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <h2 id={piotroskiHeadingId} className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 id={piotroskiHeadingId} className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('compare.piotroskiMatrix')}
           </h2>
         </div>
@@ -72,11 +72,11 @@ export function SignalAndEtfMatrices({ items }: SignalAndEtfMatricesProps) {
       </section>
 
       <section
-        className="lg:col-span-5 rounded-xl border overflow-hidden"
+        className="lg:col-span-5 vp-card rounded-2xl overflow-hidden"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <h2 id={etfHeadingId} className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 id={etfHeadingId} className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('compare.etfMatrix')}
           </h2>
         </div>

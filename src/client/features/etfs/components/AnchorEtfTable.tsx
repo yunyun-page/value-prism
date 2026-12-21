@@ -20,10 +20,7 @@ export function AnchorEtfTable({ etfs }: AnchorEtfTableProps) {
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl overflow-hidden">
       <DataTable
         caption={t('etfs.title')}
         captionVisuallyHidden

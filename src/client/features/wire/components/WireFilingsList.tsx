@@ -20,12 +20,12 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
 
   return (
     <section
-      className="lg:col-span-5 rounded-xl border p-5 space-y-4"
+      className="lg:col-span-5 vp-card rounded-2xl p-5 space-y-4"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex items-center gap-2">
         <FileCheck2 className="w-4 h-4" style={{ color: 'var(--positive)' }} aria-hidden="true" />
-        <h2 className="text-base font-bold">
+        <h2 className="font-display text-base font-bold">
           {t('wire.officialFilings')} ({data.filingsTotal ?? data.filings.length})
           {(data.filingsTotal ?? data.filings.length) > data.filings.length && (
             <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>

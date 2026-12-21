@@ -16,11 +16,8 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <section
-        className="rounded-xl border p-4 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
-        <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+      <section className="vp-card rounded-2xl p-5 space-y-3">
+        <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('stock.msci')}
         </h2>
         <div className="space-y-2.5 text-sm">
@@ -57,12 +54,9 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
         </div>
       </section>
 
-      <section
-        className="rounded-xl border p-4 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
+      <section className="vp-card rounded-2xl p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('stock.piotroski')}
           </h2>
           <span

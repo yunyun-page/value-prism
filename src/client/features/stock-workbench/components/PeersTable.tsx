@@ -24,12 +24,9 @@ export function PeersTable({ security, peers }: PeersTableProps) {
   const headingId = useId();
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
-      <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 id={headingId} className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+    <section className="vp-card rounded-2xl overflow-hidden">
+      <div className="vp-halftone-cyan px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-default)' }}>
+        <h2 id={headingId} className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('stock.peers')} — {security.gicsSector}
         </h2>
       </div>
