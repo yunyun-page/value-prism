@@ -1061,6 +1061,61 @@ export class ValuePrismRepository {
       });
   }
 
+  async recalculateSecurityOverlapAndStyleTags(): Promise<number> {
+    if (!this.db) return 0;
+    await this.init();
+
+    const [{ results: allH }, { results: currentSecs }] = await Promise.all([
+      this.db
+        .prepare('SELECT DISTINCT security_id, etf_ticker FROM etf_holding_snapshots')
+        .all<{ security_id: string; etf_ticker: string }>(),
+      this.db
+        .prepare('SELECT id, etf_overlap_count, value_style_tags_json FROM securities')
+        .all<{ id: string; etf_overlap_count: number; value_style_tags_json: string }>(),
+    ]);
+
+    const currentBySecId = new Map(
+      currentSecs.map((row) => [
+        row.id,
+        {
+          etfOverlapCount: Number(row.etf_overlap_count),
+          valueStyleTagsJson: row.value_style_tags_json,
+        },
+      ]),
+    );
+
+    const etfsBySec = new Map<string, string[]>();
+    for (const row of allH) {
+      const list = etfsBySec.get(row.security_id) ?? [];
+      list.push(row.etf_ticker);
+      etfsBySec.set(row.security_id, list);
+    }
+
+    const updateStmts: D1PreparedStatement[] = [];
+    for (const [secId, tickers] of etfsBySec.entries()) {
+      const nextOverlapCount = tickers.length;
+      const nextStyleTagsJson = JSON.stringify(classifyValueStyleTags(tickers));
+      const current = currentBySecId.get(secId);
+      if (
+        current &&
+        current.etfOverlapCount === nextOverlapCount &&
+        current.valueStyleTagsJson === nextStyleTagsJson
+      ) {
+        continue;
+      }
+      updateStmts.push(
+        this.db
+          .prepare('UPDATE securities SET etf_overlap_count = ?, value_style_tags_json = ? WHERE id = ?')
+          .bind(nextOverlapCount, nextStyleTagsJson, secId),
+      );
+    }
+
+    for (let i = 0; i < updateStmts.length; i += 50) {
+      await this.db.batch(updateStmts.slice(i, i + 50));
+    }
+    return updateStmts.length;
+  }
+
   async upsertUniverseHoldingsSnapshot(params: {
     etfTicker: string;
     asOfDate: string;
@@ -1068,12 +1123,14 @@ export class ValuePrismRepository {
     newListings: ExchangeListing[];
     holdings: EtfHoldingSnapshot[];
     diffs: RebalancingDiff[];
+    deferDerivedRebuilds?: boolean;
   }): Promise<{ holdingsUpserted: number; diffsInserted: number }> {
     if (!this.db) {
       return { holdingsUpserted: params.holdings.length, diffsInserted: params.diffs.length };
     }
     await this.init();
 
+    const deferDerivedRebuilds = params.deferDerivedRebuilds ?? false;
     const stmts: D1PreparedStatement[] = [];
     for (const sec of params.newSecurities) {
       stmts.push(
@@ -1136,23 +1193,8 @@ export class ValuePrismRepository {
       await this.db.batch(stmts.slice(i, i + 50));
     }
 
-    // Recalculate etf_overlap_count & value_style_tags_json across all holdings
-    const { results: allH } = await this.db
-      .prepare('SELECT DISTINCT security_id, etf_ticker FROM etf_holding_snapshots')
-      .all<{ security_id: string; etf_ticker: string }>();
-    const etfsBySec = new Map<string, string[]>();
-    for (const row of allH) {
-      const list = etfsBySec.get(row.security_id) ?? [];
-      list.push(row.etf_ticker);
-      etfsBySec.set(row.security_id, list);
-    }
-    const updateStmts = Array.from(etfsBySec.entries()).map(([secId, tickers]) =>
-      this.db!
-        .prepare('UPDATE securities SET etf_overlap_count = ?, value_style_tags_json = ? WHERE id = ?')
-        .bind(tickers.length, JSON.stringify(classifyValueStyleTags(tickers)), secId),
-    );
-    for (let i = 0; i < updateStmts.length; i += 50) {
-      await this.db.batch(updateStmts.slice(i, i + 50));
+    if (!deferDerivedRebuilds) {
+      await this.recalculateSecurityOverlapAndStyleTags();
     }
 
     await this.db
@@ -1160,7 +1202,10 @@ export class ValuePrismRepository {
       .bind(new Date().toISOString(), params.etfTicker)
       .run();
 
-    await rebuildFtsSearchIndex(this.db);
+    const hasNewSearchableRecords = params.newSecurities.length > 0 || params.newListings.length > 0;
+    if (!deferDerivedRebuilds && hasNewSearchableRecords) {
+      await rebuildFtsSearchIndex(this.db);
+    }
     return { holdingsUpserted: params.holdings.length, diffsInserted: params.diffs.length };
   }
 
