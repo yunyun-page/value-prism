@@ -39,13 +39,13 @@ export function PulsePage() {
           <PageSkeleton />
         )
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {/* Integrated Command Status Bar: Exchange Sessions + ECB FX Reference Rates */}
           <div
-            className="rounded-lg border px-3.5 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4"
+            className="vp-halftone-cyan rounded-2xl border px-4 sm:px-5 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4"
             style={{
-              background: 'var(--bg-surface-subtle)',
               borderColor: 'var(--border-default)',
+              boxShadow: 'var(--shadow-card)',
             }}
           >
             <SessionClocks sessions={data.exchangeSessions} />

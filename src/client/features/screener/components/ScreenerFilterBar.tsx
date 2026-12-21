@@ -43,8 +43,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
 
   return (
     <section
-      className="rounded-xl border p-4 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
+      className="vp-card rounded-2xl p-5 space-y-4"
     >
       {/* One-Click Common Value Presets */}
       <div className="flex flex-wrap items-center gap-2 pb-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>

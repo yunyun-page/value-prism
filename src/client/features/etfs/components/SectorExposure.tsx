@@ -9,12 +9,9 @@ export function SectorExposure({ sectorBreakdownByEtf }: SectorExposureProps) {
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border p-5 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-4">
       <div>
-        <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+        <h2 className="font-display text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('etfs.methodologyTitle')}
         </h2>
         <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>

@@ -30,7 +30,7 @@ describe('theme contrast tokens and comparison chart palette', () => {
     const dark = getCompareSeriesColors('dark');
 
     expect(light).toEqual(COMPARE_SERIES_COLORS);
-    expect(light).toEqual(['#1D4ED8', '#15803D', '#9333EA', '#D97706']);
+    expect(light).toEqual(['#0077A8', '#0B3D91', '#B01763', '#006C45']);
 
     expect(dark).toEqual(COMPARE_SERIES_COLORS_DARK);
     expect(dark).toEqual(['#60A5FA', '#4ADE80', '#C084FC', '#FBBF24']);
@@ -40,26 +40,26 @@ describe('theme contrast tokens and comparison chart palette', () => {
     }
 
     for (const color of dark) {
-      expect(contrastRatio(color, '#111114')).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(color, '#0A1529')).toBeGreaterThanOrEqual(3);
     }
   });
 
   it('defines semantic solid accent button tokens and .vp-btn-primary in index.css', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/client/index.css'), 'utf8');
 
-    expect(css).toContain('--accent-blue-solid: #1D4ED8;');
-    expect(css).toContain('--accent-blue-solid-hover: #1E40AF;');
+    expect(css).toContain('--accent-blue-solid: #0B3D91;');
+    expect(css).toContain('--accent-blue-solid-hover: #082F73;');
     expect(css).toContain('--accent-blue-solid: #2563EB;');
     expect(css).toContain('--accent-blue-solid-hover: #1D4ED8;');
     expect(css).toContain('--on-accent-blue: #FFFFFF;');
     expect(css).toMatch(/\.vp-btn-primary\s*\{[^}]*background:\s*var\(--accent-blue-solid\);[^}]*color:\s*var\(--on-accent-blue\);/s);
     expect(css).toMatch(/\.vp-btn-primary\s*\{[^}]*border:\s*1px solid transparent;/s);
 
-    // Light primary button: #FFFFFF on #1D4ED8 (>= 4.5:1 text)
-    expect(contrastRatio('#FFFFFF', '#1D4ED8')).toBeGreaterThanOrEqual(4.5);
+    // Light primary button: #FFFFFF on #0B3D91 (>= 4.5:1 text)
+    expect(contrastRatio('#FFFFFF', '#0B3D91')).toBeGreaterThanOrEqual(4.5);
     // Dark primary button: #FFFFFF on #2563EB (>= 4.5:1 text) and >= 3:1 against dark surfaces
     expect(contrastRatio('#FFFFFF', '#2563EB')).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio('#2563EB', '#111114')).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio('#2563EB', '#09090B')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#2563EB', '#0A1529')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#2563EB', '#060D1C')).toBeGreaterThanOrEqual(3);
   });
 });

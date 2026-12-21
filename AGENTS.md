@@ -5,7 +5,7 @@
 Strictly scoped to constituents of 7 anchor global developed-market value ETFs (`IWVL`, `XDEV`, `EFV`, `VLUE`, `VTV`, `DFIV`, `AVDV`) within the 23 MSCI World Developed Markets allowlist.
 
 ## Tech Stack
-- Frontend: Vite 6, React 19, React Router v7, TypeScript (strict), Tailwind CSS v4, Lucide Icons, TradingView `lightweight-charts` v5
+- Frontend: Vite 8, React 19, React Router v7, TypeScript (strict), Tailwind CSS v4, Lucide Icons, TradingView `lightweight-charts` v5
 - Edge Runtime & API: Cloudflare Workers (`@cloudflare/vite-plugin`), Hono, Zod
 - Database & Cache: Cloudflare D1 (SQLite migrations in `migrations/`), Cloudflare KV (`VALUE_PRISM_KV`)
 - AI SDK: `@google/genai` (official Google GenAI JS/TS SDK) + `zod` + `zod-to-json-schema`

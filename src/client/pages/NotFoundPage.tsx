@@ -6,7 +6,7 @@ export function NotFoundPage() {
   const { t } = useI18n();
   return (
     <section
-      className="rounded-xl border p-8 text-center space-y-4"
+      className="vp-card rounded-2xl p-10 text-center space-y-4"
       style={{
         background: 'var(--bg-surface)',
         borderColor: 'var(--border-default)',
@@ -14,7 +14,7 @@ export function NotFoundPage() {
       }}
     >
       <Compass className="w-8 h-8 mx-auto" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-      <h1 className="text-lg font-bold" style={{ color: 'var(--ink-primary)' }}>
+      <h1 className="font-display text-xl font-bold" style={{ color: 'var(--ink-primary)' }}>
         404 — {t('notfound.title')}
       </h1>
       <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--ink-secondary)' }}>

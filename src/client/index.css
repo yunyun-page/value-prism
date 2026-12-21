@@ -1,94 +1,148 @@
 @import "tailwindcss";
 
-/* Unified Design System — Stitch V2 Option B (Precision Research Workstation, Light)
-   + Option C (Obsidian Quantitative Terminal, Dark).
-   Every route shares one consistent palette, surface hierarchy, and AI module framing. */
+/* Unified Design System — Value Prism Halftone Cyan (Stitch V2 project 10499632730329761062)
+   Palette: #FFFFFF (White) · #EEF6FF (Ice Sky) · #FF5CAE (Halftone Pink) · #00A3D9 (Halftone Cyan) · #0B3D91 (Deep Cobalt)
+   Light: Airy editorial-tech workstation. Dark: Deep Cobalt-Obsidian quantitative terminal. */
 :root,
 [data-theme="light"] {
-  --bg-canvas: #F8FAFC;
+  --brand-white: #FFFFFF;
+  --brand-ice: #EEF6FF;
+  --brand-pink: #FF5CAE;
+  --brand-cyan: #00A3D9;
+  --brand-cobalt: #0B3D91;
+
+  --bg-canvas: #F6FAFF;
   --bg-surface: #FFFFFF;
-  --bg-surface-subtle: #F1F5F9;
-  --bg-surface-elevated: #F8FAFC;
-  --bg-surface-hover: #E2E8F0;
-  --border-default: #CBD5E1;
-  --border-subtle: #E2E8F0;
-  --border-strong: #94A3B8;
-  --ink-primary: #0F172A;
-  --ink-secondary: #334155;
-  --ink-muted: #475569;
-  --accent-blue: #1D4ED8;
-  --accent-blue-solid: #1D4ED8;
-  --accent-blue-solid-hover: #1E40AF;
+  --bg-surface-subtle: #EEF6FF;
+  --bg-surface-elevated: #E4EFFB;
+  --bg-surface-hover: #DDEBF9;
+
+  --border-default: #D0E2F5;
+  --border-subtle: #E4EFFB;
+  --border-strong: #8FBBE8;
+
+  --ink-primary: #0B192E;
+  --ink-secondary: #2B4268;
+  --ink-muted: #4A638A;
+
+  --accent-blue: #0077A8;
+  --accent-blue-vivid: #00A3D9;
+  --accent-blue-solid: #0B3D91;
+  --accent-blue-solid-hover: #082F73;
   --on-accent-blue: #FFFFFF;
-  --accent-blue-soft: #EFF6FF;
-  --accent-blue-ink: #1E3A8A;
-  --accent-blue-border: #BFDBFE;
-  --accent-ai: #4338CA;
-  --accent-ai-soft: #EEF2FF;
-  --accent-ai-ink: #312E81;
-  --accent-ai-border: #C7D2FE;
+  --accent-blue-soft: #EEF6FF;
+  --accent-blue-ink: #0B3D91;
+  --accent-blue-border: #8CD7F2;
+
+  --accent-ai: #B01763;
+  --accent-ai-vivid: #FF5CAE;
+  --accent-ai-soft: #FFECF4;
+  --accent-ai-ink: #8E1153;
+  --accent-ai-border: #FFB3D7;
   --accent-ai-surface: #FFFFFF;
-  --positive: #15803D;
-  --positive-soft: #DCFCE7;
-  --positive-ink: #166534;
-  --negative: #B91C1C;
-  --negative-soft: #FEE2E2;
-  --negative-ink: #991B1B;
-  --warning: #B45309;
-  --warning-soft: #FEF3C7;
-  --warning-ink: #92400E;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  --positive: #006C45;
+  --positive-soft: #E6F7EF;
+  --positive-ink: #004D30;
+  --negative: #BB0F43;
+  --negative-soft: #FFECEF;
+  --negative-ink: #80072B;
+  --warning: #9B4500;
+  --warning-soft: #FFF2E5;
+  --warning-ink: #662C00;
+
+  --shadow-card: 0 4px 20px -6px rgba(11, 61, 145, 0.08), 0 1px 2px rgba(11, 25, 46, 0.04);
+  --shadow-elevated: 0 12px 32px -8px rgba(11, 61, 145, 0.14);
+  --halftone-cyan-dot: rgba(0, 163, 217, 0.18);
+  --halftone-pink-dot: rgba(255, 92, 174, 0.16);
+
   /* Legacy aliases mapped to unified tokens */
-  --accent-charcoal: #1D4ED8;
-  --accent-charcoal-soft: #EFF6FF;
-  --accent-charcoal-border: #BFDBFE;
-  --info-soft: #EFF6FF;
-  --info-ink: #1D4ED8;
+  --accent-charcoal: #0B3D91;
+  --accent-charcoal-soft: #EEF6FF;
+  --accent-charcoal-border: #8CD7F2;
+  --info-soft: #EEF6FF;
+  --info-ink: #0B3D91;
 }
 
 [data-theme="dark"] {
-  --bg-canvas: #09090B;
-  --bg-surface: #111114;
-  --bg-surface-subtle: #18181B;
-  --bg-surface-elevated: #1C1C21;
-  --bg-surface-hover: #27272A;
-  --border-default: #27272A;
-  --border-subtle: #1E1E24;
-  --border-strong: #3F3F46;
-  --ink-primary: #F4F4F5;
-  --ink-secondary: #D4D4D8;
-  --ink-muted: #A1A1AA;
-  --accent-blue: #60A5FA;
+  --brand-white: #FFFFFF;
+  --brand-ice: #EEF6FF;
+  --brand-pink: #FF5CAE;
+  --brand-cyan: #2EC4F1;
+  --brand-cobalt: #0B3D91;
+
+  --bg-canvas: #060D1C;
+  --bg-surface: #0A1529;
+  --bg-surface-subtle: #0F1E3A;
+  --bg-surface-elevated: #14274A;
+  --bg-surface-hover: #1A325C;
+
+  --border-default: #1D3766;
+  --border-subtle: #13264A;
+  --border-strong: #2E528F;
+
+  --ink-primary: #EAF2FF;
+  --ink-secondary: #BDD3F2;
+  --ink-muted: #8AA7D1;
+
+  --accent-blue: #2EC4F1;
+  --accent-blue-vivid: #00A3D9;
   --accent-blue-solid: #2563EB;
   --accent-blue-solid-hover: #1D4ED8;
   --on-accent-blue: #FFFFFF;
-  --accent-blue-soft: #172554;
-  --accent-blue-ink: #BFDBFE;
-  --accent-blue-border: rgba(96, 165, 250, 0.38);
-  --accent-ai: #818CF8;
-  --accent-ai-soft: #1E1B4B;
-  --accent-ai-ink: #C7D2FE;
-  --accent-ai-border: rgba(129, 140, 248, 0.45);
-  --accent-ai-surface: #141326;
+  --accent-blue-soft: rgba(0, 163, 217, 0.15);
+  --accent-blue-ink: #92E3FF;
+  --accent-blue-border: rgba(46, 196, 241, 0.42);
+
+  --accent-ai: #FF75BC;
+  --accent-ai-vivid: #FF5CAE;
+  --accent-ai-soft: rgba(255, 92, 174, 0.16);
+  --accent-ai-ink: #FFC7E4;
+  --accent-ai-border: rgba(255, 92, 174, 0.46);
+  --accent-ai-surface: #0E1730;
   --positive: #4ADE80;
-  --positive-soft: #052E16;
+  --positive-soft: rgba(16, 185, 129, 0.16);
   --positive-ink: #BBF7D0;
-  --negative: #F87171;
-  --negative-soft: #450A0A;
-  --negative-ink: #FECACA;
+  --negative: #FF8797;
+  --negative-soft: rgba(225, 29, 72, 0.18);
+  --negative-ink: #FFD9DC;
   --warning: #FBBF24;
-  --warning-soft: #451A03;
+  --warning-soft: rgba(245, 158, 11, 0.16);
   --warning-ink: #FDE68A;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45);
+
+  --shadow-card: 0 4px 20px -6px rgba(0, 0, 0, 0.55);
+  --shadow-elevated: 0 16px 36px -8px rgba(0, 0, 0, 0.65);
+  --halftone-cyan-dot: rgba(46, 196, 241, 0.18);
+  --halftone-pink-dot: rgba(255, 92, 174, 0.18);
+
   /* Legacy aliases mapped to unified tokens */
-  --accent-charcoal: #60A5FA;
-  --accent-charcoal-soft: #172554;
-  --accent-charcoal-border: rgba(96, 165, 250, 0.38);
-  --info-soft: #172554;
-  --info-ink: #BFDBFE;
+  --accent-charcoal: #2EC4F1;
+  --accent-charcoal-soft: rgba(0, 163, 217, 0.15);
+  --accent-charcoal-border: rgba(46, 196, 241, 0.42);
+  --info-soft: rgba(11, 61, 145, 0.4);
+  --info-ink: #92E3FF;
 }
 
-/* Reusable structural surface tiers (no gradients, no backdrop blur) */
+/* Signature Halftone Cyan dot-matrix washes (pure CSS, zero external assets) */
+.vp-halftone-cyan {
+  background-color: var(--bg-surface-subtle);
+  background-image: radial-gradient(var(--halftone-cyan-dot) 1.15px, transparent 1.15px);
+  background-size: 9px 9px;
+}
+
+.vp-halftone-pink {
+  background-color: var(--accent-ai-soft);
+  background-image: radial-gradient(var(--halftone-pink-dot) 1.15px, transparent 1.15px);
+  background-size: 9px 9px;
+}
+
+/* Thin brand accent bar at the very top of the sticky header */
+.vp-brand-bar {
+  height: 3px;
+  background: linear-gradient(90deg, #0B3D91 0%, #00A3D9 52%, #FF5CAE 100%);
+}
+
+/* Reusable editorial surface tiers */
 .vp-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
@@ -97,24 +151,22 @@
 
 .vp-card-focal {
   background: var(--bg-surface);
-  border: 1px solid var(--accent-blue-border);
-  border-top: 2px solid var(--accent-blue);
+  border: 1px solid var(--border-default);
+  border-top: 2px solid var(--brand-cyan);
   box-shadow: var(--shadow-card);
-}
-
-[data-theme="dark"] .vp-card-focal {
-  border-color: var(--border-strong);
-  border-top-color: var(--accent-blue);
 }
 
 .vp-card-ai {
   background: var(--accent-ai-surface);
   border: 1px solid var(--accent-ai-border);
+  border-top: 2px solid var(--brand-pink);
   box-shadow: var(--shadow-card);
 }
 
 .vp-ai-header {
-  background: var(--accent-ai-soft);
+  background-color: var(--accent-ai-soft);
+  background-image: radial-gradient(var(--halftone-pink-dot) 1.1px, transparent 1.1px);
+  background-size: 8px 8px;
   border-bottom: 1px solid var(--accent-ai-border);
   color: var(--accent-ai-ink);
 }
@@ -139,8 +191,6 @@
 }
 
 html {
-  /* Reserve scrollbar space on every page so the centered layout does not
-     shift horizontally when a page gains/loses its scrollbar. */
   scrollbar-gutter: stable;
 }
 
@@ -156,13 +206,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
+}
+
 .font-mono-num {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid var(--brand-cyan);
   outline-offset: 2px;
 }
 
