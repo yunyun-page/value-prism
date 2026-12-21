@@ -207,6 +207,29 @@ test.describe('Value Prism Global Terminal E2E', () => {
     );
   });
 
+  test('renders all 7 anchor ETFs in the KPI strip from /api/pulse with zero /api/anchor-etfs requests', async ({ page }) => {
+    const apiPaths: string[] = [];
+    page.on('request', (req) => {
+      const { pathname } = new URL(req.url());
+      if (pathname.startsWith('/api/')) {
+        apiPaths.push(pathname);
+      }
+    });
+
+    await page.goto('/');
+    const kpiStrip = page.getByRole('region', { name: 'Key Market KPIs' });
+    await expect(kpiStrip).toBeVisible();
+    await expect(kpiStrip.getByText(/\d+\/7 UP/i)).toBeVisible();
+
+    const anchorTickers = ['IWVL', 'XDEV', 'EFV', 'VLUE', 'VTV', 'DFIV', 'AVDV'];
+    for (const ticker of anchorTickers) {
+      await expect(kpiStrip.getByRole('link', { name: new RegExp(`^${ticker}\\b`) })).toBeVisible();
+    }
+
+    expect(apiPaths).toContain('/api/pulse');
+    expect(apiPaths).not.toContain('/api/anchor-etfs');
+  });
+
   test('renders the sync status page with per-source operational status and last sync times', async ({ page }) => {
     await page.goto('/sync');
     await expect(page.getByRole('heading', { name: 'API Sync & Health Status' })).toBeVisible();

@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '@/client/lib/i18n';
-import { useApiResource } from '@/client/lib/useApiResource';
 import { formatPct } from '@/shared/currency';
 import type { AnchorEtf } from '@/shared/types';
 import type { ScreenerRow } from '@/worker/db/repository';
 
 interface KpiStatStripProps {
+  etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
   topGainer?: ScreenerRow;
   topDecliner?: ScreenerRow;
   topYielder?: ScreenerRow;
@@ -17,12 +17,8 @@ const labelStyle = { color: 'var(--ink-muted)' } as const;
  * Compact 4-column KPI stat strip (Option B Precision Research Workstation):
  * anchor-ETF breadth + top 1D gainer / decliner + highest shareholder yield.
  */
-export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStripProps) {
+export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: KpiStatStripProps) {
   const { t } = useI18n();
-  const { data: ribbonData } = useApiResource<{
-    etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
-  }>('/api/anchor-etfs');
-  const etfs = ribbonData?.etfs ?? [];
   const upCount = etfs.filter((etf) => etf.dayChangePct >= 0).length;
 
   const leaders = [

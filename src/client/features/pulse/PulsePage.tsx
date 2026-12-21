@@ -53,7 +53,12 @@ export function PulsePage() {
           </div>
 
           {/* KPI Stat Strip: anchor-ETF breadth + 1D leaders + top yielder */}
-          <KpiStatStrip topGainer={topGainers[0]} topDecliner={topDecliners[0]} topYielder={topYielders[0]} />
+          <KpiStatStrip
+            etfs={data.etfs}
+            topGainer={topGainers[0]}
+            topDecliner={topDecliners[0]}
+            topYielder={topYielders[0]}
+          />
 
           {/* Primary Focal Workspace: Treemap (8-col) + AI Rotation Brief (4-col) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">

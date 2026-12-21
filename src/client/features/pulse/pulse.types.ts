@@ -1,8 +1,9 @@
 import type { ExchangeSessionStatus } from '@/shared/timezone';
-import type { DailyBriefing, NewsEventCluster, RegulatoryFiling } from '@/shared/types';
+import type { AnchorEtf, DailyBriefing, NewsEventCluster, RegulatoryFiling } from '@/shared/types';
 import type { ScreenerRow } from '@/worker/db/repository';
 
 export interface PulseResponse {
+  etfs: AnchorEtf[];
   exchangeSessions: ExchangeSessionStatus[];
   briefing: DailyBriefing;
   treemapSecurities: ScreenerRow[];
