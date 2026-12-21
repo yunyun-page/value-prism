@@ -19,6 +19,7 @@ import type {
   NewsEventCluster,
   NewsSourceArticle,
   NormalizedReturnPoint,
+  PulseTreemapSecurity,
   Range52W,
   RebalancingDiff,
   RegionGroup,
@@ -32,6 +33,7 @@ import type {
   ValueStyleTag,
   ValueTrapReport,
 } from '@/shared/types';
+import { buildPrimaryTickerMap } from '../lib/listings';
 import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import {
@@ -85,6 +87,8 @@ export interface SearchHit {
   etfOverlapCount: number;
   piotroskiFScore: number;
 }
+
+export type { PulseTreemapSecurity };
 
 export interface ScreenerRow extends Security {
   primaryListing: ExchangeListing;
@@ -650,6 +654,135 @@ export class ValuePrismRepository {
     return reports.get(securityId) ?? null;
   }
 
+  /**
+   * Scalar thesis_status lookup without selecting or JSON-parsing report_json blobs.
+   * When securityIds is omitted, returns all stored statuses; when provided, chunks IN clauses at 500 IDs.
+   */
+  async getThesisStatusMap(securityIds?: string[]): Promise<Map<string, ThesisStatus>> {
+    const map = new Map<string, ThesisStatus>();
+    if (securityIds !== undefined && securityIds.length === 0) return map;
+
+    if (!this.db) {
+      if (securityIds === undefined) {
+        for (const report of SEED_VALUE_TRAP_REPORTS) {
+          map.set(report.securityId, report.thesisStatus);
+        }
+        return map;
+      }
+      const wanted = new Set(securityIds);
+      for (const report of SEED_VALUE_TRAP_REPORTS) {
+        if (wanted.has(report.securityId)) {
+          map.set(report.securityId, report.thesisStatus);
+        }
+      }
+      return map;
+    }
+
+    await this.init();
+    if (securityIds === undefined) {
+      const { results } = await this.db
+        .prepare('SELECT security_id, thesis_status FROM value_trap_reports')
+        .all<Record<string, unknown>>();
+      for (const r of results) {
+        map.set(String(r.security_id), String(r.thesis_status) as ThesisStatus);
+      }
+      return map;
+    }
+
+    for (let i = 0; i < securityIds.length; i += 500) {
+      const chunk = securityIds.slice(i, i + 500);
+      const placeholders = chunk.map(() => '?').join(',');
+      const { results } = await this.db
+        .prepare(`SELECT security_id, thesis_status FROM value_trap_reports WHERE security_id IN (${placeholders})`)
+        .bind(...chunk)
+        .all<Record<string, unknown>>();
+      for (const r of results) {
+        map.set(String(r.security_id), String(r.thesis_status) as ThesisStatus);
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Lean projection for GET /api/pulse treemap, movers, and KPI leaders.
+   * Joins securities with each security's primary listing (is_primary = 1, or first listing)
+   * in a single SQL query and omits securities without any listing.
+   */
+  async getPulseTreemapSecurities(): Promise<PulseTreemapSecurity[]> {
+    if (!this.db) {
+      const primaryTickerBySec = buildPrimaryTickerMap(SEED_LISTINGS);
+      const rows: PulseTreemapSecurity[] = [];
+      for (const sec of SEED_SECURITIES) {
+        const localTicker = primaryTickerBySec.get(sec.id);
+        if (!localTicker) continue;
+        rows.push({
+          shareClassFigi: sec.shareClassFigi,
+          name: sec.name,
+          countryCode: sec.countryCode,
+          region: sec.region,
+          gicsSector: sec.gicsSector,
+          etfOverlapCount: sec.etfOverlapCount,
+          piotroskiFScore: sec.piotroskiFScore,
+          fwdPe: sec.fwdPe,
+          shareholderYieldPct: sec.shareholderYieldPct,
+          marketCapUsdBillions: sec.marketCapUsdBillions,
+          dayChangePct: sec.dayChangePct,
+          primaryListing: { localTicker },
+        });
+      }
+      rows.sort((a, b) => b.marketCapUsdBillions - a.marketCapUsdBillions);
+      return rows;
+    }
+
+    await this.init();
+    const { results } = await this.db
+      .prepare(
+        `SELECT
+          s.share_class_figi,
+          s.name,
+          s.country_code,
+          s.region,
+          s.gics_sector,
+          s.etf_overlap_count,
+          s.piotroski_f_score,
+          s.fwd_pe,
+          s.shareholder_yield_pct,
+          s.market_cap_usd_billions,
+          s.day_change_pct,
+          l.local_ticker AS primary_local_ticker
+        FROM securities s
+        INNER JOIN (
+          SELECT
+            security_id,
+            local_ticker,
+            ROW_NUMBER() OVER (
+              PARTITION BY security_id
+              ORDER BY is_primary DESC, rowid ASC
+            ) AS rn
+          FROM exchange_listings
+        ) l ON l.security_id = s.id AND l.rn = 1
+        ORDER BY s.market_cap_usd_billions DESC`,
+      )
+      .all<Record<string, unknown>>();
+
+    return results.map((r) => ({
+      shareClassFigi: String(r.share_class_figi),
+      name: String(r.name),
+      countryCode: String(r.country_code),
+      region: String(r.region) as RegionGroup,
+      gicsSector: String(r.gics_sector),
+      etfOverlapCount: Number(r.etf_overlap_count),
+      piotroskiFScore: Number(r.piotroski_f_score),
+      fwdPe: Number(r.fwd_pe),
+      shareholderYieldPct: Number(r.shareholder_yield_pct),
+      marketCapUsdBillions: Number(r.market_cap_usd_billions),
+      dayChangePct: Number(r.day_change_pct),
+      primaryListing: {
+        localTicker: String(r.primary_local_ticker),
+      },
+    }));
+  }
+
   async getGlobalBriefing(): Promise<DailyBriefing> {
     if (!this.db) return SEED_DAILY_BRIEFINGS[0];
     await this.init();
@@ -668,11 +801,11 @@ export class ValuePrismRepository {
   }
 
   async getScreenerRows(query: ScreenerQuery, fxRates: Record<string, number> = SEED_ECB_RATE_MAP): Promise<ScreenerRow[]> {
-    const [securities, listings, holdings, reports] = await Promise.all([
+    const [securities, listings, holdings, thesisStatuses] = await Promise.all([
       this.getAllSecurities(),
       this.getAllListings(),
       this.getAllHoldings(),
-      this.getValueTrapReports(),
+      this.getThesisStatusMap(),
     ]);
 
     const listingBySec = new Map<string, ExchangeListing>();
@@ -694,8 +827,7 @@ export class ValuePrismRepository {
       const primary = listingBySec.get(sec.id);
       if (!primary) continue;
       const etfMemberships = holdingsBySec.get(sec.id) ?? [];
-      const report = reports.get(sec.id);
-      const thesisStatus: ThesisStatus = report?.thesisStatus ?? 'intact';
+      const thesisStatus: ThesisStatus = thesisStatuses.get(sec.id) ?? 'intact';
 
       if (query.countries && query.countries.length > 0 && !query.countries.includes(sec.countryCode)) continue;
       if (query.sectors && query.sectors.length > 0 && !query.sectors.includes(sec.gicsSector)) continue;

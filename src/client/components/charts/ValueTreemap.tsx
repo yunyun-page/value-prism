@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { PulseTreemapSecurity } from '@/shared/types';
 import { useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import { formatPct } from '@/shared/currency';
@@ -9,7 +9,7 @@ type GroupMode = 'region' | 'gicsSector';
 type ColorMetric = 'dayChangePct' | 'fwdPe' | 'piotroskiFScore';
 
 interface ValueTreemapProps {
-  securities: ScreenerRow[];
+  securities: PulseTreemapSecurity[];
 }
 
 interface TileColors {
@@ -20,7 +20,7 @@ interface TileColors {
   metric?: string;
 }
 
-function getTileColors(row: ScreenerRow, metric: ColorMetric, isDark: boolean): TileColors {
+function getTileColors(row: PulseTreemapSecurity, metric: ColorMetric, isDark: boolean): TileColors {
   if (metric === 'dayChangePct') {
     if (isDark) {
       if (row.dayChangePct >= 2)
@@ -71,7 +71,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
   const [groupBy, setGroupBy] = useState<GroupMode>('region');
   const [metric, setMetric] = useState<ColorMetric>('dayChangePct');
 
-  const groups = new Map<string, ScreenerRow[]>();
+  const groups = new Map<string, PulseTreemapSecurity[]>();
   for (const s of securities) {
     const key = groupBy === 'region' ? s.region : s.gicsSector;
     const list = groups.get(key) ?? [];

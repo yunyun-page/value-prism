@@ -129,10 +129,10 @@ export function registerEtfRoutes(app: ApiApp): void {
       repo.getRebalancingDiffs(ticker),
     ]);
     const securityIds = [...new Set(holdings.map((h) => h.securityId))];
-    const [securities, listings, reports] = await Promise.all([
+    const [securities, listings, thesisStatuses] = await Promise.all([
       repo.getSecuritiesByIds(securityIds),
       repo.getListingsForSecurities(securityIds),
-      repo.getValueTrapReportsForSecurities(securityIds),
+      repo.getThesisStatusMap(securityIds),
     ]);
 
     const secMap = new Map(securities.map((s) => [s.id, s]));
@@ -161,7 +161,7 @@ export function registerEtfRoutes(app: ApiApp): void {
         return {
           ...sec,
           primaryListing: primary,
-          thesisStatus: reports.get(sec.id)?.thesisStatus ?? 'intact',
+          thesisStatus: thesisStatuses.get(sec.id) ?? 'intact',
           weightPct: h.weightPct,
           marketValueUsdMillions: h.marketValueUsdMillions,
           sharesHeld: h.sharesHeld,

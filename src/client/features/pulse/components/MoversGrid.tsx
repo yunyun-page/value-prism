@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple, formatPct } from '@/shared/currency';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { PulseTreemapSecurity } from '@/shared/types';
 
 interface MoversGridProps {
-  topGainers: ScreenerRow[];
-  topDecliners: ScreenerRow[];
-  topYielders: ScreenerRow[];
-  deepQuality: ScreenerRow[];
+  topGainers: PulseTreemapSecurity[];
+  topDecliners: PulseTreemapSecurity[];
+  topYielders: PulseTreemapSecurity[];
+  deepQuality: PulseTreemapSecurity[];
 }
 
 export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality }: MoversGridProps) {
@@ -33,7 +33,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingUp,
             accent: 'var(--positive)',
             items: topGainers,
-            metric: (s: ScreenerRow) => formatPct(s.dayChangePct),
+            metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
             metricColor: 'var(--positive)',
           },
           {
@@ -41,7 +41,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingDown,
             accent: 'var(--negative)',
             items: topDecliners,
-            metric: (s: ScreenerRow) => formatPct(s.dayChangePct),
+            metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
             metricColor: 'var(--negative)',
           },
           {
@@ -49,7 +49,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingUp,
             accent: 'var(--accent-blue)',
             items: topYielders,
-            metric: (s: ScreenerRow) => `${s.shareholderYieldPct.toFixed(2)}%`,
+            metric: (s: PulseTreemapSecurity) => `${s.shareholderYieldPct.toFixed(2)}%`,
             metricColor: 'var(--positive)',
           },
           {
@@ -57,7 +57,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingUp,
             accent: 'var(--accent-ai)',
             items: deepQuality,
-            metric: (s: ScreenerRow) => `${formatMultiple(s.fwdPe)} · F${s.piotroskiFScore}`,
+            metric: (s: PulseTreemapSecurity) => `${formatMultiple(s.fwdPe)} · F${s.piotroskiFScore}`,
             metricColor: 'var(--accent-blue)',
           },
         ].map((card) => {
