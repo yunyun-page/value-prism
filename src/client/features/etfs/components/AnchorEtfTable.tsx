@@ -11,10 +11,7 @@ export function AnchorEtfTable({ etfs }: AnchorEtfTableProps) {
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[840px] text-left border-collapse text-sm">
           <thead>

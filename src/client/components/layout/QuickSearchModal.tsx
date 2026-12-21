@@ -31,15 +31,15 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
       aria-modal="true"
       aria-label={t('nav.search')}
       className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4"
-      style={{ background: 'rgba(15, 23, 42, 0.45)' }}
+      style={{ background: 'rgba(6, 13, 28, 0.55)' }}
       onClick={() => closeSearch(true)}
     >
       <div
-        className="w-full max-w-lg rounded-xl border overflow-hidden"
+        className="w-full max-w-lg rounded-2xl border overflow-hidden"
         style={{
           background: 'var(--bg-surface)',
           borderColor: 'var(--border-default)',
-          boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)',
+          boxShadow: 'var(--shadow-elevated)',
         }}
         onClick={(e) => e.stopPropagation()}
       >

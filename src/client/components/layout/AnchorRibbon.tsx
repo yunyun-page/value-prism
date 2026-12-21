@@ -28,11 +28,11 @@ export function AnchorRibbon(_props: AnchorRibbonProps) {
       className="border-b overflow-x-auto overflow-y-hidden scrollbar-none"
       style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-9 flex items-center gap-3 xl:gap-5 whitespace-nowrap text-xs">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-10 flex items-center gap-2 xl:gap-3 whitespace-nowrap text-xs">
         <span
           id="anchor-ribbon-label"
-          className="text-[11px] font-bold uppercase tracking-wider shrink-0"
-          style={{ color: 'var(--ink-muted)' }}
+          className="text-[11px] font-bold uppercase tracking-wider shrink-0 mr-1"
+          style={{ color: 'var(--accent-blue-ink)' }}
         >
           {t('shell.anchorRibbon')}
         </span>
@@ -43,9 +43,10 @@ export function AnchorRibbon(_props: AnchorRibbonProps) {
               key={etf.ticker}
               to={`/etfs/${etf.ticker}`}
               title={`${etf.ticker} · $${etf.priceUsd.toFixed(2)} · ${formatPct(etf.dayChangePct)} · P/E ${etf.weightedPe.toFixed(1)}x`}
-              className="inline-flex items-center gap-1.5 shrink-0 px-1.5 py-0.5 rounded hover:bg-[var(--bg-surface-hover)] transition-colors"
+              className="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full border transition-colors hover:border-[var(--brand-cyan)]"
+              style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
             >
-              <span className="font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
+              <span className="font-mono-num font-bold" style={{ color: 'var(--accent-blue-ink)' }}>
                 {etf.ticker}
               </span>
               <span className="font-mono-num" style={{ color: 'var(--ink-secondary)' }}>

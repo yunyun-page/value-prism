@@ -53,21 +53,21 @@ function shellVariantFor(path: string): ShellVariant {
 function ComplianceFooter() {
   return (
     <footer
-      className="border-t mt-6 py-4 text-xs"
+      className="border-t mt-10 py-6 text-xs"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 space-y-2.5">
+      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-            Value Prism · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
+          <span className="font-display font-bold" style={{ color: 'var(--accent-blue-ink)' }}>
+            Value Prism · Halftone Cyan · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
           </span>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href={TRADINGVIEW_ATTRIBUTION_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-              style={{ color: 'var(--accent-blue)' }}
+              className="inline-flex items-center gap-1 rounded-full border px-3 py-1 hover:border-[var(--brand-cyan)] transition-colors"
+              style={{ color: 'var(--accent-blue-ink)', borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
             >
               Charts powered by TradingView Lightweight Charts™ v5
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -295,7 +295,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       id="main-content"
       ref={mainRef}
       tabIndex={-1}
-      className="flex-1 min-h-[70vh] max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5 scroll-mt-16"
+      className="flex-1 min-h-[70vh] max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-6 scroll-mt-16"
     >
       <div
         id="route-announcer"
