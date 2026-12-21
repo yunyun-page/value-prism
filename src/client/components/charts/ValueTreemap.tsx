@@ -24,22 +24,22 @@ function getTileColors(row: ScreenerRow, metric: ColorMetric, isDark: boolean): 
   if (metric === 'dayChangePct') {
     if (isDark) {
       if (row.dayChangePct >= 2)
-        return { bg: 'rgba(21,128,61,0.82)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)', metric: '#FFFFFF' };
+        return { bg: 'rgba(21,128,61,0.82)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: '#F0FDF4', metric: '#FFFFFF' };
       if (row.dayChangePct >= 0.5)
         return { bg: '#052E16', border: 'rgba(74,222,128,0.38)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct > 0)
         return { bg: 'rgba(5,46,22,0.55)', border: 'rgba(74,222,128,0.28)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct <= -2)
-        return { bg: 'rgba(185,28,28,0.82)', border: 'rgba(248,113,113,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)', metric: '#FFFFFF' };
+        return { bg: 'rgba(185,28,28,0.82)', border: 'rgba(248,113,113,0.55)', ink: '#FFFFFF', sub: '#FEF2F2', metric: '#FFFFFF' };
       if (row.dayChangePct <= -0.8)
         return { bg: '#450A0A', border: 'rgba(248,113,113,0.38)', ink: '#FECACA', sub: '#FCA5A5', metric: '#F87171' };
       return { bg: 'rgba(69,10,10,0.55)', border: 'rgba(248,113,113,0.28)', ink: '#FECACA', sub: '#FCA5A5', metric: '#F87171' };
     }
-    if (row.dayChangePct >= 2) return { bg: '#15803D', border: '#14532D', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)' };
+    if (row.dayChangePct >= 2) return { bg: '#15803D', border: '#14532D', ink: '#FFFFFF', sub: '#F0FDF4' };
     if (row.dayChangePct >= 0.5) return { bg: '#86EFAC', border: '#4ADE80', ink: '#14532D', sub: '#166534' };
     if (row.dayChangePct > 0) return { bg: '#F0FDF4', border: '#BBF7D0', ink: '#166534', sub: '#15803D' };
-    if (row.dayChangePct <= -2) return { bg: '#B91C1C', border: '#7F1D1D', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)' };
-    if (row.dayChangePct <= -0.8) return { bg: '#FCA5A5', border: '#F87171', ink: '#7F1D1D', sub: '#991B1B' };
+    if (row.dayChangePct <= -2) return { bg: '#B91C1C', border: '#7F1D1D', ink: '#FFFFFF', sub: '#FEF2F2' };
+    if (row.dayChangePct <= -0.8) return { bg: '#FCA5A5', border: '#F87171', ink: '#7F1D1D', sub: '#7F1D1D' };
     return { bg: '#FEF2F2', border: '#FECACA', ink: '#991B1B', sub: '#B91C1C' };
   }
   if (metric === 'fwdPe') {
@@ -235,7 +235,11 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                         style={{ color: colors.metric ?? colors.ink }}
                       >
                         <span>{metricText}</span>
-                        {!compact && <span className="text-[11px] font-medium opacity-80 tabular-nums">{row.etfOverlapCount} ETFs</span>}
+                        {!compact && (
+                          <span className="text-[11px] font-medium tabular-nums" style={{ color: colors.sub }}>
+                            {row.etfOverlapCount} ETFs
+                          </span>
+                        )}
                       </div>
                     </button>
                   );
