@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -7,12 +7,19 @@ import {
   createSeriesMarkers,
   HistogramSeries,
   LineSeries,
+  type DeepPartial,
+  type IChartApi,
+  type ISeriesApi,
+  type ISeriesMarkersPluginApi,
+  type MouseEventParams,
   type SeriesMarker,
+  type SeriesType,
   type Time,
+  type TimeChartOptions,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { useTheme } from '@/client/lib/theme';
-import { useI18n } from '@/client/lib/i18n';
+import { useTheme, type ThemeMode } from '@/client/lib/theme';
+import { useI18n, type Locale } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import { normalizeBarsToPctReturn } from '@/shared/analytics';
 import type { ChartEventMarker, DailyBar, NormalizedReturnPoint, SmaPoint } from '@/shared/types';
@@ -40,13 +47,91 @@ function truncateMarkerText(text: string, maxLen = 14): string {
   return trimmed.length > maxLen ? `${trimmed.slice(0, maxLen - 1)}…` : trimmed;
 }
 
-interface HoverLegend {
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  changePct: number;
+interface OhlcvLegendHandle {
+  setHoverBar: (bar: DailyBar | null) => void;
+}
+
+const OhlcvLegend = forwardRef<OhlcvLegendHandle, { latestBar: DailyBar | null }>(function OhlcvLegend(
+  { latestBar },
+  ref,
+) {
+  const [hoverBar, setHoverBar] = useState<DailyBar | null>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setHoverBar,
+    }),
+    [],
+  );
+
+  const bar = hoverBar ?? latestBar;
+  if (!bar) {
+    return <span />;
+  }
+
+  const changePct = bar.open > 0 ? ((bar.close - bar.open) / bar.open) * 100 : 0;
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span>O <strong style={{ color: 'var(--ink-primary)' }}>{bar.open.toFixed(2)}</strong></span>
+      <span>H <strong style={{ color: 'var(--ink-primary)' }}>{bar.high.toFixed(2)}</strong></span>
+      <span>L <strong style={{ color: 'var(--ink-primary)' }}>{bar.low.toFixed(2)}</strong></span>
+      <span>C <strong style={{ color: 'var(--ink-primary)' }}>{bar.close.toFixed(2)}</strong></span>
+      <span style={{ color: changePct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+        {formatPct(changePct)}
+      </span>
+      <span>Vol {(bar.volume / 1_000_000).toFixed(2)}M</span>
+    </div>
+  );
+});
+
+function buildChartOptions(theme: ThemeMode, locale: Locale): DeepPartial<TimeChartOptions> {
+  const isDark = theme === 'dark';
+  const chartLocale = locale === 'ko' ? 'ko-KR' : 'en-US';
+  return {
+    localization: {
+      locale: chartLocale,
+    },
+    layout: {
+      background: { type: ColorType.Solid, color: isDark ? '#111114' : '#FFFFFF' },
+      textColor: isDark ? '#CBD5E1' : '#334155',
+      fontFamily: "'JetBrains Mono', monospace",
+      fontSize: 12,
+      attributionLogo: true,
+    },
+    grid: {
+      vertLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
+      horzLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
+    },
+    rightPriceScale: {
+      borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+    },
+    timeScale: {
+      borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+      timeVisible: false,
+      rightOffset: 8,
+    },
+    crosshair: {
+      vertLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
+      horzLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
+    },
+  };
+}
+
+function buildVolumeData(sortedBars: DailyBar[], isDark: boolean) {
+  return sortedBars.map((b) => ({
+    time: b.timestampSec as UTCTimestamp,
+    value: b.volume,
+    color:
+      b.close >= b.open
+        ? isDark
+          ? 'rgba(34, 197, 94, 0.25)'
+          : 'rgba(21, 128, 61, 0.2)'
+        : isDark
+          ? 'rgba(239, 68, 68, 0.25)'
+          : 'rgba(185, 28, 28, 0.2)',
+  }));
 }
 
 /**
@@ -69,68 +154,214 @@ export function ValuePrismChart({
   onBenchmarkEtfChange,
 }: ValuePrismChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const legendRef = useRef<OhlcvLegendHandle | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const primarySeriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
+  const primarySeriesModeRef = useRef<'candle' | 'area' | null>(null);
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const stockLineRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const etfLineRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const sma20SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const sma50SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
+  const lastSma20DataRef = useRef<SmaPoint[] | null>(null);
+  const lastSma50DataRef = useRef<SmaPoint[] | null>(null);
+  const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+
+  const lastHoverTimeRef = useRef<number | null>(null);
+  const pendingBarRef = useRef<DailyBar | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+
   const { theme } = useTheme();
   const { locale, t } = useI18n();
   const [chartMode, setChartMode] = useState<'candle' | 'area'>('candle');
   const [showSma20, setShowSma20] = useState(false);
   const [showSma50, setShowSma50] = useState(false);
-  const [hoverLegend, setHoverLegend] = useState<HoverLegend | null>(null);
 
   const isBenchmarkMode = Boolean(selectedBenchmarkEtf && benchmarkSeries && benchmarkSeries.points.length > 0);
 
-  const latestBar = bars.length > 0 ? bars[bars.length - 1] : null;
-  const activeLegend: HoverLegend | null =
-    hoverLegend ??
-    (latestBar
-      ? {
-          open: latestBar.open,
-          high: latestBar.high,
-          low: latestBar.low,
-          close: latestBar.close,
-          volume: latestBar.volume,
-          changePct: latestBar.open > 0 ? ((latestBar.close - latestBar.open) / latestBar.open) * 100 : 0,
-        }
-      : null);
+  const sortedBars = useMemo(
+    () => [...bars].sort((a, b) => a.timestampSec - b.timestampSec),
+    [bars],
+  );
+  const barByTs = useMemo(
+    () => new Map(sortedBars.map((b) => [b.timestampSec, b])),
+    [sortedBars],
+  );
+  const latestBar = sortedBars.length > 0 ? sortedBars[sortedBars.length - 1] : null;
+
+  const themeRef = useRef<ThemeMode>(theme);
+  const localeRef = useRef<Locale>(locale);
+  const sortedBarsRef = useRef<DailyBar[]>(sortedBars);
+  const barByTsRef = useRef<Map<number, DailyBar>>(barByTs);
+  const markersRef = useRef<ChartEventMarker[]>(markers);
+  const appliedThemeLocaleRef = useRef<{ theme: ThemeMode; locale: Locale } | null>(null);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el || bars.length === 0) return;
+    themeRef.current = theme;
+    localeRef.current = locale;
+  }, [theme, locale]);
 
-    const isDark = theme === 'dark';
-    const chartLocale = locale === 'ko' ? 'ko-KR' : 'en-US';
+  useEffect(() => {
+    sortedBarsRef.current = sortedBars;
+    barByTsRef.current = barByTs;
+  }, [sortedBars, barByTs]);
+
+  useEffect(() => {
+    markersRef.current = markers;
+  }, [markers]);
+
+  // 1. Mount chart, ResizeObserver, and crosshair subscription once
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const initialTheme = themeRef.current;
+    const initialLocale = localeRef.current;
     const chart = createChart(el, {
       width: el.clientWidth,
       height: 360,
-      localization: {
-        locale: chartLocale,
-      },
-      layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#111114' : '#FFFFFF' },
-        textColor: isDark ? '#CBD5E1' : '#334155',
-        fontFamily: "'JetBrains Mono', monospace",
-        fontSize: 12,
-        attributionLogo: true,
-      },
-      grid: {
-        vertLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
-        horzLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
-      },
-      rightPriceScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
-      },
-      timeScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
-        timeVisible: false,
-        rightOffset: 8,
-      },
-      crosshair: {
-        vertLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
-        horzLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
-      },
+      ...buildChartOptions(initialTheme, initialLocale),
     });
+    chartRef.current = chart;
+    appliedThemeLocaleRef.current = { theme: initialTheme, locale: initialLocale };
 
-    const sortedBars = [...bars].sort((a, b) => a.timestampSec - b.timestampSec);
-    const barByTs = new Map(sortedBars.map((b) => [b.timestampSec, b]));
+    const handleCrosshairMove = (param: MouseEventParams<Time>) => {
+      const rawTime = typeof param.time === 'number' ? param.time : null;
+      const bar = rawTime !== null ? (barByTsRef.current.get(rawTime) ?? null) : null;
+      const effectiveTime = bar ? rawTime : null;
+
+      if (effectiveTime === lastHoverTimeRef.current) {
+        return;
+      }
+
+      lastHoverTimeRef.current = effectiveTime;
+      pendingBarRef.current = bar;
+
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        legendRef.current?.setHoverBar(pendingBarRef.current);
+      });
+    };
+
+    chart.subscribeCrosshairMove(handleCrosshairMove);
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect.width > 0) {
+          chart.applyOptions({ width: entry.contentRect.width });
+        }
+      }
+    });
+    ro.observe(el);
+
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      lastHoverTimeRef.current = null;
+      pendingBarRef.current = null;
+      ro.disconnect();
+      chart.unsubscribeCrosshairMove?.(handleCrosshairMove);
+      markersPluginRef.current?.detach();
+      markersPluginRef.current = null;
+      primarySeriesRef.current = null;
+      primarySeriesModeRef.current = null;
+      volumeSeriesRef.current = null;
+      stockLineRef.current = null;
+      etfLineRef.current = null;
+      sma20SeriesRef.current = null;
+      sma50SeriesRef.current = null;
+      lastSma20DataRef.current = null;
+      lastSma50DataRef.current = null;
+      appliedThemeLocaleRef.current = null;
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, []);
+
+  // 2. Update theme and locale in place without destroying the canvas or resetting zoom
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (
+      appliedThemeLocaleRef.current?.theme === theme &&
+      appliedThemeLocaleRef.current?.locale === locale
+    ) {
+      return;
+    }
+    appliedThemeLocaleRef.current = { theme, locale };
+
+    const isDark = theme === 'dark';
+    chart.applyOptions(buildChartOptions(theme, locale));
+
+    if (stockLineRef.current) {
+      stockLineRef.current.applyOptions({ color: isDark ? '#60A5FA' : '#1D4ED8' });
+    }
+    if (etfLineRef.current) {
+      etfLineRef.current.applyOptions({ color: isDark ? '#F59E0B' : '#D97706' });
+    }
+    if (primarySeriesRef.current) {
+      if (primarySeriesModeRef.current === 'candle') {
+        primarySeriesRef.current.applyOptions({
+          upColor: isDark ? '#22C55E' : '#15803D',
+          downColor: isDark ? '#EF4444' : '#B91C1C',
+          wickUpColor: isDark ? '#22C55E' : '#15803D',
+          wickDownColor: isDark ? '#EF4444' : '#B91C1C',
+        });
+      } else if (primarySeriesModeRef.current === 'area') {
+        primarySeriesRef.current.applyOptions({
+          lineColor: isDark ? '#60A5FA' : '#1D4ED8',
+          topColor: isDark ? 'rgba(96, 165, 250, 0.30)' : 'rgba(29, 78, 216, 0.22)',
+          bottomColor: isDark ? 'rgba(96, 165, 250, 0.02)' : 'rgba(29, 78, 216, 0.02)',
+        });
+      }
+    }
+    if (volumeSeriesRef.current && sortedBarsRef.current.length > 0) {
+      volumeSeriesRef.current.setData(buildVolumeData(sortedBarsRef.current, isDark));
+    }
+  }, [theme, locale]);
+
+  // 3. Rebuild primary/benchmark series and fitContent only when data or mode changes
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    lastHoverTimeRef.current = null;
+    pendingBarRef.current = null;
+    legendRef.current?.setHoverBar(null);
+
+    markersPluginRef.current?.detach();
+    markersPluginRef.current = null;
+
+    if (primarySeriesRef.current) {
+      chart.removeSeries(primarySeriesRef.current);
+      primarySeriesRef.current = null;
+      primarySeriesModeRef.current = null;
+    }
+    if (volumeSeriesRef.current) {
+      chart.removeSeries(volumeSeriesRef.current);
+      volumeSeriesRef.current = null;
+    }
+    if (stockLineRef.current) {
+      chart.removeSeries(stockLineRef.current);
+      stockLineRef.current = null;
+    }
+    if (etfLineRef.current) {
+      chart.removeSeries(etfLineRef.current);
+      etfLineRef.current = null;
+    }
+
+    if (sortedBars.length === 0) return;
+
+    const isDark = themeRef.current === 'dark';
 
     if (isBenchmarkMode && benchmarkSeries) {
       const stockPct = normalizeBarsToPctReturn(sortedBars);
@@ -143,6 +374,7 @@ export function ValuePrismChart({
         },
       });
       stockLine.setData(stockPct.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.pctReturn })));
+      stockLineRef.current = stockLine;
 
       const etfLine = chart.addSeries(LineSeries, {
         color: isDark ? '#F59E0B' : '#D97706',
@@ -159,6 +391,7 @@ export function ValuePrismChart({
           value: p.pctReturn,
         })),
       );
+      etfLineRef.current = etfLine;
     } else {
       const primarySeries =
         chartMode === 'candle'
@@ -194,6 +427,8 @@ export function ValuePrismChart({
           })),
         );
       }
+      primarySeriesRef.current = primarySeries;
+      primarySeriesModeRef.current = chartMode;
 
       const volumeSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' },
@@ -202,96 +437,96 @@ export function ValuePrismChart({
       volumeSeries.priceScale().applyOptions({
         scaleMargins: { top: 0.8, bottom: 0 },
       });
-      volumeSeries.setData(
-        sortedBars.map((b) => ({
-          time: b.timestampSec as UTCTimestamp,
-          value: b.volume,
-          color:
-            b.close >= b.open
-              ? isDark
-                ? 'rgba(34, 197, 94, 0.25)'
-                : 'rgba(21, 128, 61, 0.2)'
-              : isDark
-                ? 'rgba(239, 68, 68, 0.25)'
-                : 'rgba(185, 28, 28, 0.2)',
-        })),
-      );
-
-      if (showSma20 && sma20.length > 0) {
-        const sma20Series = chart.addSeries(LineSeries, {
-          color: '#2563EB',
-          lineWidth: 1,
-          priceLineVisible: false,
-          lastValueVisible: false,
-        });
-        sma20Series.setData(sma20.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })));
-      }
-
-      if (showSma50 && sma50.length > 0) {
-        const sma50Series = chart.addSeries(LineSeries, {
-          color: '#D97706',
-          lineWidth: 1,
-          priceLineVisible: false,
-          lastValueVisible: false,
-        });
-        sma50Series.setData(sma50.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })));
-      }
-
-      if (markers.length > 0) {
-        const v5Markers: SeriesMarker<Time>[] = markers.map((m) => ({
-          time: m.time as UTCTimestamp,
-          position: m.position,
-          color: m.color,
-          shape: m.shape,
-          text: truncateMarkerText(m.text),
-        }));
-        createSeriesMarkers(primarySeries, v5Markers);
-      }
+      volumeSeries.setData(buildVolumeData(sortedBars, isDark));
+      volumeSeriesRef.current = volumeSeries;
     }
-
-    chart.subscribeCrosshairMove((param) => {
-      if (!param.time || typeof param.time !== 'number') {
-        setHoverLegend(null);
-        return;
-      }
-      const b = barByTs.get(param.time);
-      if (!b) {
-        setHoverLegend(null);
-        return;
-      }
-      setHoverLegend({
-        open: b.open,
-        high: b.high,
-        low: b.low,
-        close: b.close,
-        volume: b.volume,
-        changePct: b.open > 0 ? ((b.close - b.open) / b.open) * 100 : 0,
-      });
-    });
 
     chart.timeScale().fitContent();
     const visibleRange = chart.timeScale().getVisibleLogicalRange();
     if (visibleRange) {
       chart.timeScale().setVisibleLogicalRange({
         from: visibleRange.from - 1.5,
-        to: visibleRange.to + (markers.length > 0 && !isBenchmarkMode ? 8 : 2),
+        to: visibleRange.to + (markersRef.current.length > 0 && !isBenchmarkMode ? 8 : 2),
       });
     }
+  }, [sortedBars, chartMode, isBenchmarkMode, benchmarkSeries]);
 
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.contentRect.width > 0) {
-          chart.applyOptions({ width: entry.contentRect.width });
-        }
-      }
-    });
-    ro.observe(el);
+  // 4. Sync event markers on primary series via v5 createSeriesMarkers plugin
+  useEffect(() => {
+    markersPluginRef.current?.detach();
+    markersPluginRef.current = null;
 
-    return () => {
-      ro.disconnect();
-      chart.remove();
-    };
-  }, [bars, markers, theme, locale, chartMode, showSma20, showSma50, sma20, sma50, isBenchmarkMode, benchmarkSeries]);
+    if (!isBenchmarkMode && primarySeriesRef.current && markers.length > 0) {
+      const v5Markers: SeriesMarker<Time>[] = markers.map((m) => ({
+        time: m.time as UTCTimestamp,
+        position: m.position,
+        color: m.color,
+        shape: m.shape,
+        text: truncateMarkerText(m.text),
+      }));
+      markersPluginRef.current = createSeriesMarkers(primarySeriesRef.current, v5Markers);
+    }
+  }, [markers, sortedBars, chartMode, isBenchmarkMode]);
+
+  // 5. Manage SMA 20 on a persistent LineSeries ref without recreating the chart or resetting zoom
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const shouldShow = !isBenchmarkMode && showSma20 && sma20.length > 0;
+    if (!sma20SeriesRef.current) {
+      if (!shouldShow) return;
+      const series = chart.addSeries(LineSeries, {
+        color: '#2563EB',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        visible: true,
+      });
+      series.setData(sma20.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })));
+      sma20SeriesRef.current = series;
+      lastSma20DataRef.current = sma20;
+      return;
+    }
+
+    if (lastSma20DataRef.current !== sma20) {
+      sma20SeriesRef.current.setData(
+        sma20.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })),
+      );
+      lastSma20DataRef.current = sma20;
+    }
+    sma20SeriesRef.current.applyOptions({ visible: shouldShow });
+  }, [showSma20, sma20, isBenchmarkMode]);
+
+  // 6. Manage SMA 50 on a persistent LineSeries ref without recreating the chart or resetting zoom
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+
+    const shouldShow = !isBenchmarkMode && showSma50 && sma50.length > 0;
+    if (!sma50SeriesRef.current) {
+      if (!shouldShow) return;
+      const series = chart.addSeries(LineSeries, {
+        color: '#D97706',
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        visible: true,
+      });
+      series.setData(sma50.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })));
+      sma50SeriesRef.current = series;
+      lastSma50DataRef.current = sma50;
+      return;
+    }
+
+    if (lastSma50DataRef.current !== sma50) {
+      sma50SeriesRef.current.setData(
+        sma50.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.value })),
+      );
+      lastSma50DataRef.current = sma50;
+    }
+    sma50SeriesRef.current.applyOptions({ visible: shouldShow });
+  }, [showSma50, sma50, isBenchmarkMode]);
 
   return (
     <div
@@ -412,20 +647,7 @@ export function ValuePrismChart({
 
         {/* Dynamic OHLCV Crosshair Legend & Marker Key */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
-          {activeLegend ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <span>O <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.open.toFixed(2)}</strong></span>
-              <span>H <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.high.toFixed(2)}</strong></span>
-              <span>L <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.low.toFixed(2)}</strong></span>
-              <span>C <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.close.toFixed(2)}</strong></span>
-              <span style={{ color: activeLegend.changePct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
-                {formatPct(activeLegend.changePct)}
-              </span>
-              <span>Vol {(activeLegend.volume / 1_000_000).toFixed(2)}M</span>
-            </div>
-          ) : (
-            <span />
-          )}
+          <OhlcvLegend ref={legendRef} latestBar={latestBar} />
 
           <div className="flex items-center gap-3 font-sans">
             <span className="inline-flex items-center gap-1">
