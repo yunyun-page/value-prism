@@ -114,27 +114,27 @@ export function ValuePrismChart({
         locale: chartLocale,
       },
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#111114' : '#FFFFFF' },
-        textColor: isDark ? '#CBD5E1' : '#334155',
+        background: { type: ColorType.Solid, color: isDark ? '#0A1529' : '#FFFFFF' },
+        textColor: isDark ? '#BDD3F2' : '#2B4268',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
-        horzLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
+        vertLines: { color: isDark ? '#13264A' : '#EEF6FF' },
+        horzLines: { color: isDark ? '#13264A' : '#EEF6FF' },
       },
       rightPriceScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+        borderColor: isDark ? '#1D3766' : '#D0E2F5',
       },
       timeScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+        borderColor: isDark ? '#1D3766' : '#D0E2F5',
         timeVisible: false,
         rightOffset: 8,
       },
       crosshair: {
-        vertLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
-        horzLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
+        vertLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
+        horzLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
       },
     });
 
@@ -144,7 +144,7 @@ export function ValuePrismChart({
     if (isBenchmarkMode && benchmarkSeries) {
       const stockPct = normalizeBarsToPctReturn(sortedBars);
       const stockLine = chart.addSeries(LineSeries, {
-        color: isDark ? '#60A5FA' : '#1D4ED8',
+        color: isDark ? '#2EC4F1' : '#0B3D91',
         lineWidth: 2,
         priceFormat: {
           type: 'custom',
@@ -154,7 +154,7 @@ export function ValuePrismChart({
       stockLine.setData(stockPct.map((p) => ({ time: p.timestampSec as UTCTimestamp, value: p.pctReturn })));
 
       const etfLine = chart.addSeries(LineSeries, {
-        color: isDark ? '#F59E0B' : '#D97706',
+        color: isDark ? '#FF75BC' : '#FF5CAE',
         lineWidth: 2,
         lineStyle: 2,
         priceFormat: {
@@ -172,16 +172,16 @@ export function ValuePrismChart({
       const primarySeries =
         chartMode === 'candle'
           ? chart.addSeries(CandlestickSeries, {
-              upColor: isDark ? '#22C55E' : '#15803D',
-              downColor: isDark ? '#EF4444' : '#B91C1C',
+              upColor: isDark ? '#4ADE80' : '#006C45',
+              downColor: isDark ? '#FF5CAE' : '#BB0F43',
               borderVisible: false,
-              wickUpColor: isDark ? '#22C55E' : '#15803D',
-              wickDownColor: isDark ? '#EF4444' : '#B91C1C',
+              wickUpColor: isDark ? '#4ADE80' : '#006C45',
+              wickDownColor: isDark ? '#FF5CAE' : '#BB0F43',
             })
           : chart.addSeries(AreaSeries, {
-              lineColor: isDark ? '#60A5FA' : '#1D4ED8',
-              topColor: isDark ? 'rgba(96, 165, 250, 0.30)' : 'rgba(29, 78, 216, 0.22)',
-              bottomColor: isDark ? 'rgba(96, 165, 250, 0.02)' : 'rgba(29, 78, 216, 0.02)',
+              lineColor: isDark ? '#2EC4F1' : '#00A3D9',
+              topColor: isDark ? 'rgba(46, 196, 241, 0.32)' : 'rgba(0, 163, 217, 0.24)',
+              bottomColor: isDark ? 'rgba(46, 196, 241, 0.02)' : 'rgba(0, 163, 217, 0.02)',
               lineWidth: 2,
             });
 
@@ -228,7 +228,7 @@ export function ValuePrismChart({
 
       if (showSma20 && sma20.length > 0) {
         const sma20Series = chart.addSeries(LineSeries, {
-          color: '#2563EB',
+          color: isDark ? '#2EC4F1' : '#0B3D91',
           lineWidth: 1,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -238,7 +238,7 @@ export function ValuePrismChart({
 
       if (showSma50 && sma50.length > 0) {
         const sma50Series = chart.addSeries(LineSeries, {
-          color: '#D97706',
+          color: '#FF5CAE',
           lineWidth: 1,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -439,8 +439,8 @@ export function ValuePrismChart({
       {!isBenchmarkMode && (
         <>
           <div
-            className="inline-flex rounded-md border p-0.5"
-            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+            className="inline-flex rounded-full border p-0.5"
+            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
             {(['candle', 'area'] as const).map((m) => (
               <button
@@ -448,10 +448,10 @@ export function ValuePrismChart({
                 type="button"
                 aria-pressed={chartMode === m}
                 onClick={() => setChartMode(m)}
-                className="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer capitalize"
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer capitalize transition-colors"
                 style={{
-                  background: chartMode === m ? 'var(--bg-surface)' : 'transparent',
-                  color: chartMode === m ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                  background: chartMode === m ? 'var(--brand-cobalt)' : 'transparent',
+                  color: chartMode === m ? '#FFFFFF' : 'var(--ink-muted)',
                 }}
               >
                 {t(`chart.${m}`)}
@@ -530,15 +530,15 @@ export function ValuePrismChart({
 
       <div className="flex items-center gap-3 font-sans">
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full" style={{ background: '#1D4ED8' }} />
+          <span className="w-2 h-2 rounded-full" style={{ background: '#0B3D91' }} />
           {t('chart.filings')}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full" style={{ background: '#4338CA' }} />
+          <span className="w-2 h-2 rounded-full" style={{ background: '#FF5CAE' }} />
           {t('chart.catalysts')}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="w-2 h-2 rounded-sm" style={{ background: '#15803D' }} />
+          <span className="w-2 h-2 rounded-sm" style={{ background: '#00A3D9' }} />
           {t('chart.etfRebal')}
         </span>
       </div>

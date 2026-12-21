@@ -10,7 +10,7 @@ export function PageSkeleton({ blocks = 2 }: { blocks?: 1 | 2 | 3 }) {
       {Array.from({ length: blocks }).map((_, i) => (
         <div
           key={i}
-          className={`${heights[i] ?? 'h-64'} rounded-xl`}
+          className={`${heights[i] ?? 'h-64'} rounded-2xl`}
           style={{ background: 'var(--bg-surface-subtle)' }}
         />
       ))}
@@ -30,7 +30,7 @@ export function ErrorState({ message, onRetry, compact = false }: ErrorStateProp
   return (
     <section
       role="alert"
-      className={`rounded-xl border text-center space-y-3 ${compact ? 'p-4' : 'p-8'}`}
+      className={`rounded-2xl border text-center space-y-3 ${compact ? 'p-4' : 'p-8'}`}
       style={{
         background: 'var(--bg-surface)',
         borderColor: 'var(--border-default)',
@@ -50,7 +50,7 @@ export function ErrorState({ message, onRetry, compact = false }: ErrorStateProp
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border cursor-pointer hover:border-[var(--brand-cyan)] transition-colors"
           style={{
             borderColor: 'var(--border-default)',
             color: 'var(--ink-primary)',

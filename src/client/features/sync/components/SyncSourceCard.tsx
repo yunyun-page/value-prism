@@ -17,7 +17,7 @@ export function SyncSourceCard({ source, nowTick }: SyncSourceCardProps) {
 
   return (
     <article
-      className="rounded-xl border p-4 space-y-3"
+      className="vp-card rounded-2xl p-5 space-y-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

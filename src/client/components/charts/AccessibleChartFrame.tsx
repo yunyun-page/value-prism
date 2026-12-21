@@ -70,16 +70,11 @@ export function AccessibleChartFrame({
     <figure
       role="region"
       aria-label={ariaLabel}
-      className="m-0 rounded-xl border overflow-hidden"
-      style={{
-        background: 'var(--bg-surface)',
-        borderColor: 'var(--border-default)',
-        boxShadow: 'var(--shadow-card)',
-      }}
+      className="vp-card-focal m-0 rounded-2xl overflow-hidden"
     >
       <div
-        className="px-4 py-3 border-b space-y-2"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="vp-halftone-cyan px-5 py-3.5 border-b space-y-2"
+        style={{ borderColor: 'var(--border-default)' }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">{headerLeft}</div>
@@ -87,8 +82,8 @@ export function AccessibleChartFrame({
           <div
             role="group"
             aria-label={t('chart.rangeSelector')}
-            className="inline-flex rounded-lg border p-0.5 shrink-0"
-            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+            className="inline-flex rounded-full border p-1 shrink-0"
+            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
             {CHART_RANGES.map((r) => (
               <button
@@ -96,10 +91,10 @@ export function AccessibleChartFrame({
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => onRangeChange(r)}
-                className="px-2.5 py-1 rounded-md text-xs font-mono-num font-semibold cursor-pointer transition-colors"
+                className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors"
                 style={{
-                  background: range === r ? 'var(--bg-surface)' : 'transparent',
-                  color: range === r ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                  background: range === r ? 'var(--brand-cobalt)' : 'transparent',
+                  color: range === r ? '#FFFFFF' : 'var(--ink-muted)',
                 }}
               >
                 {r}

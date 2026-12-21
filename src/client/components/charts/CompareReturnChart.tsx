@@ -16,7 +16,7 @@ import {
   type ChartTableRow,
 } from './AccessibleChartFrame';
 
-export const COMPARE_SERIES_COLORS = ['#1D4ED8', '#15803D', '#9333EA', '#D97706'] as const;
+export const COMPARE_SERIES_COLORS = ['#00A3D9', '#0B3D91', '#FF5CAE', '#006C45'] as const;
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
@@ -52,26 +52,26 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
         locale: chartLocale,
       },
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#111114' : '#FFFFFF' },
-        textColor: isDark ? '#CBD5E1' : '#334155',
+        background: { type: ColorType.Solid, color: isDark ? '#0A1529' : '#FFFFFF' },
+        textColor: isDark ? '#BDD3F2' : '#2B4268',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 12,
         attributionLogo: true,
       },
       grid: {
-        vertLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
-        horzLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
+        vertLines: { color: isDark ? '#13264A' : '#EEF6FF' },
+        horzLines: { color: isDark ? '#13264A' : '#EEF6FF' },
       },
       rightPriceScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+        borderColor: isDark ? '#1D3766' : '#D0E2F5',
       },
       timeScale: {
-        borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+        borderColor: isDark ? '#1D3766' : '#D0E2F5',
         timeVisible: false,
       },
       crosshair: {
-        vertLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
-        horzLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
+        vertLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
+        horzLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
       },
     });
 

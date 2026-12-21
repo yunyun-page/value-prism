@@ -16,10 +16,7 @@ export function EtfSummaryCard({ etf }: EtfSummaryCardProps) {
   const strategyLabel = t(strategyKey);
 
   return (
-    <section
-      className="rounded-xl border p-5 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -33,7 +30,7 @@ export function EtfSummaryCard({ etf }: EtfSummaryCardProps) {
               {etf.issuer} · {etf.rebalanceFreq}
             </span>
           </div>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
             {etf.name}
           </h1>
           <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
@@ -50,8 +47,8 @@ export function EtfSummaryCard({ etf }: EtfSummaryCardProps) {
           </div>
           <Link
             to={`/screener?etfs=${etf.ticker}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-opacity hover:opacity-90"
-            style={{ background: 'var(--ink-primary)', color: 'var(--bg-canvas)' }}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            style={{ background: 'var(--brand-cobalt)' }}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             {t('etfDetail.openInScreener')}
