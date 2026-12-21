@@ -49,7 +49,7 @@ export function ComparePage() {
       {compareError && items.length === 0 ? (
         <ErrorState message={compareError.message} onRetry={refetchCompare} />
       ) : loading && items.length === 0 ? (
-        <div className="h-80 rounded-xl animate-pulse" style={{ background: 'var(--bg-surface-subtle)' }} />
+        <div className="h-80 rounded-2xl animate-pulse" style={{ background: 'var(--bg-surface-subtle)' }} />
       ) : (
         <>
           {/* Normalized Return Chart (TV v5) */}
