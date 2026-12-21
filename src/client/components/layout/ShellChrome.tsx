@@ -31,7 +31,7 @@ export interface ShellChromeState {
   readonly onToggleTheme: () => void;
 }
 
-/** Faceted prism brand mark, blue facets. */
+/** Value Prism refracted-ray brand mark (emerald, blue, and theme ink). */
 export function PrismMarkBlue({
   className,
   attrSize = 32,
@@ -41,6 +41,7 @@ export function PrismMarkBlue({
 }) {
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
@@ -48,16 +49,14 @@ export function PrismMarkBlue({
       height={attrSize}
       className={className}
     >
-      <path d="M16 3L28 14L16 29L4 14L16 3Z" fill="#1E3A8A" />
-      <path d="M16 3L28 14H16V3Z" fill="#60A5FA" />
-      <path d="M16 3L4 14H16V3Z" fill="#3B82F6" />
-      <path d="M16 14H28L16 29V14Z" fill="#2563EB" />
-      <path d="M16 14H4L16 29V14Z" fill="#1D4ED8" />
+      <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke="#10B981" strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke="#2563EB" strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
 
-/** Faceted prism brand mark, monochrome zinc facets. */
+/** Value Prism refracted-ray brand mark, monochrome zinc strokes. */
 export function PrismMarkMono({
   className,
   onDark = false,
@@ -65,16 +64,12 @@ export function PrismMarkMono({
   readonly className: string;
   readonly onDark?: boolean;
 }) {
-  const fills = onDark
-    ? ['#52525B', '#E4E4E7', '#A1A1AA', '#71717A', '#3F3F46']
-    : ['#18181B', '#71717A', '#52525B', '#3F3F46', '#27272A'];
+  const strokes = onDark ? ['#A1A1AA', '#D4D4D8', '#F4F4F5'] : ['#52525B', '#3F3F46', '#18181B'];
   return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
-      <path d="M16 3L28 14L16 29L4 14L16 3Z" fill={fills[0]} />
-      <path d="M16 3L28 14H16V3Z" fill={fills[1]} />
-      <path d="M16 3L4 14H16V3Z" fill={fills[2]} />
-      <path d="M16 14H28L16 29V14Z" fill={fills[3]} />
-      <path d="M16 14H4L16 29V14Z" fill={fills[4]} />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
+      <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke={strokes[0]} strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke={strokes[1]} strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke={strokes[2]} strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -129,7 +124,11 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
         draggable={false}
         className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 select-none [-webkit-user-drag:none]"
       >
-        <PrismMarkBlue className="block w-7 h-7 sm:w-8 sm:h-8 shrink-0 select-none [-webkit-user-drag:none]" />
+        <PrismMarkBlue
+          className={`block w-7 h-7 sm:w-8 sm:h-8 shrink-0 select-none [-webkit-user-drag:none] ${
+            theme === 'dark' ? 'text-slate-50' : 'text-slate-900'
+          }`}
+        />
         <span
           className="text-[15px] sm:text-[17px] font-bold tracking-tight whitespace-nowrap"
           style={{ color: 'var(--ink-primary)' }}
