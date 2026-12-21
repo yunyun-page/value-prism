@@ -19,7 +19,7 @@
     "@google/genai": "^3.11.1",
     "hono": "^4.10.0",
     "lightweight-charts": "^5.4.0",
-    "lucide-react": "^0.540.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.8",
