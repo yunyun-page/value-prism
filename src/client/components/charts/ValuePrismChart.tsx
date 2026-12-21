@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AreaSeries,
   CandlestickSeries,
@@ -13,16 +13,22 @@ import {
 } from 'lightweight-charts';
 import { useTheme } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
-import { formatPct } from '@/shared/currency';
+import { formatCurrencyValue, formatPct } from '@/shared/currency';
 import { normalizeBarsToPctReturn } from '@/shared/analytics';
 import type { ChartEventMarker, DailyBar, NormalizedReturnPoint, SmaPoint } from '@/shared/types';
+import {
+  AccessibleChartFrame,
+  type ChartRange,
+  type ChartTableColumn,
+  type ChartTableRow,
+} from './AccessibleChartFrame';
 
 interface ValuePrismChartProps {
   bars: DailyBar[];
   markers: ChartEventMarker[];
   currency: string;
-  range: '1M' | '3M' | '6M' | '1Y';
-  onRangeChange: (range: '1M' | '3M' | '6M' | '1Y') => void;
+  range: ChartRange;
+  onRangeChange: (range: ChartRange) => void;
   sma20?: SmaPoint[];
   sma50?: SmaPoint[];
   benchmarkSeries?: { etfTicker: string; points: NormalizedReturnPoint[] } | null;
@@ -31,9 +37,12 @@ interface ValuePrismChartProps {
   onBenchmarkEtfChange?: (etf: string) => void;
 }
 
-const RANGES: Array<'1M' | '3M' | '6M' | '1Y'> = ['1M', '3M', '6M', '1Y'];
 const EMPTY_SMA: SmaPoint[] = [];
 const EMPTY_ETFS: string[] = [];
+
+function formatUtcDate(timestampSec: number): string {
+  return new Date(timestampSec * 1000).toISOString().slice(0, 10);
+}
 
 function truncateMarkerText(text: string, maxLen = 14): string {
   const trimmed = text.trim();
@@ -293,168 +302,266 @@ export function ValuePrismChart({
     };
   }, [bars, markers, theme, locale, chartMode, showSma20, showSma50, sma20, sma50, isBenchmarkMode, benchmarkSeries]);
 
-  return (
-    <div
-      className="rounded-xl border overflow-hidden"
-      style={{
-        background: 'var(--bg-surface)',
-        borderColor: 'var(--border-default)',
-        boxShadow: 'var(--shadow-card)',
-      }}
-    >
-      <div
-        className="px-4 py-3 border-b space-y-2"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
-            <span>
-              {isBenchmarkMode
-                ? `${t('chart.relativeReturnVs')} ${benchmarkSeries?.etfTicker}`
-                : `${t('chart.priceVolume')} (${currency})`}
+  const sortedBars = useMemo(
+    () => [...bars].sort((a, b) => a.timestampSec - b.timestampSec),
+    [bars],
+  );
+
+  const { summary, tableColumns, tableRows } = useMemo(() => {
+    const numberLocale = locale === 'ko' ? 'ko-KR' : 'en-US';
+    const markersByDate = new Map<string, string[]>();
+    for (const marker of markers) {
+      const dateKey = formatUtcDate(marker.time);
+      const list = markersByDate.get(dateKey) ?? [];
+      list.push(marker.text.trim());
+      markersByDate.set(dateKey, list);
+    }
+
+    if (sortedBars.length === 0) {
+      return {
+        summary: t('chart.noData'),
+        tableColumns: [] as ChartTableColumn[],
+        tableRows: [] as ChartTableRow[],
+      };
+    }
+
+    if (isBenchmarkMode && benchmarkSeries) {
+      const stockPct = normalizeBarsToPctReturn(sortedBars);
+      const stockPctByDate = new Map(stockPct.map((p) => [formatUtcDate(p.timestampSec), p.pctReturn]));
+      const etfPctByDate = new Map(
+        benchmarkSeries.points.map((p) => [formatUtcDate(p.timestampSec), p.pctReturn]),
+      );
+      const stockEndReturn = stockPct[stockPct.length - 1]?.pctReturn ?? 0;
+      const etfEndReturn = benchmarkSeries.points[benchmarkSeries.points.length - 1]?.pctReturn ?? 0;
+
+      const columns: ChartTableColumn[] = [
+        { key: 'date', header: t('chart.colDate'), align: 'left' },
+        { key: 'stockReturn', header: t('chart.colStockReturnPct'), align: 'right' },
+        { key: 'etfReturn', header: `${benchmarkSeries.etfTicker} (%)`, align: 'right' },
+        { key: 'close', header: `${t('chart.colClose')} (${currency})`, align: 'right' },
+        { key: 'volume', header: t('chart.colVolume'), align: 'right' },
+        { key: 'events', header: t('chart.colEvents'), align: 'left' },
+      ];
+
+      const rows: ChartTableRow[] = [...sortedBars].reverse().map((bar) => {
+        const dateStr = formatUtcDate(bar.timestampSec);
+        const sPct = stockPctByDate.get(dateStr);
+        const ePct = etfPctByDate.get(dateStr);
+        const dayMarkers = markersByDate.get(dateStr) ?? [];
+        return {
+          key: `${bar.listingId}-${bar.timestampSec}`,
+          cells: {
+            date: <span className="font-mono-num">{dateStr}</span>,
+            stockReturn:
+              sPct !== undefined ? (
+                <span style={{ color: sPct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+                  {formatPct(sPct)}
+                </span>
+              ) : (
+                '—'
+              ),
+            etfReturn:
+              ePct !== undefined ? (
+                <span style={{ color: ePct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+                  {formatPct(ePct)}
+                </span>
+              ) : (
+                '—'
+              ),
+            close: formatCurrencyValue(bar.close, currency),
+            volume: bar.volume.toLocaleString(numberLocale),
+            events: dayMarkers.length > 0 ? dayMarkers.join(' · ') : '—',
+          },
+        };
+      });
+
+      const benchmarkSummary = `${range} ${t('chart.rangeLabel')} · ${sortedBars.length} ${t('chart.tradingDays')} · ${t('chart.colStockReturnPct')} ${formatPct(stockEndReturn)} · ${benchmarkSeries.etfTicker} ${formatPct(etfEndReturn)}`;
+      return { summary: benchmarkSummary, tableColumns: columns, tableRows: rows };
+    }
+
+    const firstBar = sortedBars[0];
+    const lastBar = sortedBars[sortedBars.length - 1];
+    const periodReturnPct = firstBar.close > 0 ? ((lastBar.close - firstBar.close) / firstBar.close) * 100 : 0;
+    const periodLow = Math.min(...sortedBars.map((b) => b.low));
+    const periodHigh = Math.max(...sortedBars.map((b) => b.high));
+
+    const columns: ChartTableColumn[] = [
+      { key: 'date', header: t('chart.colDate'), align: 'left' },
+      { key: 'open', header: t('chart.colOpen'), align: 'right' },
+      { key: 'high', header: t('chart.colHigh'), align: 'right' },
+      { key: 'low', header: t('chart.colLow'), align: 'right' },
+      { key: 'close', header: t('chart.colClose'), align: 'right' },
+      { key: 'returnPct', header: t('chart.colReturnPct'), align: 'right' },
+      { key: 'volume', header: t('chart.colVolume'), align: 'right' },
+      { key: 'events', header: t('chart.colEvents'), align: 'left' },
+    ];
+
+    const rows: ChartTableRow[] = [...sortedBars].reverse().map((bar) => {
+      const dateStr = formatUtcDate(bar.timestampSec);
+      const dayReturnPct = bar.open > 0 ? ((bar.close - bar.open) / bar.open) * 100 : 0;
+      const dayMarkers = markersByDate.get(dateStr) ?? [];
+      return {
+        key: `${bar.listingId}-${bar.timestampSec}`,
+        cells: {
+          date: <span className="font-mono-num">{dateStr}</span>,
+          open: formatCurrencyValue(bar.open, currency),
+          high: formatCurrencyValue(bar.high, currency),
+          low: formatCurrencyValue(bar.low, currency),
+          close: formatCurrencyValue(bar.close, currency),
+          returnPct: (
+            <span style={{ color: dayReturnPct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+              {formatPct(dayReturnPct)}
             </span>
+          ),
+          volume: bar.volume.toLocaleString(numberLocale),
+          events: dayMarkers.length > 0 ? dayMarkers.join(' · ') : '—',
+        },
+      };
+    });
 
-            {!isBenchmarkMode && (
-              <>
-                <div
-                  className="inline-flex rounded-md border p-0.5"
-                  style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
-                >
-                  {(['candle', 'area'] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      aria-pressed={chartMode === m}
-                      onClick={() => setChartMode(m)}
-                      className="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer capitalize"
-                      style={{
-                        background: chartMode === m ? 'var(--bg-surface)' : 'transparent',
-                        color: chartMode === m ? 'var(--accent-blue)' : 'var(--ink-muted)',
-                      }}
-                    >
-                      {t(`chart.${m}`)}
-                    </button>
-                  ))}
-                </div>
+    const eventsPart = markers.length > 0 ? ` · ${markers.length} ${t('chart.eventsUnit')}` : '';
+    const priceSummary = `${range} ${t('chart.rangeLabel')} · ${sortedBars.length} ${t('chart.tradingDays')} · ${formatCurrencyValue(firstBar.close, currency)} → ${formatCurrencyValue(lastBar.close, currency)} (${formatPct(periodReturnPct)}) · ${t('chart.lowHigh')}: ${formatCurrencyValue(periodLow, currency)} / ${formatCurrencyValue(periodHigh, currency)}${eventsPart}`;
+    return { summary: priceSummary, tableColumns: columns, tableRows: rows };
+  }, [sortedBars, markers, currency, range, locale, t, isBenchmarkMode, benchmarkSeries]);
 
-                <button
-                  type="button"
-                  aria-pressed={showSma20}
-                  onClick={() => setShowSma20((v) => !v)}
-                  className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
-                  style={{
-                    background: showSma20 ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                    borderColor: showSma20 ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                    color: showSma20 ? 'var(--accent-blue)' : 'var(--ink-muted)',
-                  }}
-                >
-                  SMA 20
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showSma50}
-                  onClick={() => setShowSma50((v) => !v)}
-                  className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
-                  style={{
-                    background: showSma50 ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
-                    borderColor: showSma50 ? 'var(--warning)' : 'var(--border-subtle)',
-                    color: showSma50 ? 'var(--warning-ink)' : 'var(--ink-muted)',
-                  }}
-                >
-                  SMA 50
-                </button>
-              </>
-            )}
+  const chartAriaLabel = isBenchmarkMode
+    ? `${t('chart.relativeReturnChartLabel')} ${benchmarkSeries?.etfTicker ?? 'ETF'}, ${range}`
+    : `${t('chart.priceChartLabel')} (${currency}), ${range}`;
 
-            {onBenchmarkEtfChange && (
-              <select
-                value={selectedBenchmarkEtf}
-                onChange={(e) => onBenchmarkEtfChange(e.target.value)}
-                aria-label="Compare against Anchor ETF"
-                className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold outline-none cursor-pointer"
-                style={{
-                  background: selectedBenchmarkEtf ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedBenchmarkEtf ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: selectedBenchmarkEtf ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                <option value="">{t('chart.vsEtfOff')}</option>
-                {(availableEtfs.length > 0 ? availableEtfs : ['IWVL', 'EFV', 'VTV', 'DFIV']).map((etf) => (
-                  <option key={etf} value={etf}>
-                    vs {etf} (%)
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
+  const headerLeft = (
+    <div className="flex flex-wrap items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
+      <span>
+        {isBenchmarkMode
+          ? `${t('chart.relativeReturnVs')} ${benchmarkSeries?.etfTicker}`
+          : `${t('chart.priceVolume')} (${currency})`}
+      </span>
 
+      {!isBenchmarkMode && (
+        <>
           <div
-            className="inline-flex rounded-lg border p-0.5"
+            className="inline-flex rounded-md border p-0.5"
             style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
           >
-            {RANGES.map((r) => (
+            {(['candle', 'area'] as const).map((m) => (
               <button
-                key={r}
+                key={m}
                 type="button"
-                aria-pressed={range === r}
-                onClick={() => onRangeChange(r)}
-                className="px-2.5 py-1 rounded-md text-xs font-mono-num font-semibold cursor-pointer transition-colors"
+                aria-pressed={chartMode === m}
+                onClick={() => setChartMode(m)}
+                className="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer capitalize"
                 style={{
-                  background: range === r ? 'var(--bg-surface)' : 'transparent',
-                  color: range === r ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                  background: chartMode === m ? 'var(--bg-surface)' : 'transparent',
+                  color: chartMode === m ? 'var(--accent-blue)' : 'var(--ink-muted)',
                 }}
               >
-                {r}
+                {t(`chart.${m}`)}
               </button>
             ))}
           </div>
-        </div>
 
-        {/* Dynamic OHLCV Crosshair Legend & Marker Key */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
-          {activeLegend ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <span>O <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.open.toFixed(2)}</strong></span>
-              <span>H <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.high.toFixed(2)}</strong></span>
-              <span>L <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.low.toFixed(2)}</strong></span>
-              <span>C <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.close.toFixed(2)}</strong></span>
-              <span style={{ color: activeLegend.changePct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
-                {formatPct(activeLegend.changePct)}
-              </span>
-              <span>Vol {(activeLegend.volume / 1_000_000).toFixed(2)}M</span>
-            </div>
-          ) : (
-            <span />
-          )}
+          <button
+            type="button"
+            aria-pressed={showSma20}
+            onClick={() => setShowSma20((v) => !v)}
+            className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
+            style={{
+              background: showSma20 ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
+              borderColor: showSma20 ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
+              color: showSma20 ? 'var(--accent-blue)' : 'var(--ink-muted)',
+            }}
+          >
+            SMA 20
+          </button>
+          <button
+            type="button"
+            aria-pressed={showSma50}
+            onClick={() => setShowSma50((v) => !v)}
+            className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
+            style={{
+              background: showSma50 ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
+              borderColor: showSma50 ? 'var(--warning)' : 'var(--border-subtle)',
+              color: showSma50 ? 'var(--warning-ink)' : 'var(--ink-muted)',
+            }}
+          >
+            SMA 50
+          </button>
+        </>
+      )}
 
-          <div className="flex items-center gap-3 font-sans">
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ background: '#1D4ED8' }} />
-              {t('chart.filings')}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full" style={{ background: '#4338CA' }} />
-              {t('chart.catalysts')}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm" style={{ background: '#15803D' }} />
-              {t('chart.etfRebal')}
-            </span>
-          </div>
+      {onBenchmarkEtfChange && (
+        <select
+          value={selectedBenchmarkEtf}
+          onChange={(e) => onBenchmarkEtfChange(e.target.value)}
+          aria-label={t('chart.compareBenchmarkLabel')}
+          className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold outline-none cursor-pointer"
+          style={{
+            background: selectedBenchmarkEtf ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
+            borderColor: selectedBenchmarkEtf ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
+            color: selectedBenchmarkEtf ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+          }}
+        >
+          <option value="">{t('chart.vsEtfOff')}</option>
+          {(availableEtfs.length > 0 ? availableEtfs : ['IWVL', 'EFV', 'VTV', 'DFIV']).map((etf) => (
+            <option key={etf} value={etf}>
+              vs {etf} (%)
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+
+  const headerSubrow = (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
+      {activeLegend ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span>O <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.open.toFixed(2)}</strong></span>
+          <span>H <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.high.toFixed(2)}</strong></span>
+          <span>L <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.low.toFixed(2)}</strong></span>
+          <span>C <strong style={{ color: 'var(--ink-primary)' }}>{activeLegend.close.toFixed(2)}</strong></span>
+          <span style={{ color: activeLegend.changePct >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+            {formatPct(activeLegend.changePct)}
+          </span>
+          <span>Vol {(activeLegend.volume / 1_000_000).toFixed(2)}M</span>
         </div>
+      ) : (
+        <span />
+      )}
+
+      <div className="flex items-center gap-3 font-sans">
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full" style={{ background: '#1D4ED8' }} />
+          {t('chart.filings')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full" style={{ background: '#4338CA' }} />
+          {t('chart.catalysts')}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="w-2 h-2 rounded-sm" style={{ background: '#15803D' }} />
+          {t('chart.etfRebal')}
+        </span>
       </div>
+    </div>
+  );
 
+  return (
+    <AccessibleChartFrame
+      ariaLabel={chartAriaLabel}
+      summary={summary}
+      tableCaption={t('chart.tableCaptionPrice')}
+      range={range}
+      onRangeChange={onRangeChange}
+      headerLeft={headerLeft}
+      headerSubrow={headerSubrow}
+      columns={tableColumns}
+      rows={tableRows}
+    >
       <div
         ref={containerRef}
         className="w-full"
         style={{ minHeight: 360 }}
-        role="img"
-        aria-label={
-          isBenchmarkMode
-            ? `Relative return chart versus ${benchmarkSeries?.etfTicker ?? 'benchmark'}, ${range} range`
-            : `Price and volume chart (${currency}), ${range} range, ${bars.length} daily bars`
-        }
       />
-    </div>
+    </AccessibleChartFrame>
   );
 }

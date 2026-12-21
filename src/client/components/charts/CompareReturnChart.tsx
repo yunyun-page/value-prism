@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ColorType,
   createChart,
@@ -9,17 +9,25 @@ import { useTheme } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
+import {
+  AccessibleChartFrame,
+  type ChartRange,
+  type ChartTableColumn,
+  type ChartTableRow,
+} from './AccessibleChartFrame';
 
 export const COMPARE_SERIES_COLORS = ['#1D4ED8', '#15803D', '#9333EA', '#D97706'] as const;
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
-  range: '1M' | '3M' | '6M' | '1Y';
-  onRangeChange: (range: '1M' | '3M' | '6M' | '1Y') => void;
+  range: ChartRange;
+  onRangeChange: (range: ChartRange) => void;
   title: string;
 }
 
-const RANGES: Array<'1M' | '3M' | '6M' | '1Y'> = ['1M', '3M', '6M', '1Y'];
+function formatUtcDate(timestampSec: number): string {
+  return new Date(timestampSec * 1000).toISOString().slice(0, 10);
+}
 
 /**
  * TradingView Lightweight Charts v5 multi-series normalized return (%) overlay chart.
@@ -28,7 +36,7 @@ const RANGES: Array<'1M' | '3M' | '6M' | '1Y'> = ['1M', '3M', '6M', '1Y'];
 export function CompareReturnChart({ items, range, onRangeChange, title }: CompareReturnChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { theme } = useTheme();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const [hoverValues, setHoverValues] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -128,70 +136,107 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
     };
   }, [items, theme, locale]);
 
-  return (
-    <div
-      className="rounded-xl border overflow-hidden"
-      style={{
-        background: 'var(--bg-surface)',
-        borderColor: 'var(--border-default)',
-        boxShadow: 'var(--shadow-card)',
-      }}
-    >
-      <div
-        className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3"
-        style={{ borderColor: 'var(--border-subtle)' }}
-      >
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
-            {title}
+  const { summary, tableColumns, tableRows } = useMemo(() => {
+    if (items.length === 0) {
+      return {
+        summary: t('chart.noData'),
+        tableColumns: [] as ChartTableColumn[],
+        tableRows: [] as ChartTableRow[],
+      };
+    }
+
+    const columns: ChartTableColumn[] = [
+      { key: 'date', header: t('chart.colDate'), align: 'left' },
+      ...items.map((item) => ({
+        key: item.security.shareClassFigi,
+        header: `${item.primaryListing.localTicker} (%)`,
+        align: 'right' as const,
+      })),
+    ];
+
+    const allDates = new Set<string>();
+    const seriesByFigi = new Map<string, Map<string, number>>();
+    for (const item of items) {
+      const byDate = new Map<string, number>();
+      for (const pt of item.normalizedSeries) {
+        const dateStr = formatUtcDate(pt.timestampSec);
+        allDates.add(dateStr);
+        byDate.set(dateStr, pt.pctReturn);
+      }
+      seriesByFigi.set(item.security.shareClassFigi, byDate);
+    }
+
+    const sortedDatesDesc = [...allDates].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+    const rows: ChartTableRow[] = sortedDatesDesc.map((dateStr) => {
+      const cells: Record<string, React.ReactNode> = {
+        date: <span className="font-mono-num">{dateStr}</span>,
+      };
+      for (const item of items) {
+        const figi = item.security.shareClassFigi;
+        const val = seriesByFigi.get(figi)?.get(dateStr);
+        cells[figi] =
+          val !== undefined ? (
+            <span style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+              {formatPct(val)}
+            </span>
+          ) : (
+            '—'
+          );
+      }
+      return { key: dateStr, cells };
+    });
+
+    const returnsSummary = items
+      .map((it) => `${it.primaryListing.localTicker} ${formatPct(it.periodReturnPct)}`)
+      .join(' · ');
+    const textSummary = `${range} ${t('chart.rangeLabel')} · ${sortedDatesDesc.length} ${t('chart.tradingDays')} · ${returnsSummary}`;
+
+    return { summary: textSummary, tableColumns: columns, tableRows: rows };
+  }, [items, range, t]);
+
+  const chartAriaLabel = `${title} (${range}): ${items
+    .map((it) => `${it.primaryListing.localTicker} ${formatPct(it.periodReturnPct)}`)
+    .join(', ')}`;
+
+  const headerLeft = (
+    <div className="flex flex-wrap items-center gap-3 text-xs">
+      <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
+        {title}
+      </span>
+      {items.map((item, idx) => {
+        const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+        const val = hoverValues[item.security.shareClassFigi] ?? item.periodReturnPct;
+        return (
+          <span key={item.security.shareClassFigi} className="inline-flex items-center gap-1.5 font-mono-num">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
+            <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
+              {item.primaryListing.localTicker}
+            </span>
+            <span className="font-semibold" style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+              {formatPct(val)}
+            </span>
           </span>
-          {items.map((item, idx) => {
-            const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
-            const val = hoverValues[item.security.shareClassFigi] ?? item.periodReturnPct;
-            return (
-              <span key={item.security.shareClassFigi} className="inline-flex items-center gap-1.5 font-mono-num">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
-                <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
-                  {item.primaryListing.localTicker}
-                </span>
-                <span className="font-semibold" style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
-                  {formatPct(val)}
-                </span>
-              </span>
-            );
-          })}
-        </div>
+        );
+      })}
+    </div>
+  );
 
-        <div
-          className="inline-flex rounded-lg border p-0.5"
-          style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
-        >
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => onRangeChange(r)}
-              className="px-2.5 py-1 rounded-md text-xs font-mono-num font-semibold cursor-pointer transition-colors"
-              style={{
-                background: range === r ? 'var(--bg-surface)' : 'transparent',
-                color: range === r ? 'var(--accent-blue)' : 'var(--ink-muted)',
-              }}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-      </div>
-
+  return (
+    <AccessibleChartFrame
+      ariaLabel={chartAriaLabel}
+      summary={summary}
+      tableCaption={t('chart.tableCaptionCompare')}
+      range={range}
+      onRangeChange={onRangeChange}
+      headerLeft={headerLeft}
+      columns={tableColumns}
+      rows={tableRows}
+    >
       <div
         ref={containerRef}
         className="w-full"
         style={{ minHeight: 340 }}
-        role="img"
-        aria-label={`${title}: ${items
-          .map((it) => `${it.primaryListing.localTicker} ${it.periodReturnPct.toFixed(1)}%`)
-          .join(', ')}`}
       />
-    </div>
+    </AccessibleChartFrame>
   );
 }
