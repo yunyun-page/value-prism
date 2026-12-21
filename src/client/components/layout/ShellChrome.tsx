@@ -1,7 +1,8 @@
-﻿import type { RefObject } from 'react';
+import { useId, type RefObject } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Search, Sun, Moon, UserCheck, type LucideIcon } from 'lucide-react';
 import type { ThemeMode } from '@/client/lib/theme';
+import { useI18n } from '@/client/lib/i18n';
 import { AnchorRibbon } from './AnchorRibbon';
 
 /**
@@ -105,11 +106,11 @@ export function HubMark({
 
 /** Dual-logo lockup leading the global header. */
 export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 select-none [-webkit-user-drag:none]">
       <a
         href="https://yunyun.page"
-        aria-label="윤윤 서비스 허브로 이동"
         draggable={false}
         className="inline-flex items-center shrink-0 select-none [-webkit-user-drag:none] opacity-[0.78] hover:opacity-100 focus-visible:opacity-100 transition-opacity"
       >
@@ -118,6 +119,7 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
           attrSize={32}
           className="block w-7 h-7 sm:w-8 sm:h-8 select-none [-webkit-user-drag:none]"
         />
+        <span className="sr-only">{t('shell.hubLink')}</span>
       </a>
       <span
         aria-hidden="true"
@@ -147,6 +149,9 @@ export interface HeaderUtilitiesProps {
 
 /** Global header utilities: compact h-8 search pill, tier pill, locale and theme toggles. */
 export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
+  const { t } = useI18n();
+  const searchDescId = useId();
+  const localeDescId = useId();
   const {
     theme,
     locale,
@@ -172,6 +177,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         ref={searchTriggerRef}
         type="button"
         aria-haspopup="dialog"
+        aria-describedby={searchDescId}
+        aria-keyshortcuts="Control+K Meta+K"
         onClick={onOpenSearch}
         className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-hover)]"
         style={{
@@ -179,10 +186,9 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
           borderColor: 'var(--border-default)',
           color: 'var(--ink-secondary)',
         }}
-        aria-label="Open quick equity search"
       >
         <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline whitespace-nowrap">{searchLabel}</span>
+        <span className="sr-only sm:not-sr-only sm:inline sm:whitespace-nowrap">{searchLabel}</span>
         <kbd
           className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded border whitespace-nowrap leading-none"
           style={{
@@ -194,6 +200,9 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
           Ctrl K
         </kbd>
       </button>
+      <span id={searchDescId} className="sr-only">
+        {t('shell.searchDesc')}
+      </span>
       <button
         type="button"
         onClick={onCycleTier}
@@ -212,12 +221,15 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onToggleLocale}
-        aria-label="Toggle UI language between English and Korean"
+        aria-describedby={localeDescId}
         className="inline-flex items-center justify-center h-8 px-2 sm:px-2.5 rounded-md border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
         style={boxStyle}
       >
         <span>{locale === 'en' ? 'EN' : 'KO'}</span>
       </button>
+      <span id={localeDescId} className="sr-only">
+        {t('shell.localeToggleDesc')}
+      </span>
       <button
         type="button"
         onClick={onToggleTheme}
