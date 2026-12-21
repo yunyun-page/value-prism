@@ -21,15 +21,12 @@ export function OverlapMatrix({
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border p-5 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <Grid3X3 className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-            <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <h2 className="font-display text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
               {t('etfs.overlapTitle')}
             </h2>
           </div>
@@ -39,7 +36,7 @@ export function OverlapMatrix({
         </div>
 
         <div
-          className="inline-flex rounded-lg border p-0.5 text-xs"
+          className="inline-flex rounded-full border p-1 text-xs"
           style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
         >
           {(
@@ -53,10 +50,10 @@ export function OverlapMatrix({
               type="button"
               aria-pressed={overlapMode === modeKey}
               onClick={() => onOverlapModeChange(modeKey)}
-              className="px-2.5 py-1 rounded-md font-semibold cursor-pointer"
+              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
               style={{
-                background: overlapMode === modeKey ? 'var(--bg-surface)' : 'transparent',
-                color: overlapMode === modeKey ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                background: overlapMode === modeKey ? 'var(--brand-cobalt)' : 'transparent',
+                color: overlapMode === modeKey ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
               {label}
