@@ -88,11 +88,11 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
       {open && (
         <div
           id={panelId}
-          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl p-4 border z-50 text-left"
+          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl p-4 border z-50 text-left"
           style={{
             background: 'var(--bg-surface)',
-            borderColor: 'var(--border-default)',
-            boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)',
+            borderColor: 'var(--accent-ai-border)',
+            boxShadow: 'var(--shadow-elevated)',
           }}
         >
           <div className="flex items-center justify-between mb-2">
