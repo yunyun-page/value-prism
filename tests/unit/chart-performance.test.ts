@@ -831,10 +831,16 @@ describe('Chart Performance: Crosshair Isolation & Split Lifecycle Effects', () 
     // Theme & locale changes were applied in place via chart.applyOptions
     expect(chart.applyOptionsCalls.length).toBe(3);
 
-    // SMA 20 and SMA 50 each created a single persistent LineSeries toggled via visible option
+    // SMA 20 and SMA 50 each created a single persistent LineSeries toggled via visible option,
+    // and SMA 20 updates its theme-aware Halftone Cyan color in place on dark/light toggles
     const lineSeries = chart.series.filter((s) => (s.kind as { type?: string })?.type === 'Line');
     expect(lineSeries).toHaveLength(2);
-    expect(lineSeries[0].applyOptionsCalls).toEqual([{ visible: false }, { visible: true }]);
+    expect(lineSeries[0].applyOptionsCalls).toEqual([
+      { visible: false },
+      { visible: true },
+      { color: '#2EC4F1' },
+      { color: '#0B3D91' },
+    ]);
     expect(lineSeries[1].applyOptionsCalls).toEqual([{ visible: false }]);
 
     // Unmount destroys the chart exactly once

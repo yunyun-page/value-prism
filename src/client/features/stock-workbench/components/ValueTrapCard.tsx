@@ -14,8 +14,8 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
   if (!valueTrapReport) return null;
 
   return (
-    <section className="vp-card-ai rounded-lg overflow-hidden">
-      <div className="vp-ai-header px-4 py-3.5 space-y-2">
+    <section className="vp-card-ai rounded-2xl overflow-hidden">
+      <div className="vp-ai-header px-5 py-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AiProvenanceBadge provenance={valueTrapReport.aiProvenance} />
           <span className="text-[11px] font-mono-num font-medium opacity-85">

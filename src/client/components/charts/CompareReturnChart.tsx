@@ -16,7 +16,7 @@ import { useI18n, type Locale } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
 
-export const COMPARE_SERIES_COLORS = ['#1D4ED8', '#15803D', '#9333EA', '#D97706'] as const;
+export const COMPARE_SERIES_COLORS = ['#00A3D9', '#0B3D91', '#FF5CAE', '#006C45'] as const;
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
@@ -73,26 +73,26 @@ function buildCompareChartOptions(theme: ThemeMode, locale: Locale): DeepPartial
       locale: chartLocale,
     },
     layout: {
-      background: { type: ColorType.Solid, color: isDark ? '#111114' : '#FFFFFF' },
-      textColor: isDark ? '#CBD5E1' : '#334155',
+      background: { type: ColorType.Solid, color: isDark ? '#0A1529' : '#FFFFFF' },
+      textColor: isDark ? '#BDD3F2' : '#2B4268',
       fontFamily: "'JetBrains Mono', monospace",
       fontSize: 12,
       attributionLogo: true,
     },
     grid: {
-      vertLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
-      horzLines: { color: isDark ? '#1E293B' : '#F1F5F9' },
+      vertLines: { color: isDark ? '#13264A' : '#EEF6FF' },
+      horzLines: { color: isDark ? '#13264A' : '#EEF6FF' },
     },
     rightPriceScale: {
-      borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+      borderColor: isDark ? '#1D3766' : '#D0E2F5',
     },
     timeScale: {
-      borderColor: isDark ? '#2D3D55' : '#CBD5E1',
+      borderColor: isDark ? '#1D3766' : '#D0E2F5',
       timeVisible: false,
     },
     crosshair: {
-      vertLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
-      horzLine: { color: isDark ? '#60A5FA' : '#1D4ED8', width: 1, style: 2 },
+      vertLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
+      horzLine: { color: isDark ? '#2EC4F1' : '#00A3D9', width: 1, style: 2 },
     },
   };
 }
@@ -261,17 +261,10 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
   }, [items]);
 
   return (
-    <div
-      className="rounded-xl border overflow-hidden"
-      style={{
-        background: 'var(--bg-surface)',
-        borderColor: 'var(--border-default)',
-        boxShadow: 'var(--shadow-card)',
-      }}
-    >
+    <div className="vp-card-focal rounded-2xl overflow-hidden">
       <div
-        className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="vp-halftone-cyan px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-3"
+        style={{ borderColor: 'var(--border-default)' }}
       >
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
@@ -281,18 +274,18 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
         </div>
 
         <div
-          className="inline-flex rounded-lg border p-0.5"
-          style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+          className="inline-flex rounded-full border p-1"
+          style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
         >
           {RANGES.map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => onRangeChange(r)}
-              className="px-2.5 py-1 rounded-md text-xs font-mono-num font-semibold cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors"
               style={{
-                background: range === r ? 'var(--bg-surface)' : 'transparent',
-                color: range === r ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                background: range === r ? 'var(--brand-cobalt)' : 'transparent',
+                color: range === r ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
               {r}
