@@ -112,7 +112,7 @@ const INIT_STATEMENTS: string[] = [
     thesis_status TEXT NOT NULL, report_json TEXT NOT NULL, ai_provenance_json TEXT NOT NULL,
     generated_at TEXT NOT NULL
   )`,
-  // Indexes mirroring migrations/0001–0005 exactly. The static audit test
+  // Indexes mirroring migrations/0001–0006 exactly. The static audit test
   // (tests/unit/static-audit.test.ts) asserts every migration CREATE TABLE /
   // INDEX name also appears here, so bootstrap-created and migration-created
   // databases can never silently drift apart again.
@@ -129,6 +129,17 @@ const INIT_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_watchlist_user ON watchlist_items(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_forensic_security ON forensic_audits(security_id, generated_at DESC)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_briefings_scope ON daily_briefings(scope)`,
+  `CREATE INDEX IF NOT EXISTS idx_news_source_articles_cluster ON news_source_articles(cluster_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_news_clusters_updated ON news_event_clusters(last_updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_news_clusters_security_updated ON news_event_clusters(primary_security_id, last_updated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_rebalancing_diffs_detected ON rebalancing_diffs(detected_date DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_rebalancing_diffs_etf_detected ON rebalancing_diffs(etf_ticker, detected_date DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_rebalancing_diffs_security_detected ON rebalancing_diffs(security_id, detected_date DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_filings_filed_at ON regulatory_filings(filed_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_filings_security_filed_at ON regulatory_filings(security_id, filed_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_filings_regime_filed_at ON regulatory_filings(regime, filed_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_securities_market_cap ON securities(market_cap_usd_billions DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_securities_sector_market_cap ON securities(gics_sector, market_cap_usd_billions DESC)`,
 ];
 
 export async function rebuildFtsSearchIndex(db: D1Database): Promise<number> {
