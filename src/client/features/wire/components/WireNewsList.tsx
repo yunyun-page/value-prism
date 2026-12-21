@@ -20,12 +20,12 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
 
   return (
     <section
-      className="lg:col-span-7 rounded-xl border p-5 space-y-4"
+      className="lg:col-span-7 vp-card rounded-2xl p-5 space-y-4"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex items-center gap-2">
         <Newspaper className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-        <h2 className="text-base font-bold">
+        <h2 className="font-display text-base font-bold">
           {t('wire.newsClusters')} ({data.newsTotal ?? data.news.length})
           {(data.newsTotal ?? data.news.length) > data.news.length && (
             <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>

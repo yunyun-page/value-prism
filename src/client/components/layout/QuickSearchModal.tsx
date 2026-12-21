@@ -72,11 +72,11 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
       onAfterClose={handleAfterClose}
       ariaLabel={t('nav.search')}
       initialFocusRef={inputRef}
-      panelClassName="w-full rounded-xl border overflow-hidden"
+      panelClassName="w-full rounded-2xl border overflow-hidden"
       panelStyle={{
         background: 'var(--bg-surface)',
         borderColor: 'var(--border-default)',
-        boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)',
+        boxShadow: 'var(--shadow-elevated)',
       }}
     >
       <div className="flex items-center gap-2.5 px-4 py-3 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -95,7 +95,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={t('nav.search')}
-          className="flex-1 bg-transparent text-sm rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-blue)]"
+          className="flex-1 bg-transparent text-sm rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"
           style={{ color: 'var(--ink-primary)' }}
         />
         <button
