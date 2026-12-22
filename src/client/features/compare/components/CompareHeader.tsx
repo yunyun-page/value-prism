@@ -12,7 +12,7 @@ export function CompareHeader({ copied, onCopyShareUrl }: CompareHeaderProps) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-bold" style={{ color: 'var(--ink-primary)' }}>
+        <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
           {t('compare.title')}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--ink-muted)' }}>

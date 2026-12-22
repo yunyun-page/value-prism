@@ -13,12 +13,9 @@ export function HoldingsTable({ ticker, holdings }: HoldingsTableProps) {
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
-      <div className="px-5 py-3.5 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="text-sm font-bold">
+    <section className="vp-card rounded-2xl overflow-hidden">
+      <div className="vp-halftone-cyan px-5 py-3.5 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-default)' }}>
+        <h2 className="font-display text-sm font-bold">
           {ticker} {t('etfDetail.constituentsWord')} ({holdings.length})
         </h2>
         <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
