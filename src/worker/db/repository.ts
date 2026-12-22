@@ -33,6 +33,7 @@ import type {
   ValueTrapReport,
 } from '@/shared/types';
 import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
+import { buildPrimaryListingMap } from '../lib/listings';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import {
   SEED_ANCHOR_ETFS,
@@ -262,6 +263,30 @@ export interface SearchHit {
   etfOverlapCount: number;
   piotroskiFScore: number;
 }
+
+interface SearchSecurityRow {
+  id: string;
+  share_class_figi: string;
+  isin: string;
+  name: string;
+  country_code: string;
+  gics_sector: string;
+  etf_overlap_count: number;
+  piotroski_f_score: number;
+}
+
+interface SearchListing {
+  securityId: string;
+  localTicker: string;
+  mic: string;
+  isPrimary: boolean;
+}
+
+const SEARCH_SECURITY_COLUMNS =
+  'id, share_class_figi, isin, name, country_code, gics_sector, etf_overlap_count, piotroski_f_score';
+
+const SEARCH_SECURITY_COLUMNS_ALIASED =
+  's.id, s.share_class_figi, s.isin, s.name, s.country_code, s.gics_sector, s.etf_overlap_count, s.piotroski_f_score';
 
 export interface ScreenerRow extends Security {
   primaryListing: ExchangeListing;
@@ -1188,18 +1213,70 @@ export class ValuePrismRepository {
     return rebuildFtsSearchIndex(this.db);
   }
 
-  async searchSecurities(query: string, limit = 12): Promise<SearchHit[]> {
-    const trimmed = query.trim();
-    const [securities, listings] = await Promise.all([this.getAllSecurities(), this.getAllListings()]);
-    const primaryBySec = new Map<string, ExchangeListing>();
-    for (const l of listings) {
-      if (l.isPrimary || !primaryBySec.has(l.securityId)) {
-        primaryBySec.set(l.securityId, l);
+  private toSearchHit(
+    sec: SearchSecurityRow,
+    primary?: { localTicker: string; mic: string },
+  ): SearchHit {
+    return {
+      securityId: String(sec.id),
+      shareClassFigi: String(sec.share_class_figi),
+      isin: String(sec.isin),
+      name: String(sec.name),
+      countryCode: String(sec.country_code),
+      gicsSector: String(sec.gics_sector),
+      primaryTicker: primary?.localTicker ?? '',
+      primaryMic: primary?.mic ?? '',
+      etfOverlapCount: Number(sec.etf_overlap_count),
+      piotroskiFScore: Number(sec.piotroski_f_score),
+    };
+  }
+
+  private async getSearchSecuritiesByIds(securityIds: string[]): Promise<SearchSecurityRow[]> {
+    if (!this.db || securityIds.length === 0) return [];
+    const found: SearchSecurityRow[] = [];
+    for (let i = 0; i < securityIds.length; i += 500) {
+      const chunk = securityIds.slice(i, i + 500);
+      const placeholders = chunk.map(() => '?').join(',');
+      const { results } = await this.db
+        .prepare(`SELECT ${SEARCH_SECURITY_COLUMNS} FROM securities WHERE id IN (${placeholders})`)
+        .bind(...chunk)
+        .all<SearchSecurityRow>();
+      found.push(...results);
+    }
+    return found;
+  }
+
+  private async getSearchListingsBySecurityIds(securityIds: string[]): Promise<SearchListing[]> {
+    if (!this.db || securityIds.length === 0) return [];
+    const found: SearchListing[] = [];
+    for (let i = 0; i < securityIds.length; i += 500) {
+      const chunk = securityIds.slice(i, i + 500);
+      const placeholders = chunk.map(() => '?').join(',');
+      const { results } = await this.db
+        .prepare(
+          `SELECT security_id, local_ticker, mic, is_primary FROM exchange_listings WHERE security_id IN (${placeholders})`,
+        )
+        .bind(...chunk)
+        .all<Record<string, unknown>>();
+      for (const r of results) {
+        found.push({
+          securityId: String(r.security_id),
+          localTicker: String(r.local_ticker),
+          mic: String(r.mic),
+          isPrimary: Number(r.is_primary) === 1,
+        });
       }
     }
+    return found;
+  }
 
-    if (!trimmed) {
-      return securities.slice(0, limit).map((s) => {
+  async searchSecurities(query: string, limit = 12): Promise<SearchHit[]> {
+    if (limit <= 0) return [];
+    const trimmed = query.trim();
+
+    if (!this.db) {
+      const primaryBySec = buildPrimaryListingMap(SEED_LISTINGS);
+      const mapSeedHit = (s: Security): SearchHit => {
         const p = primaryBySec.get(s.id);
         return {
           securityId: s.id,
@@ -1213,64 +1290,96 @@ export class ValuePrismRepository {
           etfOverlapCount: s.etfOverlapCount,
           piotroskiFScore: s.piotroskiFScore,
         };
-      });
-    }
+      };
 
-    if (this.db) {
-      await this.init();
-      const tokens = trimmed.split(/[^a-zA-Z0-9]+/).filter(Boolean);
-      if (tokens.length > 0) {
-        const ftsExpr = tokens.map((tok) => `"${tok}"*`).join(' AND ');
-        const { results } = await this.db
-          .prepare('SELECT DISTINCT security_id FROM securities_fts WHERE securities_fts MATCH ? LIMIT ?')
-          .bind(ftsExpr, limit)
-          .all<{ security_id: string }>();
-
-        const secMap = new Map(securities.map((s) => [s.id, s]));
-        return results
-          .map((r) => secMap.get(r.security_id))
-          .filter((s): s is Security => Boolean(s))
-          .map((s) => {
-            const p = primaryBySec.get(s.id);
-            return {
-              securityId: s.id,
-              shareClassFigi: s.shareClassFigi,
-              isin: s.isin,
-              name: s.name,
-              countryCode: s.countryCode,
-              gicsSector: s.gicsSector,
-              primaryTicker: p?.localTicker ?? '',
-              primaryMic: p?.mic ?? '',
-              etfOverlapCount: s.etfOverlapCount,
-              piotroskiFScore: s.piotroskiFScore,
-            };
-          });
+      if (!trimmed) {
+        return SEED_SECURITIES.slice(0, limit).map(mapSeedHit);
       }
-    }
 
-    const needle = trimmed.toLowerCase();
-    return securities
-      .filter((s) => {
+      const needle = trimmed.toLowerCase();
+      return SEED_SECURITIES.filter((s) => {
         const p = primaryBySec.get(s.id);
         const hay = `${s.name} ${s.shareClassFigi} ${s.isin} ${s.countryCode} ${s.gicsSector} ${s.gicsIndustry} ${p?.localTicker ?? ''} ${p?.mic ?? ''}`.toLowerCase();
         return hay.includes(needle);
       })
-      .slice(0, limit)
-      .map((s) => {
-        const p = primaryBySec.get(s.id);
-        return {
-          securityId: s.id,
-          shareClassFigi: s.shareClassFigi,
-          isin: s.isin,
-          name: s.name,
-          countryCode: s.countryCode,
-          gicsSector: s.gicsSector,
-          primaryTicker: p?.localTicker ?? '',
-          primaryMic: p?.mic ?? '',
-          etfOverlapCount: s.etfOverlapCount,
-          piotroskiFScore: s.piotroskiFScore,
-        };
-      });
+        .slice(0, limit)
+        .map(mapSeedHit);
+    }
+
+    await this.init();
+
+    if (!trimmed) {
+      const { results: secRows } = await this.db
+        .prepare(
+          `SELECT ${SEARCH_SECURITY_COLUMNS} FROM securities ORDER BY market_cap_usd_billions DESC LIMIT ?`,
+        )
+        .bind(limit)
+        .all<SearchSecurityRow>();
+      if (secRows.length === 0) return [];
+      const listings = await this.getSearchListingsBySecurityIds(secRows.map((s) => String(s.id)));
+      const primaryBySec = buildPrimaryListingMap(listings);
+      return secRows.map((s) => this.toSearchHit(s, primaryBySec.get(String(s.id))));
+    }
+
+    const tokens = trimmed.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+    if (tokens.length > 0) {
+      const ftsExpr = tokens.map((tok) => `"${tok}"*`).join(' AND ');
+      const { results: ftsRows } = await this.db
+        .prepare('SELECT DISTINCT security_id FROM securities_fts WHERE securities_fts MATCH ? LIMIT ?')
+        .bind(ftsExpr, limit)
+        .all<{ security_id: string }>();
+      if (ftsRows.length === 0) return [];
+
+      const matchedIds = ftsRows.map((r) => String(r.security_id));
+      const [secRows, listings] = await Promise.all([
+        this.getSearchSecuritiesByIds(matchedIds),
+        this.getSearchListingsBySecurityIds(matchedIds),
+      ]);
+      const secById = new Map(secRows.map((s) => [String(s.id), s]));
+      const primaryBySec = buildPrimaryListingMap(listings);
+
+      return matchedIds
+        .map((id) => secById.get(id))
+        .filter((s): s is SearchSecurityRow => Boolean(s))
+        .map((s) => this.toSearchHit(s, primaryBySec.get(String(s.id))));
+    }
+
+    const likePattern = `%${escapeLikePattern(trimmed.toLowerCase())}%`;
+    const { results: secRows } = await this.db
+      .prepare(
+        `SELECT ${SEARCH_SECURITY_COLUMNS_ALIASED}
+         FROM securities s
+         WHERE LOWER(s.name) LIKE ? ESCAPE '\\'
+            OR LOWER(s.share_class_figi) LIKE ? ESCAPE '\\'
+            OR LOWER(s.isin) LIKE ? ESCAPE '\\'
+            OR LOWER(s.country_code) LIKE ? ESCAPE '\\'
+            OR LOWER(s.gics_sector) LIKE ? ESCAPE '\\'
+            OR LOWER(s.gics_industry) LIKE ? ESCAPE '\\'
+            OR EXISTS (
+              SELECT 1 FROM exchange_listings l
+              WHERE l.security_id = s.id
+                AND (LOWER(l.local_ticker) LIKE ? ESCAPE '\\' OR LOWER(l.mic) LIKE ? ESCAPE '\\')
+            )
+         ORDER BY s.market_cap_usd_billions DESC
+         LIMIT ?`,
+      )
+      .bind(
+        likePattern,
+        likePattern,
+        likePattern,
+        likePattern,
+        likePattern,
+        likePattern,
+        likePattern,
+        likePattern,
+        limit,
+      )
+      .all<SearchSecurityRow>();
+    if (secRows.length === 0) return [];
+
+    const listings = await this.getSearchListingsBySecurityIds(secRows.map((s) => String(s.id)));
+    const primaryBySec = buildPrimaryListingMap(listings);
+    return secRows.map((s) => this.toSearchHit(s, primaryBySec.get(String(s.id))));
   }
 
   async upsertUniverseHoldingsSnapshot(params: {
