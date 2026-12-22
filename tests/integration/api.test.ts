@@ -919,6 +919,70 @@ describe('Production Security Hardening (fail-closed guards)', () => {
     expect(kvStore.get('gemini:model:gemini-4-hydrogen:2026-12-10')).toBe('3');
   });
 
+  it('collapses unknown query params to one canonical cache key and skips L2 KV writes for free-text q queries', async () => {
+    const kvStore = new Map<string, string>();
+    const kvPuts: string[] = [];
+    const fakeKv = {
+      get: async (key: string) => kvStore.get(key) ?? null,
+      put: async (key: string, value: string) => {
+        kvPuts.push(key);
+        kvStore.set(key, value);
+      },
+      delete: async (keys: string | string[]) => {
+        for (const k of Array.isArray(keys) ? keys : [keys]) kvStore.delete(k);
+      },
+      list: async ({ prefix }: { prefix?: string }) => ({
+        keys: [...kvStore.keys()].filter((k) => !prefix || k.startsWith(prefix)).map((name) => ({ name })),
+        list_complete: true,
+        cursor: '',
+      }),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+    const env = { VALUE_PRISM_KV: fakeKv } as Env;
+    const kvApp = createApp();
+
+    // 20 requests with unique dummy query params must produce 1 MISS, 19 HIT, and 1 canonical KV write.
+    let misses = 0;
+    let hits = 0;
+    for (let i = 0; i < 20; i += 1) {
+      const res = await kvApp.fetch(new Request(`http://localhost/api/pulse?cache_test_marker=${i}`), env);
+      expect(res.status).toBe(200);
+      const cacheHeader = res.headers.get('x-cache');
+      if (cacheHeader === 'MISS') misses += 1;
+      if (cacheHeader === 'HIT') hits += 1;
+    }
+    expect(misses).toBe(1);
+    expect(hits).toBe(19);
+    const httpCachePuts = kvPuts.filter((k) => k.startsWith('http-cache:'));
+    expect(httpCachePuts).toEqual(['http-cache:/api/pulse']);
+
+    // Reordered + trimmed + unknown params on /api/screener hit the same canonical entry.
+    const scrA = await kvApp.fetch(
+      new Request('http://localhost/api/screener?sortDir=asc&countries=GB&utm_source=ads'),
+      env,
+    );
+    expect(scrA.status).toBe(200);
+    expect(scrA.headers.get('x-cache')).toBe('MISS');
+    const scrB = await kvApp.fetch(
+      new Request('http://localhost/api/screener?countries=%20GB%20&sortDir=asc&utm_medium=social'),
+      env,
+    );
+    expect(scrB.status).toBe(200);
+    expect(scrB.headers.get('x-cache')).toBe('HIT');
+
+    // Free-text `q` queries on /api/search, /api/wire, and /api/screener must perform zero KV puts.
+    const kvPutsBeforeFreeText = kvPuts.filter((k) => k.startsWith('http-cache:')).length;
+    for (let i = 0; i < 5; i += 1) {
+      const searchRes = await kvApp.fetch(new Request(`http://localhost/api/search?q=unique_search_${i}`), env);
+      expect(searchRes.status).toBe(200);
+      const wireRes = await kvApp.fetch(new Request(`http://localhost/api/wire?q=unique_wire_${i}`), env);
+      expect(wireRes.status).toBe(200);
+      const screenerRes = await kvApp.fetch(new Request(`http://localhost/api/screener?q=unique_scr_${i}`), env);
+      expect(screenerRes.status).toBe(200);
+    }
+    const kvPutsAfterFreeText = kvPuts.filter((k) => k.startsWith('http-cache:')).length;
+    expect(kvPutsAfterFreeText).toBe(kvPutsBeforeFreeText);
+  });
+
   it('GET /api/etfs/overlap and POST /api/etfs/xray return valid overlap matrix and look-through breakdowns', async () => {
     const overlapRes = await app.request('/api/etfs/overlap');
     expect(overlapRes.status).toBe(200);
