@@ -73,6 +73,183 @@ export interface ScreenerQuery {
   offset?: number;
 }
 
+export interface NewsClusterQuery {
+  securityId?: string;
+  catalystType?: string;
+  country?: string;
+  sentiment?: NewsEventCluster['fundamentalImpact'];
+  q?: string;
+  limit?: number;
+}
+
+export interface FilingQuery {
+  securityId?: string;
+  regime?: RegulatoryFiling['regime'];
+  catalystType?: string;
+  country?: string;
+  q?: string;
+  limit?: number;
+}
+
+const NEWS_CLUSTER_COLUMNS = [
+  'id',
+  'primary_security_id',
+  'primary_ticker',
+  'security_name',
+  'share_class_figi',
+  'country_code',
+  'english_headline',
+  'catalyst_type',
+  'sentiment_score',
+  'fundamental_impact',
+  'value_factor_affected',
+  'ai_summary_bullets_json',
+  'ai_provenance_json',
+  'first_seen_at',
+  'last_updated_at',
+].join(', ');
+
+const NEWS_SOURCE_ARTICLE_COLUMNS = [
+  'id',
+  'cluster_id',
+  'title',
+  'short_snippet',
+  'canonical_url',
+  'source_domain',
+  'language',
+  'published_at',
+].join(', ');
+
+const REGULATORY_FILING_COLUMNS = [
+  'id',
+  'security_id',
+  'share_class_figi',
+  'primary_ticker',
+  'security_name',
+  'country_code',
+  'regime',
+  'doc_code',
+  'title',
+  'filed_at',
+  'source_url',
+  'catalyst_tag',
+  'insider_cluster_count',
+  'ai_summary',
+  'ai_provenance_json',
+].join(', ');
+
+const SOURCE_ARTICLE_CHUNK_SIZE = 500;
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+function normalizeNewsClusterQuery(filterOrSecurityId?: string | NewsClusterQuery): NewsClusterQuery {
+  if (typeof filterOrSecurityId === 'string') {
+    return { securityId: filterOrSecurityId };
+  }
+  return filterOrSecurityId ?? {};
+}
+
+function normalizeFilingQuery(filterOrSecurityId?: string | FilingQuery, limitArg?: number): FilingQuery {
+  if (typeof filterOrSecurityId === 'string' || filterOrSecurityId === undefined) {
+    return { securityId: filterOrSecurityId, limit: limitArg };
+  }
+  return { ...filterOrSecurityId, limit: filterOrSecurityId.limit ?? limitArg };
+}
+
+function buildNewsClusterWhereClause(query: NewsClusterQuery): { whereSql: string; params: unknown[] } {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (query.securityId) {
+    clauses.push('primary_security_id = ?');
+    params.push(query.securityId);
+  }
+  if (query.catalystType) {
+    clauses.push('catalyst_type = ?');
+    params.push(query.catalystType);
+  }
+  const country = query.country?.trim();
+  if (country) {
+    clauses.push('country_code = ?');
+    params.push(country.toUpperCase());
+  }
+  if (query.sentiment) {
+    clauses.push('fundamental_impact = ?');
+    params.push(query.sentiment);
+  }
+  const needle = query.q?.trim();
+  if (needle) {
+    clauses.push("LOWER(english_headline || ' ' || security_name || ' ' || primary_ticker) LIKE ? ESCAPE '\\'");
+    params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
+  }
+  return {
+    whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
+    params,
+  };
+}
+
+function buildFilingWhereClause(query: FilingQuery): { whereSql: string; params: unknown[] } {
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (query.securityId) {
+    clauses.push('security_id = ?');
+    params.push(query.securityId);
+  }
+  if (query.regime) {
+    clauses.push('regime = ?');
+    params.push(query.regime);
+  }
+  if (query.catalystType) {
+    clauses.push('catalyst_tag = ?');
+    params.push(query.catalystType);
+  }
+  const country = query.country?.trim();
+  if (country) {
+    clauses.push('country_code = ?');
+    params.push(country.toUpperCase());
+  }
+  const needle = query.q?.trim();
+  if (needle) {
+    clauses.push("LOWER(title || ' ' || security_name || ' ' || primary_ticker || ' ' || doc_code) LIKE ? ESCAPE '\\'");
+    params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
+  }
+  return {
+    whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
+    params,
+  };
+}
+
+function filterSeedNewsClusters(query: NewsClusterQuery): NewsEventCluster[] {
+  const country = query.country?.trim().toUpperCase();
+  const needle = query.q?.trim().toLowerCase();
+  return SEED_NEWS_CLUSTERS.filter((n) => {
+    if (query.securityId && n.primarySecurityId !== query.securityId) return false;
+    if (query.catalystType && n.catalystType !== query.catalystType) return false;
+    if (country && n.countryCode !== country) return false;
+    if (query.sentiment && n.fundamentalImpact !== query.sentiment) return false;
+    if (needle && !`${n.englishHeadline} ${n.securityName} ${n.primaryTicker}`.toLowerCase().includes(needle)) {
+      return false;
+    }
+    return true;
+  }).sort((a, b) => b.lastUpdatedAt.localeCompare(a.lastUpdatedAt));
+}
+
+function filterSeedFilings(query: FilingQuery): RegulatoryFiling[] {
+  const country = query.country?.trim().toUpperCase();
+  const needle = query.q?.trim().toLowerCase();
+  return SEED_FILINGS.filter((f) => {
+    if (query.securityId && f.securityId !== query.securityId) return false;
+    if (query.regime && f.regime !== query.regime) return false;
+    if (query.catalystType && f.catalystTag !== query.catalystType) return false;
+    if (country && f.countryCode !== country) return false;
+    if (needle && !`${f.title} ${f.securityName} ${f.primaryTicker} ${f.docCode}`.toLowerCase().includes(needle)) {
+      return false;
+    }
+    return true;
+  }).sort((a, b) => b.filedAt.localeCompare(a.filedAt));
+}
+
 export interface SearchHit {
   securityId: string;
   shareClassFigi: string;
@@ -508,45 +685,59 @@ export class ValuePrismRepository {
     return results.map((r) => this.mapDiffRow(r));
   }
 
-  async getNewsClusters(securityId?: string): Promise<NewsEventCluster[]> {
+  async getNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<NewsEventCluster[]> {
+    const query = normalizeNewsClusterQuery(filterOrSecurityId);
     if (!this.db) {
-      return securityId ? SEED_NEWS_CLUSTERS.filter((c) => c.primarySecurityId === securityId) : SEED_NEWS_CLUSTERS;
+      const filtered = filterSeedNewsClusters(query);
+      return query.limit !== undefined ? filtered.slice(0, query.limit) : filtered;
     }
     await this.init();
-    const stmt = securityId
-      ? this.db.prepare('SELECT * FROM news_event_clusters WHERE primary_security_id = ? ORDER BY last_updated_at DESC').bind(securityId)
-      : this.db.prepare('SELECT * FROM news_event_clusters ORDER BY last_updated_at DESC');
+    const { whereSql, params } = buildNewsClusterWhereClause(query);
+    const limitSql = query.limit !== undefined ? ' LIMIT ?' : '';
+    const sql = `SELECT ${NEWS_CLUSTER_COLUMNS} FROM news_event_clusters${whereSql} ORDER BY last_updated_at DESC${limitSql}`;
+    const boundParams = query.limit !== undefined ? [...params, query.limit] : params;
+    const stmt = boundParams.length > 0 ? this.db.prepare(sql).bind(...boundParams) : this.db.prepare(sql);
     const { results: clusterRows } = await stmt.all<Record<string, unknown>>();
 
-    // Only fetch source articles belonging to the returned clusters (previously the whole
-    // news_source_articles table was scanned even for single-security lookups).
-    const clusterIds = clusterRows.map((r) => String(r.id));
-    const sourceRows: Record<string, unknown>[] = [];
-    for (let i = 0; i < clusterIds.length; i += 500) {
-      const chunk = clusterIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
-      const { results } = await this.db
-        .prepare(`SELECT * FROM news_source_articles WHERE cluster_id IN (${placeholders})`)
-        .bind(...chunk)
-        .all<Record<string, unknown>>();
-      sourceRows.push(...results);
+    if (clusterRows.length === 0) {
+      return [];
     }
 
+    // Fetch source articles only for the bounded set of returned clusters: a single
+    // IN (...) query for default page sizes, or parallel bounded chunks when larger.
+    const clusterIds = clusterRows.map((r) => String(r.id));
+    const chunks: string[][] = [];
+    for (let i = 0; i < clusterIds.length; i += SOURCE_ARTICLE_CHUNK_SIZE) {
+      chunks.push(clusterIds.slice(i, i + SOURCE_ARTICLE_CHUNK_SIZE));
+    }
+    const db = this.db;
+    const chunkResults = await Promise.all(
+      chunks.map((chunk) => {
+        const placeholders = chunk.map(() => '?').join(',');
+        return db
+          .prepare(`SELECT ${NEWS_SOURCE_ARTICLE_COLUMNS} FROM news_source_articles WHERE cluster_id IN (${placeholders})`)
+          .bind(...chunk)
+          .all<Record<string, unknown>>();
+      }),
+    );
+
     const sourcesByCluster = new Map<string, NewsSourceArticle[]>();
-    for (const s of sourceRows) {
-      const cid = String(s.cluster_id);
-      const list = sourcesByCluster.get(cid) ?? [];
-      list.push({
-        id: String(s.id),
-        clusterId: cid,
-        title: String(s.title),
-        shortSnippet: String(s.short_snippet),
-        canonicalUrl: String(s.canonical_url),
-        sourceDomain: String(s.source_domain),
-        language: String(s.language),
-        publishedAt: String(s.published_at),
-      });
-      sourcesByCluster.set(cid, list);
+    for (const { results } of chunkResults) {
+      for (const s of results) {
+        const cid = String(s.cluster_id);
+        const list = sourcesByCluster.get(cid) ?? [];
+        list.push({
+          id: String(s.id),
+          clusterId: cid,
+          title: String(s.title),
+          shortSnippet: String(s.short_snippet),
+          canonicalUrl: String(s.canonical_url),
+          sourceDomain: String(s.source_domain),
+          language: String(s.language),
+          publishedAt: String(s.published_at),
+        });
+        sourcesByCluster.set(cid, list);
+      }
     }
 
     return clusterRows.map((r) => ({
@@ -569,23 +760,31 @@ export class ValuePrismRepository {
     }));
   }
 
-  async getFilings(securityId?: string, limit?: number): Promise<RegulatoryFiling[]> {
+  async countNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<number> {
+    const query = normalizeNewsClusterQuery(filterOrSecurityId);
     if (!this.db) {
-      const filtered = securityId ? SEED_FILINGS.filter((f) => f.securityId === securityId) : SEED_FILINGS;
-      if (limit !== undefined) {
-        return [...filtered].sort((a, b) => b.filedAt.localeCompare(a.filedAt)).slice(0, limit);
-      }
-      return filtered;
+      return filterSeedNewsClusters(query).length;
     }
     await this.init();
-    const baseSql = securityId
-      ? 'SELECT * FROM regulatory_filings WHERE security_id = ? ORDER BY filed_at DESC'
-      : 'SELECT * FROM regulatory_filings ORDER BY filed_at DESC';
-    const stmt = limit !== undefined
-      ? this.db.prepare(`${baseSql} LIMIT ?`).bind(...(securityId ? [securityId, limit] : [limit]))
-      : securityId
-        ? this.db.prepare(baseSql).bind(securityId)
-        : this.db.prepare(baseSql);
+    const { whereSql, params } = buildNewsClusterWhereClause(query);
+    const sql = `SELECT COUNT(*) AS cnt FROM news_event_clusters${whereSql}`;
+    const stmt = params.length > 0 ? this.db.prepare(sql).bind(...params) : this.db.prepare(sql);
+    const row = await stmt.first<{ cnt: number }>();
+    return Number(row?.cnt ?? 0);
+  }
+
+  async getFilings(filterOrSecurityId?: string | FilingQuery, limitArg?: number): Promise<RegulatoryFiling[]> {
+    const query = normalizeFilingQuery(filterOrSecurityId, limitArg);
+    if (!this.db) {
+      const filtered = filterSeedFilings(query);
+      return query.limit !== undefined ? filtered.slice(0, query.limit) : filtered;
+    }
+    await this.init();
+    const { whereSql, params } = buildFilingWhereClause(query);
+    const limitSql = query.limit !== undefined ? ' LIMIT ?' : '';
+    const sql = `SELECT ${REGULATORY_FILING_COLUMNS} FROM regulatory_filings${whereSql} ORDER BY filed_at DESC${limitSql}`;
+    const boundParams = query.limit !== undefined ? [...params, query.limit] : params;
+    const stmt = boundParams.length > 0 ? this.db.prepare(sql).bind(...boundParams) : this.db.prepare(sql);
     const { results } = await stmt.all<Record<string, unknown>>();
     return results.map((r) => ({
       id: String(r.id),
@@ -604,6 +803,19 @@ export class ValuePrismRepository {
       aiSummary: String(r.ai_summary),
       aiProvenance: JSON.parse(String(r.ai_provenance_json)) as RegulatoryFiling['aiProvenance'],
     }));
+  }
+
+  async countFilings(filterOrSecurityId?: string | FilingQuery): Promise<number> {
+    const query = normalizeFilingQuery(filterOrSecurityId);
+    if (!this.db) {
+      return filterSeedFilings(query).length;
+    }
+    await this.init();
+    const { whereSql, params } = buildFilingWhereClause(query);
+    const sql = `SELECT COUNT(*) AS cnt FROM regulatory_filings${whereSql}`;
+    const stmt = params.length > 0 ? this.db.prepare(sql).bind(...params) : this.db.prepare(sql);
+    const row = await stmt.first<{ cnt: number }>();
+    return Number(row?.cnt ?? 0);
   }
 
   async getValueTrapReports(): Promise<Map<string, ValueTrapReport>> {
