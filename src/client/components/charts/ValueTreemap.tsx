@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { PulseTreemapSecurity } from '@/shared/types';
 import { useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import { formatPct } from '@/shared/currency';
@@ -9,7 +9,7 @@ type GroupMode = 'region' | 'gicsSector';
 type ColorMetric = 'dayChangePct' | 'fwdPe' | 'piotroskiFScore';
 
 interface ValueTreemapProps {
-  securities: ScreenerRow[];
+  securities: PulseTreemapSecurity[];
 }
 
 interface TileColors {
@@ -20,26 +20,26 @@ interface TileColors {
   metric?: string;
 }
 
-function getTileColors(row: ScreenerRow, metric: ColorMetric, isDark: boolean): TileColors {
+function getTileColors(row: PulseTreemapSecurity, metric: ColorMetric, isDark: boolean): TileColors {
   if (metric === 'dayChangePct') {
     if (isDark) {
       if (row.dayChangePct >= 2)
-        return { bg: 'rgba(0,163,108,0.82)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', metric: '#FFFFFF' };
+        return { bg: 'rgba(0,122,80,0.88)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: '#E6F7EF', metric: '#FFFFFF' };
       if (row.dayChangePct >= 0.5)
         return { bg: 'rgba(5,59,32,0.85)', border: 'rgba(74,222,128,0.38)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct > 0)
         return { bg: 'rgba(5,59,32,0.48)', border: 'rgba(74,222,128,0.28)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct <= -2)
-        return { bg: 'rgba(187,15,67,0.85)', border: 'rgba(255,135,151,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', metric: '#FFFFFF' };
+        return { bg: 'rgba(187,15,67,0.85)', border: 'rgba(255,135,151,0.55)', ink: '#FFFFFF', sub: '#FFECEF', metric: '#FFFFFF' };
       if (row.dayChangePct <= -0.8)
         return { bg: 'rgba(103,0,32,0.82)', border: 'rgba(255,135,151,0.38)', ink: '#FFD9DC', sub: '#FFA8B5', metric: '#FF8797' };
       return { bg: 'rgba(103,0,32,0.46)', border: 'rgba(255,135,151,0.28)', ink: '#FFD9DC', sub: '#FFA8B5', metric: '#FF8797' };
     }
-    if (row.dayChangePct >= 2) return { bg: '#006C45', border: '#004D30', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)' };
+    if (row.dayChangePct >= 2) return { bg: '#006C45', border: '#004D30', ink: '#FFFFFF', sub: '#E6F7EF' };
     if (row.dayChangePct >= 0.5) return { bg: '#B4F0D5', border: '#4CD399', ink: '#004D30', sub: '#006C45' };
     if (row.dayChangePct > 0) return { bg: '#E6F7EF', border: '#A7E3C6', ink: '#004D30', sub: '#006C45' };
-    if (row.dayChangePct <= -2) return { bg: '#BB0F43', border: '#80072B', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)' };
-    if (row.dayChangePct <= -0.8) return { bg: '#FFC5D1', border: '#F58AA0', ink: '#80072B', sub: '#BB0F43' };
+    if (row.dayChangePct <= -2) return { bg: '#BB0F43', border: '#80072B', ink: '#FFFFFF', sub: '#FFECEF' };
+    if (row.dayChangePct <= -0.8) return { bg: '#FFC5D1', border: '#F58AA0', ink: '#80072B', sub: '#80072B' };
     return { bg: '#FFECEF', border: '#F8B8C6', ink: '#80072B', sub: '#BB0F43' };
   }
   if (metric === 'fwdPe') {
@@ -71,7 +71,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
   const [groupBy, setGroupBy] = useState<GroupMode>('region');
   const [metric, setMetric] = useState<ColorMetric>('dayChangePct');
 
-  const groups = new Map<string, ScreenerRow[]>();
+  const groups = new Map<string, PulseTreemapSecurity[]>();
   for (const s of securities) {
     const key = groupBy === 'region' ? s.region : s.gicsSector;
     const list = groups.get(key) ?? [];
@@ -235,7 +235,11 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                         style={{ color: colors.metric ?? colors.ink }}
                       >
                         <span>{metricText}</span>
-                        {!compact && <span className="text-[11px] font-medium opacity-80 tabular-nums">{row.etfOverlapCount} ETFs</span>}
+                        {!compact && (
+                          <span className="text-[11px] font-medium tabular-nums" style={{ color: colors.sub }}>
+                            {row.etfOverlapCount} ETFs
+                          </span>
+                        )}
                       </div>
                     </button>
                   );

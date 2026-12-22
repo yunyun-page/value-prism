@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '@/client/lib/i18n';
-import { useApiResource } from '@/client/lib/useApiResource';
 import { formatPct } from '@/shared/currency';
-import type { AnchorEtf } from '@/shared/types';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { AnchorEtf, PulseTreemapSecurity } from '@/shared/types';
 
 interface KpiStatStripProps {
-  topGainer?: ScreenerRow;
-  topDecliner?: ScreenerRow;
-  topYielder?: ScreenerRow;
+  etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
+  topGainer?: PulseTreemapSecurity;
+  topDecliner?: PulseTreemapSecurity;
+  topYielder?: PulseTreemapSecurity;
 }
 
 const labelStyle = { color: 'var(--ink-muted)' } as const;
@@ -17,12 +16,8 @@ const labelStyle = { color: 'var(--ink-muted)' } as const;
  * Compact 4-column KPI stat strip (Option B Precision Research Workstation):
  * anchor-ETF breadth + top 1D gainer / decliner + highest shareholder yield.
  */
-export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStripProps) {
+export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: KpiStatStripProps) {
   const { t } = useI18n();
-  const { data: ribbonData } = useApiResource<{
-    etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
-  }>('/api/anchor-etfs');
-  const etfs = ribbonData?.etfs ?? [];
   const upCount = etfs.filter((etf) => etf.dayChangePct >= 0).length;
 
   const leaders = [
@@ -61,7 +56,7 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
             {etfs.length > 0 ? `${upCount}/7 ${t('pulse.kpiUp')}` : '—'}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
           {etfs.map((etf) => {
             const pos = etf.dayChangePct >= 0;
             return (
@@ -69,7 +64,7 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
                 key={etf.ticker}
                 to={`/etfs/${etf.ticker}`}
                 title={`${etf.ticker} · $${etf.priceUsd.toFixed(2)} · ${formatPct(etf.dayChangePct)} · P/E ${etf.weightedPe.toFixed(1)}x`}
-                className="inline-flex items-center justify-between gap-1 px-1.5 py-0.5 rounded vp-row-hover transition-colors min-w-0"
+                className="inline-flex items-center justify-between gap-1 px-1.5 py-1 min-h-6 rounded vp-row-hover transition-colors min-w-0"
               >
                 <span className="font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
                   {etf.ticker}
