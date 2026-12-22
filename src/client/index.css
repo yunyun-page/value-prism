@@ -192,6 +192,10 @@
 
 html {
   scrollbar-gutter: stable;
+  --vp-scroll-padding-top: 5rem;
+  --vp-scroll-padding-bottom: 0px;
+  scroll-padding-top: var(--vp-scroll-padding-top, 5rem);
+  scroll-padding-bottom: var(--vp-scroll-padding-bottom, 0px);
 }
 
 html,
