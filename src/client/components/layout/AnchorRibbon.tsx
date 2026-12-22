@@ -23,12 +23,14 @@ export function AnchorRibbon(_props: AnchorRibbonProps) {
   const etfs = data?.etfs ?? [];
 
   return (
-    <div
+    <nav
+      aria-labelledby="anchor-ribbon-label"
       className="border-b overflow-x-auto overflow-y-hidden scrollbar-none"
       style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
     >
       <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-10 flex items-center gap-2 xl:gap-3 whitespace-nowrap text-xs">
         <span
+          id="anchor-ribbon-label"
           className="text-[11px] font-bold uppercase tracking-wider shrink-0 mr-1"
           style={{ color: 'var(--accent-blue-ink)' }}
         >
@@ -66,6 +68,6 @@ export function AnchorRibbon(_props: AnchorRibbonProps) {
           );
         })}
       </div>
-    </div>
+    </nav>
   );
 }

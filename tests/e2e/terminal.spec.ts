@@ -312,24 +312,95 @@ test.describe('Value Prism Global Terminal E2E', () => {
       'href',
       'https://valueprism.yunyun.page/etfs/IWVL',
     );
-    await expect(page).toHaveTitle(/Value Prism — ETFs/);
+    await expect(page).toHaveTitle(/Value Prism — IWVL · .*ETFs/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /IWVL anchor ETF holdings/);
     // Social cards must follow the route, not the static home-page shell tags.
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
       'content',
       'https://valueprism.yunyun.page/etfs/IWVL',
     );
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Value Prism — ETFs/);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Value Prism — IWVL · .*ETFs/);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', /IWVL anchor ETF/);
-    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', /Value Prism — ETFs/);
+    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', /Value Prism — IWVL · .*ETFs/);
 
     await page.goto('/this-route-does-not-exist');
     await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
-    await expect(page).toHaveTitle('Value Prism — Page Not Found');
+    await expect(page).toHaveTitle('Value Prism — Page not found');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://valueprism.yunyun.page/this-route-does-not-exist',
     );
+  });
+
+  test('supports skip link, named AnchorRibbon landmark, route focus reset, live announcer, and QuickSearch focus handoff', async ({ page }) => {
+    // 1. Skip link is first focusable element and moves focus to #main-content on Enter
+    await page.goto('/screener');
+    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
+    await expect(skipLink).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // 2. AnchorRibbon is exposed as a named <nav> landmark in EN and KO
+    await expect(page.getByRole('navigation', { name: '7 Anchor ETFs' })).toBeVisible();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '앵커 ETF 7종' })).toBeVisible();
+    await page.getByRole('button', { name: 'KO', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '7 Anchor ETFs' })).toBeVisible();
+
+    // 3. Top navigation moves focus to #main-content and updates polite live announcer
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Compare' }).click();
+    await expect(page).toHaveURL(/\/compare$/);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page.locator('#route-announcer')).toHaveText('Value Prism — Compare');
+
+    // 4. AnchorRibbon navigation moves focus to #main-content and announces entity ETF title
+    await page.getByRole('navigation', { name: '7 Anchor ETFs' }).getByRole('link', { name: /VTV/ }).click();
+    await expect(page).toHaveURL(/\/etfs\/VTV$/);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+    await expect(page.locator('#route-announcer')).toHaveText(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+
+    // 5. QuickSearch Escape restores focus to search trigger; selecting a result moves focus to #main-content
+    const searchTrigger = page.getByRole('button', { name: /Search…/ });
+    await searchTrigger.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(searchTrigger).toBeFocused();
+
+    await searchTrigger.click();
+    const searchInput = page.getByPlaceholder('Search ticker, FIGI, or company…');
+    await searchInput.fill('toyota');
+    const hit = page.getByRole('option', { name: /7203Toyota Motor Corporation/ });
+    await expect(hit).toBeVisible();
+    await hit.click();
+    await expect(page).toHaveURL(/\/stocks\//);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page).toHaveTitle(/Value Prism — 7203 · Toyota Motor Corporation · Value-Trap Workbench/);
+    await expect(page.locator('#route-announcer')).toHaveText(/Value Prism — 7203 · Toyota Motor Corporation · Value-Trap Workbench/);
+  });
+
+  test('sets distinct localized titles on detail and 404 routes in English and Korean', async ({ page }) => {
+    // /etfs/VTV
+    await page.goto('/etfs/VTV');
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETF$/);
+
+    // /stocks/BBG001S5SJG6 in Korean then English
+    await page.goto('/stocks/BBG001S5SJG6');
+    await expect(page).toHaveTitle(/Value Prism — .+ · .+ · 가치 함정 워크벤치/);
+    await page.getByRole('button', { name: 'KO', exact: true }).click();
+    await expect(page).toHaveTitle(/Value Prism — .+ · .+ · Value-Trap Workbench/);
+
+    // /nonexistent-route in English then Korean
+    await page.goto('/nonexistent-route');
+    await expect(page).toHaveTitle('Value Prism — Page not found');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page).toHaveTitle('Value Prism — 페이지를 찾을 수 없음');
   });
 
   test('renders all 7 anchor ETFs in the KPI strip from /api/pulse with zero /api/anchor-etfs requests', async ({ page }) => {
