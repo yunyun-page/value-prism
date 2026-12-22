@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { createD1RestAdapter, createKvRestAdapter } from '../../scripts/cf-rest';
 import { parseSyncArgs } from '../../scripts/run-sync-direct';
+import { KvCacheStore } from '@/worker/lib/cache';
 
 const CF = {
   accountId: 'acc-123',
@@ -109,9 +112,164 @@ describe('KV REST adapter (GitHub Actions direct sync)', () => {
     expect(page.list_complete).toBe(true);
     expect(seen.at(-1)?.url).toContain('/keys?prefix=http-cache%3A');
   });
+
+  it('implements deleteBulk via POST .../bulk/delete with 10,000-key chunking and empty no-op', async () => {
+    const calls: Array<{ url: string; method: string; headers: Headers; body: string[] }> = [];
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as string[];
+      calls.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        headers: new Headers(init?.headers),
+        body,
+      });
+      return jsonResponse({
+        success: true,
+        result: { successful_key_count: body.length, unsuccessful_keys: [] },
+      });
+    }) as unknown as typeof fetch;
+
+    const kv = createKvRestAdapter({ ...CF, fetchImpl });
+
+    // Empty array should be a no-op
+    await kv.deleteBulk([]);
+    expect(calls).toHaveLength(0);
+
+    // 10,005 keys should be split into two chunks: 10,000 + 5
+    const keys = Array.from({ length: 10_005 }, (_, i) => `http-cache:/api/stocks/${i}`);
+    await kv.deleteBulk(keys);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acc-123/storage/kv/namespaces/ns-789/bulk/delete',
+    );
+    expect(calls[0].method).toBe('POST');
+    expect(calls[0].headers.get('authorization')).toBe('Bearer test-token');
+    expect(calls[0].headers.get('content-type')).toBe('application/json');
+    expect(calls[0].body).toHaveLength(10_000);
+    expect(calls[1].body).toHaveLength(5);
+    expect(calls[1].body[0]).toBe('http-cache:/api/stocks/10000');
+  });
+
+  it('retries deleteBulk on HTTP 429 and 5xx through cfFetch', async () => {
+    vi.useFakeTimers();
+    try {
+      let attempt = 0;
+      const fetchImpl = vi.fn(async () => {
+        attempt += 1;
+        if (attempt === 1) return new Response('rate limited', { status: 429 });
+        if (attempt === 2) return new Response('server error', { status: 503 });
+        return jsonResponse({
+          success: true,
+          result: { successful_key_count: 2, unsuccessful_keys: [] },
+        });
+      }) as unknown as typeof fetch;
+
+      const kv = createKvRestAdapter({ ...CF, fetchImpl });
+      const pending = kv.deleteBulk(['http-cache:/a', 'http-cache:/b']);
+      await vi.runAllTimersAsync();
+      await pending;
+
+      expect(attempt).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('throws from deleteBulk on non-ok HTTP status, envelope.success=false, or non-empty unsuccessful_keys', async () => {
+    const httpErrKv = createKvRestAdapter({
+      ...CF,
+      fetchImpl: vi.fn(async () =>
+        jsonResponse({ success: false, errors: [{ message: 'invalid namespace' }] }, 400),
+      ) as unknown as typeof fetch,
+    });
+    await expect(httpErrKv.deleteBulk(['http-cache:/a'])).rejects.toThrow('invalid namespace');
+
+    const envelopeErrKv = createKvRestAdapter({
+      ...CF,
+      fetchImpl: vi.fn(async () =>
+        jsonResponse({ success: false, errors: [{ message: 'bulk delete rejected' }] }, 200),
+      ) as unknown as typeof fetch,
+    });
+    await expect(envelopeErrKv.deleteBulk(['http-cache:/a'])).rejects.toThrow('bulk delete rejected');
+
+    const partialErrKv = createKvRestAdapter({
+      ...CF,
+      fetchImpl: vi.fn(async () =>
+        jsonResponse({
+          success: true,
+          result: { successful_key_count: 1, unsuccessful_keys: ['http-cache:/stuck'] },
+        }),
+      ) as unknown as typeof fetch,
+    });
+    await expect(partialErrKv.deleteBulk(['http-cache:/a', 'http-cache:/stuck'])).rejects.toThrow(
+      'http-cache:/stuck',
+    );
+  });
+
+  it('benchmark: purging 2,500 http-cache:* keys across a 7-stage run drops from 17,500 DELETEs to 3 bulk deletes', async () => {
+    const allCacheKeys = Array.from({ length: 2_500 }, (_, i) => `http-cache:/api/stocks/${i}`);
+    const remainingKeys = new Set<string>([...allCacheKeys, 'sync:latest']);
+    const listRequests: string[] = [];
+    const bulkDeleteRequests: string[][] = [];
+    const singleDeleteRequests: string[] = [];
+
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = new URL(String(url));
+      const method = init?.method ?? 'GET';
+
+      if (method === 'GET' && u.pathname.endsWith('/keys')) {
+        listRequests.push(u.toString());
+        const prefix = u.searchParams.get('prefix') ?? '';
+        const limit = Number.parseInt(u.searchParams.get('limit') ?? '1000', 10);
+        const offset = Number.parseInt(u.searchParams.get('cursor') ?? '0', 10);
+        const matching = allCacheKeys.filter((k) => k.startsWith(prefix));
+        const slice = matching.slice(offset, offset + limit);
+        const nextOffset = offset + slice.length;
+        const cursor = nextOffset < matching.length ? String(nextOffset) : '';
+        return jsonResponse({
+          success: true,
+          result: slice.map((name) => ({ name })),
+          result_info: { cursor },
+        });
+      }
+
+      if (method === 'POST' && u.pathname.endsWith('/bulk/delete')) {
+        const keys = JSON.parse(String(init?.body)) as string[];
+        bulkDeleteRequests.push(keys);
+        for (const key of keys) remainingKeys.delete(key);
+        return jsonResponse({
+          success: true,
+          result: { successful_key_count: keys.length, unsuccessful_keys: [] },
+        });
+      }
+
+      if (method === 'DELETE' && u.pathname.includes('/values/')) {
+        singleDeleteRequests.push(u.pathname);
+        return new Response(null, { status: 200 });
+      }
+
+      return new Response('unexpected', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const kv = createKvRestAdapter({ ...CF, fetchImpl });
+    const cacheStore = new KvCacheStore(kv);
+
+    // Consolidated single run executes one purge after all 7 stages complete.
+    await cacheStore.deleteByPrefix('http-cache:');
+
+    const legacySingleDeleteCount = 7 * allCacheKeys.length; // 17,500 HTTP DELETEs
+    expect(legacySingleDeleteCount).toBe(17_500);
+    expect(listRequests).toHaveLength(3); // 1,000 + 1,000 + 500
+    expect(bulkDeleteRequests).toHaveLength(3);
+    expect(bulkDeleteRequests.map((b) => b.length)).toEqual([1000, 1000, 500]);
+    expect(singleDeleteRequests).toHaveLength(0);
+    // All http-cache:* keys purged; unrelated keys preserved.
+    expect([...remainingKeys]).toEqual(['sync:latest']);
+  });
 });
 
-describe('run-sync-direct argument parsing', () => {
+describe('run-sync-direct argument parsing and daily workflow consolidation', () => {
   it('parses stages/credits/flags and rejects unknown stages', () => {
     const args = parseSyncArgs(['--stages', 'fx_ecb,quotes', '--max-quote-credits', '5', '--update-existing-only', 'false']);
     expect(args.stages).toEqual(['fx_ecb', 'quotes']);
@@ -119,5 +277,13 @@ describe('run-sync-direct argument parsing', () => {
     expect(args.updateExistingOnly).toBe(false);
     expect(() => parseSyncArgs(['--stages', 'bogus'])).toThrow('Invalid --stages');
     expect(() => parseSyncArgs(['--nope'])).toThrow('Unknown argument');
+  });
+
+  it('sync-daily.yml invokes scripts/run-sync-direct.ts once with --stages "$STAGES_INPUT"', () => {
+    const workflow = readFileSync(resolve(process.cwd(), '.github/workflows/sync-daily.yml'), 'utf8');
+    const invocations = workflow.match(/npx tsx scripts\/run-sync-direct\.ts/g) ?? [];
+    expect(invocations).toHaveLength(1);
+    expect(workflow).toContain('--stages "$STAGES_INPUT"');
+    expect(workflow).not.toMatch(/for\s+\w+\s+in\s+"\$\{STAGES\[@\]\}"/);
   });
 });

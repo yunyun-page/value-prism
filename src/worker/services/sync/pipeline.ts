@@ -47,6 +47,10 @@ import { clusterNewsEvents, embedText } from '@/worker/services/gemini/embedding
 import { analyzeValueTrap } from '@/worker/services/gemini/valueTrapAnalyst';
 import { generateDailyRotationBriefing } from '@/worker/services/gemini/briefings';
 
+import { ALL_SYNC_STAGES } from './stages';
+
+export { ALL_SYNC_STAGES };
+
 export interface SyncPipelineEnv {
   DB?: D1Database;
   VALUE_PRISM_KV?: KVNamespace;
@@ -79,16 +83,6 @@ export interface SyncPipelineOptions {
   enableLiveEtfCsvFetch?: boolean;
   updateExistingOnly?: boolean;
 }
-
-export const ALL_SYNC_STAGES: SyncStage[] = [
-  'etf_holdings',
-  'fx_ecb',
-  'quotes',
-  'filings',
-  'news_gemini',
-  'value_trap_refresh',
-  'daily_briefing',
-];
 
 function mapEdinetDocCodeToCatalyst(docCode: string): RegulatoryFiling['catalystTag'] {
   if (docCode === '220') return 'buyback';
@@ -169,9 +163,12 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
       let totalHoldingsUpserted = 0;
       let totalDiffs = 0;
       let skippedUnindexed = 0;
+      let anyEtfSynced = false;
+      let needsFtsRebuild = false;
       const nportSyncedEtfs: string[] = [];
       const csvSyncedEtfs: string[] = [];
 
+      try {
       // 0A. SEC EDGAR Form N-PORT for 5 US-listed Anchor ETFs (VLUE, EFV, VTV, DFIV, AVDV)
       if (!hasSyntheticCsv && options.env.SEC_EDGAR_USER_AGENT?.includes('@')) {
         const secLimiter = new SecRateLimiter(8);
@@ -286,9 +283,11 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
               newListings: [],
               holdings: snapshots,
               diffs,
+              deferDerivedRebuilds: true,
             });
             totalHoldingsUpserted += up.holdingsUpserted;
             totalDiffs += up.diffsInserted;
+            anyEtfSynced = true;
             nportSyncedEtfs.push(`${spec.ticker}(${nport.repPdDate})`);
           } catch (err) {
             liveErrors.push(`N-PORT ${spec.ticker}: ${err instanceof Error ? err.message : 'fetch failed'}`);
@@ -461,10 +460,23 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
           newListings,
           holdings: snapshots,
           diffs,
+          deferDerivedRebuilds: true,
         });
         totalHoldingsUpserted += up.holdingsUpserted;
         totalDiffs += up.diffsInserted;
+        anyEtfSynced = true;
+        if (newSecurities.length > 0 || newListings.length > 0) {
+          needsFtsRebuild = true;
+        }
         csvSyncedEtfs.push(etfTicker);
+      }
+      } finally {
+        if (anyEtfSynced) {
+          await repo.recalculateSecurityOverlapAndStyleTags();
+          if (needsFtsRebuild) {
+            await repo.rebuildSearchIndex();
+          }
+        }
       }
 
       if (totalHoldingsUpserted === 0) {
