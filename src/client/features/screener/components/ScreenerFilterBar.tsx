@@ -1,4 +1,5 @@
 import { Sparkles } from 'lucide-react';
+import { FilterChipGroup } from '@/client/components/ui/FilterChipGroup';
 import { useI18n } from '@/client/lib/i18n';
 import { ANCHOR_ETFS, COUNTRIES, GICS_SECTORS, REGIONS, VALUE_PRESETS, VALUE_STYLES } from '../screener.constants';
 import type { ScreenerFilterControls } from '../useScreenerFilters';
@@ -37,9 +38,22 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
     setThesisStatus,
     q,
     setQ,
-    toggleItem,
     applyPreset,
   } = controls;
+
+  const fScoreOptions = [0, 6, 7, 8].map((score) => ({
+    value: score,
+    label: score === 0 ? t('common.all') : `≥ ${score}`,
+  }));
+  const overlapOptions = [0, 2, 3, 4].map((cnt) => ({
+    value: cnt,
+    label: cnt === 0 ? t('common.all') : `≥ ${cnt}`,
+  }));
+  const regionOptions = REGIONS.map((reg) => ({ value: reg, label: reg }));
+  const sectorOptions = GICS_SECTORS.map((sec) => ({ value: sec, label: sec }));
+  const countryOptions = COUNTRIES.map((c) => ({ value: c, label: c }));
+  const etfOptions = ANCHOR_ETFS.map((e) => ({ value: e, label: e }));
+  const styleOptions = VALUE_STYLES.map((st) => ({ value: st.id, label: t(st.labelKey) }));
 
   return (
     <section
@@ -84,29 +98,14 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.fScoreGuard')}
-          </label>
-          <div className="flex gap-1.5">
-            {[0, 6, 7, 8].map((score) => (
-              <button
-                key={score}
-                type="button"
-                aria-pressed={minFScore === score}
-                onClick={() => setMinFScore(score)}
-                className="flex-1 py-2 rounded-lg border text-xs font-mono-num font-semibold cursor-pointer"
-                style={{
-                  background: minFScore === score ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: minFScore === score ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: minFScore === score ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                {score === 0 ? t('common.all') : `≥ ${score}`}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.fScoreGuard')}
+          mode="single"
+          variant="segmented"
+          options={fScoreOptions}
+          value={minFScore}
+          onChange={setMinFScore}
+        />
 
         <div>
           <label htmlFor="screener-max-pe" className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
@@ -198,148 +197,64 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.minOverlap')}
-          </label>
-          <div className="flex gap-1.5">
-            {[0, 2, 3, 4].map((cnt) => (
-              <button
-                key={cnt}
-                type="button"
-                aria-pressed={minOverlap === cnt}
-                onClick={() => setMinOverlap(cnt)}
-                className="flex-1 py-2 rounded-lg border text-xs font-mono-num font-semibold cursor-pointer"
-                style={{
-                  background: minOverlap === cnt ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: minOverlap === cnt ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: minOverlap === cnt ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                {cnt === 0 ? t('common.all') : `≥ ${cnt}`}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.minOverlap')}
+          mode="single"
+          variant="segmented"
+          options={overlapOptions}
+          value={minOverlap}
+          onChange={setMinOverlap}
+        />
       </div>
 
       <div className="flex flex-wrap gap-6 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.regions')}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {REGIONS.map((reg) => (
-              <button
-                key={reg}
-                type="button"
-                onClick={() => toggleItem(selectedRegions, reg, setSelectedRegions)}
-                className="px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer"
-                style={{
-                  background: selectedRegions.includes(reg) ? 'var(--positive-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedRegions.includes(reg) ? 'var(--positive)' : 'var(--border-subtle)',
-                  color: selectedRegions.includes(reg) ? 'var(--positive-ink)' : 'var(--ink-secondary)',
-                }}
-              >
-                {reg}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.regions')}
+          mode="multiple"
+          tone="positive"
+          options={regionOptions}
+          value={selectedRegions}
+          onChange={setSelectedRegions}
+        />
 
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.sectors')}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {GICS_SECTORS.map((sec) => (
-              <button
-                key={sec}
-                type="button"
-                onClick={() => toggleItem(selectedSectors, sec, setSelectedSectors)}
-                className="px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer"
-                style={{
-                  background: selectedSectors.includes(sec) ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedSectors.includes(sec) ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: selectedSectors.includes(sec) ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                {sec}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.sectors')}
+          mode="multiple"
+          tone="blue"
+          options={sectorOptions}
+          value={selectedSectors}
+          onChange={setSelectedSectors}
+        />
       </div>
 
       <div className="flex flex-wrap gap-6 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.developedMarkets')}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {COUNTRIES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => toggleItem(selectedCountries, c, setSelectedCountries)}
-                className="px-2.5 py-1 rounded-md border text-xs font-mono-num font-semibold cursor-pointer"
-                style={{
-                  background: selectedCountries.includes(c) ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedCountries.includes(c) ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: selectedCountries.includes(c) ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.developedMarkets')}
+          mode="multiple"
+          tone="blue"
+          chipClassName="font-mono-num font-semibold"
+          options={countryOptions}
+          value={selectedCountries}
+          onChange={setSelectedCountries}
+        />
 
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.anchorEtfMembership')}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {ANCHOR_ETFS.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => toggleItem(selectedEtfs, e, setSelectedEtfs)}
-                className="px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer"
-                style={{
-                  background: selectedEtfs.includes(e) ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedEtfs.includes(e) ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                  color: selectedEtfs.includes(e) ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-                }}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.anchorEtfMembership')}
+          mode="multiple"
+          tone="blue"
+          options={etfOptions}
+          value={selectedEtfs}
+          onChange={setSelectedEtfs}
+        />
 
-        <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--ink-muted)' }}>
-            {t('screener.valueStyle')}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {VALUE_STYLES.map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => toggleItem(selectedStyles, st.id, setSelectedStyles)}
-                className="px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer"
-                style={{
-                  background: selectedStyles.includes(st.id) ? 'var(--accent-ai-soft)' : 'var(--bg-surface-subtle)',
-                  borderColor: selectedStyles.includes(st.id) ? 'var(--accent-ai-border)' : 'var(--border-subtle)',
-                  color: selectedStyles.includes(st.id) ? 'var(--accent-ai)' : 'var(--ink-secondary)',
-                }}
-              >
-                {t(st.labelKey)}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterChipGroup
+          label={t('screener.valueStyle')}
+          mode="multiple"
+          tone="ai"
+          options={styleOptions}
+          value={selectedStyles}
+          onChange={setSelectedStyles}
+        />
       </div>
     </section>
   );
