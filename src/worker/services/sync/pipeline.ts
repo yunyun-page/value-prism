@@ -47,6 +47,10 @@ import { clusterNewsEvents, embedText } from '@/worker/services/gemini/embedding
 import { analyzeValueTrap } from '@/worker/services/gemini/valueTrapAnalyst';
 import { generateDailyRotationBriefing } from '@/worker/services/gemini/briefings';
 
+import { ALL_SYNC_STAGES } from './stages';
+
+export { ALL_SYNC_STAGES };
+
 export interface SyncPipelineEnv {
   DB?: D1Database;
   VALUE_PRISM_KV?: KVNamespace;
@@ -79,16 +83,6 @@ export interface SyncPipelineOptions {
   enableLiveEtfCsvFetch?: boolean;
   updateExistingOnly?: boolean;
 }
-
-export const ALL_SYNC_STAGES: SyncStage[] = [
-  'etf_holdings',
-  'fx_ecb',
-  'quotes',
-  'filings',
-  'news_gemini',
-  'value_trap_refresh',
-  'daily_briefing',
-];
 
 function mapEdinetDocCodeToCatalyst(docCode: string): RegulatoryFiling['catalystTag'] {
   if (docCode === '220') return 'buyback';

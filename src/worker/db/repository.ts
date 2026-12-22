@@ -36,21 +36,19 @@ import type {
 import { buildPrimaryListingMap, buildPrimaryTickerMap } from '../lib/listings';
 import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
-import {
-  SEED_ANCHOR_ETFS,
-  SEED_AS_OF_DATE,
-  SEED_DAILY_BRIEFINGS,
-  SEED_ECB_FX_RATES,
-  SEED_ECB_RATE_MAP,
-  SEED_FILINGS,
-  SEED_HOLDINGS,
-  SEED_LISTINGS,
-  SEED_NEWS_CLUSTERS,
-  SEED_REBALANCING_DIFFS,
-  SEED_SECURITIES,
-  SEED_VALUE_TRAP_REPORTS,
-  generateDeterministicBarsForListing,
-} from './seedData';
+import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
+
+let seedDataPromise: Promise<typeof import('./seedData')> | null = null;
+
+function loadSeedData(): Promise<typeof import('./seedData')> {
+  if (!seedDataPromise) {
+    seedDataPromise = import('./seedData').catch((err) => {
+      seedDataPromise = null;
+      throw err;
+    });
+  }
+  return seedDataPromise;
+}
 
 export interface ScreenerQuery {
   countries?: string[];
@@ -222,7 +220,8 @@ function buildFilingWhereClause(query: FilingQuery): { whereSql: string; params:
   };
 }
 
-function filterSeedNewsClusters(query: NewsClusterQuery): NewsEventCluster[] {
+async function filterSeedNewsClusters(query: NewsClusterQuery): Promise<NewsEventCluster[]> {
+  const { SEED_NEWS_CLUSTERS } = await loadSeedData();
   const country = query.country?.trim().toUpperCase();
   const needle = query.q?.trim().toLowerCase();
   return SEED_NEWS_CLUSTERS.filter((n) => {
@@ -237,7 +236,8 @@ function filterSeedNewsClusters(query: NewsClusterQuery): NewsEventCluster[] {
   }).sort((a, b) => b.lastUpdatedAt.localeCompare(a.lastUpdatedAt));
 }
 
-function filterSeedFilings(query: FilingQuery): RegulatoryFiling[] {
+async function filterSeedFilings(query: FilingQuery): Promise<RegulatoryFiling[]> {
+  const { SEED_FILINGS } = await loadSeedData();
   const country = query.country?.trim().toUpperCase();
   const needle = query.q?.trim().toLowerCase();
   return SEED_FILINGS.filter((f) => {
@@ -410,7 +410,7 @@ export class ValuePrismRepository {
   }
 
   async getAnchorEtfs(): Promise<AnchorEtf[]> {
-    if (!this.db) return SEED_ANCHOR_ETFS;
+    if (!this.db) return (await loadSeedData()).SEED_ANCHOR_ETFS;
     await this.init();
     const { results } = await this.db.prepare('SELECT * FROM anchor_etfs ORDER BY aum_billions_usd DESC').all<Record<string, unknown>>();
     return results.map((r) => this.mapAnchorEtfRow(r));
@@ -418,14 +418,14 @@ export class ValuePrismRepository {
 
   async getAnchorEtfByTicker(ticker: string): Promise<AnchorEtf | null> {
     const normalized = ticker.trim().toUpperCase();
-    if (!this.db) return SEED_ANCHOR_ETFS.find((e) => e.ticker.toUpperCase() === normalized) ?? null;
+    if (!this.db) return (await loadSeedData()).SEED_ANCHOR_ETFS.find((e) => e.ticker.toUpperCase() === normalized) ?? null;
     await this.init();
     const row = await this.db.prepare('SELECT * FROM anchor_etfs WHERE ticker = ? LIMIT 1').bind(normalized).first<Record<string, unknown>>();
     return row ? this.mapAnchorEtfRow(row) : null;
   }
 
   async getAllSecurities(): Promise<Security[]> {
-    if (!this.db) return SEED_SECURITIES;
+    if (!this.db) return (await loadSeedData()).SEED_SECURITIES;
     await this.init();
     const { results } = await this.db.prepare('SELECT * FROM securities ORDER BY market_cap_usd_billions DESC').all<Record<string, unknown>>();
     return results.map((r) => this.mapSecurityRow(r));
@@ -433,7 +433,7 @@ export class ValuePrismRepository {
 
   /** Single-security lookup by internal id or ShareClass FIGI (indexed unique columns). */
   async getSecurityByIdentifier(identifier: string): Promise<Security | null> {
-    if (!this.db) return SEED_SECURITIES.find((s) => s.shareClassFigi === identifier || s.id === identifier) ?? null;
+    if (!this.db) return (await loadSeedData()).SEED_SECURITIES.find((s) => s.shareClassFigi === identifier || s.id === identifier) ?? null;
     await this.init();
     const row = await this.db
       .prepare('SELECT * FROM securities WHERE share_class_figi = ? OR id = ? LIMIT 1')
@@ -446,6 +446,7 @@ export class ValuePrismRepository {
   async getSecuritiesByIds(securityIds: string[]): Promise<Security[]> {
     if (securityIds.length === 0) return [];
     if (!this.db) {
+      const { SEED_SECURITIES } = await loadSeedData();
       const wanted = new Set(securityIds);
       return SEED_SECURITIES.filter((s) => wanted.has(s.id));
     }
@@ -466,6 +467,7 @@ export class ValuePrismRepository {
   /** Sector peer candidates ordered by market cap (uses idx_securities_sector). */
   async getSecuritiesBySector(gicsSector: string): Promise<Security[]> {
     if (!this.db) {
+      const { SEED_SECURITIES } = await loadSeedData();
       return SEED_SECURITIES.filter((s) => s.gicsSector === gicsSector).sort(
         (a, b) => b.marketCapUsdBillions - a.marketCapUsdBillions,
       );
@@ -479,14 +481,14 @@ export class ValuePrismRepository {
   }
 
   async getAllListings(): Promise<ExchangeListing[]> {
-    if (!this.db) return SEED_LISTINGS;
+    if (!this.db) return (await loadSeedData()).SEED_LISTINGS;
     await this.init();
     const { results } = await this.db.prepare('SELECT * FROM exchange_listings').all<Record<string, unknown>>();
     return results.map((r) => this.mapListingRow(r));
   }
 
   async getListingsForSecurity(securityId: string): Promise<ExchangeListing[]> {
-    if (!this.db) return SEED_LISTINGS.filter((l) => l.securityId === securityId);
+    if (!this.db) return (await loadSeedData()).SEED_LISTINGS.filter((l) => l.securityId === securityId);
     await this.init();
     const { results } = await this.db
       .prepare('SELECT * FROM exchange_listings WHERE security_id = ?')
@@ -499,6 +501,7 @@ export class ValuePrismRepository {
   async getListingsForSecurities(securityIds: string[]): Promise<ExchangeListing[]> {
     if (securityIds.length === 0) return [];
     if (!this.db) {
+      const { SEED_LISTINGS } = await loadSeedData();
       const wanted = new Set(securityIds);
       return SEED_LISTINGS.filter((l) => wanted.has(l.securityId));
     }
@@ -517,7 +520,7 @@ export class ValuePrismRepository {
   }
 
   async getAllHoldings(): Promise<EtfHoldingSnapshot[]> {
-    if (!this.db) return SEED_HOLDINGS;
+    if (!this.db) return (await loadSeedData()).SEED_HOLDINGS;
     await this.init();
     const { results } = await this.db.prepare('SELECT * FROM etf_holding_snapshots').all<Record<string, unknown>>();
     return results.map((r) => this.mapHoldingRow(r));
@@ -525,6 +528,7 @@ export class ValuePrismRepository {
 
   async getHoldingsForSecurity(securityId: string): Promise<EtfHoldingSnapshot[]> {
     if (!this.db) {
+      const { SEED_HOLDINGS } = await loadSeedData();
       return SEED_HOLDINGS.filter((h) => h.securityId === securityId).sort((a, b) => b.weightPct - a.weightPct);
     }
     await this.init();
@@ -538,6 +542,7 @@ export class ValuePrismRepository {
   async getHoldingsForEtf(etfTicker: string): Promise<EtfHoldingSnapshot[]> {
     const normalized = etfTicker.trim().toUpperCase();
     if (!this.db) {
+      const { SEED_HOLDINGS } = await loadSeedData();
       return SEED_HOLDINGS.filter((h) => h.etfTicker.toUpperCase() === normalized).sort(
         (a, b) => b.weightPct - a.weightPct,
       );
@@ -555,6 +560,7 @@ export class ValuePrismRepository {
     Array<Pick<AnchorEtf, 'ticker' | 'name' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>
   > {
     if (!this.db) {
+      const { SEED_ANCHOR_ETFS } = await loadSeedData();
       return SEED_ANCHOR_ETFS.map((e) => ({
         ticker: e.ticker,
         name: e.name,
@@ -579,6 +585,7 @@ export class ValuePrismRepository {
   /** Per-ETF GICS sector weights (SQL GROUP BY in D1; identical math over seed rows without a DB). */
   async getEtfSectorBreakdown(): Promise<Record<string, Array<{ sector: string; weightPct: number }>>> {
     if (!this.db) {
+      const { SEED_HOLDINGS, SEED_SECURITIES } = await loadSeedData();
       const secMap = new Map(SEED_SECURITIES.map((s) => [s.id, s]));
       const byEtf = new Map<string, Map<string, number>>();
       const totals = new Map<string, number>();
@@ -634,6 +641,7 @@ export class ValuePrismRepository {
   /** Indexed holdings count per anchor ETF ticker. */
   async getEtfHoldingsCounts(): Promise<Record<string, number>> {
     if (!this.db) {
+      const { SEED_HOLDINGS } = await loadSeedData();
       const counts: Record<string, number> = {};
       for (const h of SEED_HOLDINGS) counts[h.etfTicker] = (counts[h.etfTicker] ?? 0) + 1;
       return counts;
@@ -650,6 +658,7 @@ export class ValuePrismRepository {
   /** Securities held by at least `minOverlap` anchor ETFs, consensus-sorted. */
   async getConsensusSecurities(minOverlap = 3): Promise<Security[]> {
     if (!this.db) {
+      const { SEED_SECURITIES } = await loadSeedData();
       return SEED_SECURITIES.filter((s) => s.etfOverlapCount >= minOverlap).sort(
         (a, b) => b.etfOverlapCount - a.etfOverlapCount || b.marketCapUsdBillions - a.marketCapUsdBillions,
       );
@@ -668,6 +677,7 @@ export class ValuePrismRepository {
   async getHoldingsForSecurities(securityIds: string[]): Promise<EtfHoldingSnapshot[]> {
     if (securityIds.length === 0) return [];
     if (!this.db) {
+      const { SEED_HOLDINGS } = await loadSeedData();
       const wanted = new Set(securityIds);
       return SEED_HOLDINGS.filter((h) => wanted.has(h.securityId));
     }
@@ -688,6 +698,7 @@ export class ValuePrismRepository {
   async getRebalancingDiffs(etfTicker?: string): Promise<RebalancingDiff[]> {
     const normalized = etfTicker?.trim().toUpperCase();
     if (!this.db) {
+      const { SEED_REBALANCING_DIFFS } = await loadSeedData();
       const diffs = normalized ? SEED_REBALANCING_DIFFS.filter((d) => d.etfTicker.toUpperCase() === normalized) : SEED_REBALANCING_DIFFS;
       return [...diffs].sort((a, b) => b.detectedDate.localeCompare(a.detectedDate));
     }
@@ -701,6 +712,7 @@ export class ValuePrismRepository {
 
   async getRebalancingDiffsForSecurity(securityId: string): Promise<RebalancingDiff[]> {
     if (!this.db) {
+      const { SEED_REBALANCING_DIFFS } = await loadSeedData();
       return SEED_REBALANCING_DIFFS.filter((d) => d.securityId === securityId).sort((a, b) =>
         b.detectedDate.localeCompare(a.detectedDate),
       );
@@ -716,7 +728,7 @@ export class ValuePrismRepository {
   async getNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<NewsEventCluster[]> {
     const query = normalizeNewsClusterQuery(filterOrSecurityId);
     if (!this.db) {
-      const filtered = filterSeedNewsClusters(query);
+      const filtered = await filterSeedNewsClusters(query);
       return query.limit !== undefined ? filtered.slice(0, query.limit) : filtered;
     }
     await this.init();
@@ -791,7 +803,7 @@ export class ValuePrismRepository {
   async countNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<number> {
     const query = normalizeNewsClusterQuery(filterOrSecurityId);
     if (!this.db) {
-      return filterSeedNewsClusters(query).length;
+      return (await filterSeedNewsClusters(query)).length;
     }
     await this.init();
     const { whereSql, params } = buildNewsClusterWhereClause(query);
@@ -804,7 +816,7 @@ export class ValuePrismRepository {
   async getFilings(filterOrSecurityId?: string | FilingQuery, limitArg?: number): Promise<RegulatoryFiling[]> {
     const query = normalizeFilingQuery(filterOrSecurityId, limitArg);
     if (!this.db) {
-      const filtered = filterSeedFilings(query);
+      const filtered = await filterSeedFilings(query);
       return query.limit !== undefined ? filtered.slice(0, query.limit) : filtered;
     }
     await this.init();
@@ -836,7 +848,7 @@ export class ValuePrismRepository {
   async countFilings(filterOrSecurityId?: string | FilingQuery): Promise<number> {
     const query = normalizeFilingQuery(filterOrSecurityId);
     if (!this.db) {
-      return filterSeedFilings(query).length;
+      return (await filterSeedFilings(query)).length;
     }
     await this.init();
     const { whereSql, params } = buildFilingWhereClause(query);
@@ -848,6 +860,7 @@ export class ValuePrismRepository {
 
   async getValueTrapReports(): Promise<Map<string, ValueTrapReport>> {
     if (!this.db) {
+      const { SEED_VALUE_TRAP_REPORTS } = await loadSeedData();
       return new Map(SEED_VALUE_TRAP_REPORTS.map((r) => [r.securityId, r]));
     }
     await this.init();
@@ -864,6 +877,7 @@ export class ValuePrismRepository {
     const map = new Map<string, ValueTrapReport>();
     if (securityIds.length === 0) return map;
     if (!this.db) {
+      const { SEED_VALUE_TRAP_REPORTS } = await loadSeedData();
       const wanted = new Set(securityIds);
       for (const report of SEED_VALUE_TRAP_REPORTS) {
         if (wanted.has(report.securityId)) map.set(report.securityId, report);
@@ -899,6 +913,7 @@ export class ValuePrismRepository {
     if (securityIds !== undefined && securityIds.length === 0) return map;
 
     if (!this.db) {
+      const { SEED_VALUE_TRAP_REPORTS } = await loadSeedData();
       if (securityIds === undefined) {
         for (const report of SEED_VALUE_TRAP_REPORTS) {
           map.set(report.securityId, report.thesisStatus);
@@ -946,6 +961,7 @@ export class ValuePrismRepository {
    */
   async getPulseTreemapSecurities(): Promise<PulseTreemapSecurity[]> {
     if (!this.db) {
+      const { SEED_LISTINGS, SEED_SECURITIES } = await loadSeedData();
       const primaryTickerBySec = buildPrimaryTickerMap(SEED_LISTINGS);
       const rows: PulseTreemapSecurity[] = [];
       for (const sec of SEED_SECURITIES) {
@@ -1020,10 +1036,10 @@ export class ValuePrismRepository {
   }
 
   async getGlobalBriefing(): Promise<DailyBriefing> {
-    if (!this.db) return SEED_DAILY_BRIEFINGS[0];
+    if (!this.db) return (await loadSeedData()).SEED_DAILY_BRIEFINGS[0];
     await this.init();
     const row = await this.db.prepare("SELECT * FROM daily_briefings WHERE scope = 'GLOBAL_ROTATION' ORDER BY as_of_date DESC, rowid DESC LIMIT 1").first<Record<string, unknown>>();
-    if (!row) return SEED_DAILY_BRIEFINGS[0];
+    if (!row) return (await loadSeedData()).SEED_DAILY_BRIEFINGS[0];
     return {
       id: String(row.id),
       scope: String(row.scope),
@@ -1128,6 +1144,7 @@ export class ValuePrismRepository {
         volume: Number(r.volume),
       }));
     }
+    const { generateDeterministicBarsForListing } = await loadSeedData();
     return generateDeterministicBarsForListing(listing, 180);
   }
 
@@ -1339,7 +1356,7 @@ export class ValuePrismRepository {
   }
 
   async rebuildSearchIndex(): Promise<number> {
-    if (!this.db) return SEED_SECURITIES.length;
+    if (!this.db) return (await loadSeedData()).SEED_SECURITIES.length;
     await this.init();
     return rebuildFtsSearchIndex(this.db);
   }
@@ -1406,6 +1423,7 @@ export class ValuePrismRepository {
     const trimmed = query.trim();
 
     if (!this.db) {
+      const { SEED_LISTINGS, SEED_SECURITIES } = await loadSeedData();
       const primaryBySec = buildPrimaryListingMap(SEED_LISTINGS);
       const mapSeedHit = (s: Security): SearchHit => {
         const p = primaryBySec.get(s.id);
@@ -2174,6 +2192,16 @@ export class ValuePrismRepository {
    */
   async getSyncEvidence(): Promise<SyncStoreEvidence> {
     if (!this.db) {
+      const {
+        SEED_ANCHOR_ETFS,
+        SEED_DAILY_BRIEFINGS,
+        SEED_FILINGS,
+        SEED_HOLDINGS,
+        SEED_LISTINGS,
+        SEED_NEWS_CLUSTERS,
+        SEED_SECURITIES,
+        SEED_VALUE_TRAP_REPORTS,
+      } = await loadSeedData();
       const latestFilingAtByRegime: Record<string, string | null> = {};
       const filingCountByRegime: Record<string, number> = {};
       for (const f of SEED_FILINGS) {

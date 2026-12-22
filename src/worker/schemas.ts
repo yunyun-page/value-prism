@@ -1,28 +1,28 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 /** Request/response query & body schemas for the edge API (single source of truth). */
 export const AuthSessionBodySchema = z.object({
-  email: z.string().email().default('analyst@valueprism.app'),
-  displayName: z.string().min(1).max(60).default('Value Analyst'),
-  tier: z.enum(['free', 'pro']).default('free'),
+  email: z._default(z.email(), 'analyst@valueprism.app'),
+  displayName: z._default(z.string().check(z.minLength(1), z.maxLength(60)), 'Value Analyst'),
+  tier: z._default(z.enum(['free', 'pro']), 'free'),
 });
 
 export const ScreenerParamsSchema = z.object({
-  countries: z.string().optional(),
-  sectors: z.string().optional(),
-  regions: z.string().optional(),
-  etfs: z.string().optional(),
-  styles: z.string().optional(),
-  minOverlap: z.coerce.number().int().min(1).max(7).optional(),
-  minFScore: z.coerce.number().int().min(0).max(9).optional(),
-  maxFwdPe: z.coerce.number().positive().optional(),
-  maxPb: z.coerce.number().positive().optional(),
-  minFcfYield: z.coerce.number().optional(),
-  minShareholderYield: z.coerce.number().optional(),
-  thesisStatus: z.enum(['strengthening', 'intact', 'watch_caution', 'value_trap_risk']).optional(),
-  currency: z.enum(['NATIVE', 'USD']).default('NATIVE'),
-  sortBy: z
-    .enum([
+  countries: z.optional(z.string()),
+  sectors: z.optional(z.string()),
+  regions: z.optional(z.string()),
+  etfs: z.optional(z.string()),
+  styles: z.optional(z.string()),
+  minOverlap: z.optional(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(7))),
+  minFScore: z.optional(z.coerce.number().check(z.int(), z.minimum(0), z.maximum(9))),
+  maxFwdPe: z.optional(z.coerce.number().check(z.positive())),
+  maxPb: z.optional(z.coerce.number().check(z.positive())),
+  minFcfYield: z.optional(z.coerce.number()),
+  minShareholderYield: z.optional(z.coerce.number()),
+  thesisStatus: z.optional(z.enum(['strengthening', 'intact', 'watch_caution', 'value_trap_risk'])),
+  currency: z._default(z.enum(['NATIVE', 'USD']), 'NATIVE'),
+  sortBy: z._default(
+    z.enum([
       'marketCapUsdBillions',
       'fwdPe',
       'pbRatio',
@@ -32,58 +32,58 @@ export const ScreenerParamsSchema = z.object({
       'piotroskiFScore',
       'etfOverlapCount',
       'dayChangePct',
-    ])
-    .default('marketCapUsdBillions'),
-  sortDir: z.enum(['asc', 'desc']).default('desc'),
-  q: z.string().max(80).optional(),
+    ]),
+    'marketCapUsdBillions',
+  ),
+  sortDir: z._default(z.enum(['asc', 'desc']), 'desc'),
+  q: z.optional(z.string().check(z.maxLength(80))),
   // NOTE: z.coerce.boolean() would parse the string "false" as true (Boolean("false") === true),
   // silently filtering anonymous screener results to an empty watchlist. Parse explicitly instead.
-  watchlistOnly: z
-    .string()
-    .optional()
-    .transform((v) => (v === undefined ? undefined : ['true', '1', 'yes'].includes(v.trim().toLowerCase()))),
-  limit: z.coerce.number().int().min(1).max(200).default(100),
-  offset: z.coerce.number().int().min(0).default(0),
+  watchlistOnly: z.pipe(
+    z.optional(z.string()),
+    z.transform((v) => (v === undefined ? undefined : ['true', '1', 'yes'].includes(v.trim().toLowerCase()))),
+  ),
+  limit: z._default(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(200)), 100),
+  offset: z._default(z.coerce.number().check(z.int(), z.minimum(0)), 0),
 });
 
 export const SearchParamsSchema = z.object({
-  q: z.string().max(80).default(''),
-  limit: z.coerce.number().int().min(1).max(50).default(12),
+  q: z._default(z.string().check(z.maxLength(80)), ''),
+  limit: z._default(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(50)), 12),
 });
 
 export const BarsParamsSchema = z.object({
-  listingId: z.string().optional(),
-  range: z.enum(['1M', '3M', '6M', '1Y']).default('6M'),
-  benchmarkEtf: z.string().max(10).optional(),
+  listingId: z.optional(z.string()),
+  range: z._default(z.enum(['1M', '3M', '6M', '1Y']), '6M'),
+  benchmarkEtf: z.optional(z.string().check(z.maxLength(10))),
 });
 
 export const PortfolioXRayBodySchema = z.object({
   allocations: z
     .array(
       z.object({
-        ticker: z.string().min(1).max(10),
-        weightPct: z.number().min(0).max(100),
+        ticker: z.string().check(z.minLength(1), z.maxLength(10)),
+        weightPct: z.number().check(z.minimum(0), z.maximum(100)),
       }),
     )
-    .min(1)
-    .max(7),
+    .check(z.minLength(1), z.maxLength(7)),
 });
 
 export const CompareParamsSchema = z.object({
-  figis: z.string().min(1),
-  range: z.enum(['1M', '3M', '6M', '1Y']).default('6M'),
+  figis: z.string().check(z.minLength(1)),
+  range: z._default(z.enum(['1M', '3M', '6M', '1Y']), '6M'),
 });
 
 export const WireParamsSchema = z.object({
-  catalystType: z.string().optional(),
-  regime: z.enum(['SEC_EDGAR', 'JP_EDINET', 'UK_RNS', 'EU_ESAP']).optional(),
-  country: z.string().optional(),
-  sentiment: z.enum(['positive', 'negative', 'mixed', 'neutral']).optional(),
-  q: z.string().max(80).optional(),
+  catalystType: z.optional(z.string()),
+  regime: z.optional(z.enum(['SEC_EDGAR', 'JP_EDINET', 'UK_RNS', 'EU_ESAP'])),
+  country: z.optional(z.string()),
+  sentiment: z.optional(z.enum(['positive', 'negative', 'mixed', 'neutral'])),
+  q: z.optional(z.string().check(z.maxLength(80))),
   // Bounds the (already date-ordered) payload as the news/filings tables grow
   // with daily syncs; totals are returned alongside so clients can label the
   // truncation honestly. Applied after filtering, per list.
-  limit: z.coerce.number().int().min(1).max(1000).default(200),
+  limit: z._default(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(1000)), 200),
 });
 
 
