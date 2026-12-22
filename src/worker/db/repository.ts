@@ -288,10 +288,6 @@ const SEARCH_SECURITY_COLUMNS =
 const SEARCH_SECURITY_COLUMNS_ALIASED =
   's.id, s.share_class_figi, s.isin, s.name, s.country_code, s.gics_sector, s.etf_overlap_count, s.piotroski_f_score';
 
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
-
 export interface ScreenerRow extends Security {
   primaryListing: ExchangeListing;
   etfMemberships: Array<{ etfTicker: string; weightPct: number }>;
