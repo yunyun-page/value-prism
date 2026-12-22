@@ -59,10 +59,11 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
   } else if (!hasResults) {
     statusAnnouncement = t('shell.noSearchMatch');
   } else {
-    statusAnnouncement = t('shell.searchResultsSummary')
-      .replace('{total}', String(totalSearchItems))
-      .replace('{etfs}', String(searchEtfHits.length))
-      .replace('{equities}', String(filteredSearch.length));
+    statusAnnouncement = t('shell.searchResultsSummary', {
+      total: totalSearchItems,
+      etfs: searchEtfHits.length,
+      equities: filteredSearch.length,
+    });
   }
 
   return (

@@ -660,8 +660,11 @@ export function ValuePrismChart({
   }, [sortedBars, markers, currency, range, locale, t, isBenchmarkMode, benchmarkSeries]);
 
   const chartAriaLabel = isBenchmarkMode
-    ? `${t('chart.relativeReturnChartLabel')} ${benchmarkSeries?.etfTicker ?? 'ETF'}, ${range}`
-    : `${t('chart.priceChartLabel')} (${currency}), ${range}`;
+    ? t('chart.relativeReturnChartAriaLabel', {
+        ticker: benchmarkSeries?.etfTicker ?? 'ETF',
+        range,
+      })
+    : t('chart.priceChartAriaLabel', { currency, range });
 
   const headerLeft = (
     <div className="flex flex-wrap items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>

@@ -335,6 +335,28 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
     'regime.JP_EDINET': 'JP EDINET',
     'regime.UK_RNS': 'UK RNS',
     'regime.EU_ESAP': 'EU ESAP',
+    'common.loadingView': 'Loading view',
+    'shell.mainNav': 'Main navigation',
+    'shell.switchToDark': 'Switch to dark theme',
+    'shell.switchToLight': 'Switch to light theme',
+    'screener.sortAsc': 'ascending',
+    'screener.sortDesc': 'descending',
+    'screener.sortedBy': 'Sorted by {column}, {direction}',
+    'screener.selectForComparison': 'Select {name} for comparison',
+    'screener.compareClear': 'Clear',
+    'screener.compareCleared': 'Comparison selection cleared. 0 / 4 selected.',
+    'screener.compareSelection': '{count} / 4 selected for Side-by-Side Comparison',
+    'screener.compareSelectionMin': '{count} / 4 selected for Side-by-Side Comparison (select at least 2)',
+    'wire.loadingFilings': 'Loading regulatory filings',
+    'wire.loadingNews': 'Loading catalyst news',
+    'etfs.allocationWeightLabel': '{ticker} allocation weight',
+    'etfs.overlapCellLabel': '{row} and {col}, {mode}: {pct}%',
+    'compare.removeSecurity': 'Remove {name}',
+    'chart.priceChartAriaLabel': 'Price and volume chart ({currency}), {range}',
+    'chart.relativeReturnChartAriaLabel': 'Relative return chart versus {ticker}, {range}',
+    'stock.radarAriaLabel': '5-axis factor percentile radar',
+    'piotroski.pass': 'Pass',
+    'piotroski.fail': 'Fail',
   },
   ko: {
     'nav.pulse': '펄스',
@@ -668,13 +690,44 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
     'regime.JP_EDINET': '일본 EDINET',
     'regime.UK_RNS': '영국 RNS',
     'regime.EU_ESAP': '유럽 ESAP',
+    'common.loadingView': '화면 불러오는 중',
+    'shell.mainNav': '주 내비게이션',
+    'shell.switchToDark': '다크 테마로 전환',
+    'shell.switchToLight': '라이트 테마로 전환',
+    'screener.sortAsc': '오름차순',
+    'screener.sortDesc': '내림차순',
+    'screener.sortedBy': '{column} 기준 {direction}으로 정렬됨',
+    'screener.selectForComparison': '비교 대상으로 {name} 선택',
+    'screener.compareClear': '선택 해제',
+    'screener.compareCleared': '비교 선택이 초기화되었습니다. 0 / 4 선택됨.',
+    'screener.compareSelection': '종목 비교 {count} / 4 선택됨',
+    'screener.compareSelectionMin': '종목 비교 {count} / 4 선택됨 (최소 2개 선택)',
+    'wire.loadingFilings': '공식 규제 공시 불러오는 중',
+    'wire.loadingNews': '촉매 뉴스 불러오는 중',
+    'etfs.allocationWeightLabel': '{ticker} 편입 비중',
+    'etfs.overlapCellLabel': '{row} 및 {col}, {mode}: {pct}%',
+    'compare.removeSecurity': '{name} 제거',
+    'chart.priceChartAriaLabel': '가격 및 거래량 차트 ({currency}), {range}',
+    'chart.relativeReturnChartAriaLabel': '{ticker} 대비 상대 수익률 차트, {range}',
+    'stock.radarAriaLabel': '5축 팩터 백분위 레이더 차트',
+    'piotroski.pass': '충족',
+    'piotroski.fail': '미충족',
   },
 };
+
+export type TranslationParams = Record<string, string | number>;
+
+export function formatTranslation(template: string, params?: TranslationParams): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, token: string) =>
+    Object.prototype.hasOwnProperty.call(params, token) ? String(params[token]) : match,
+  );
+}
 
 interface I18nContextValue {
   locale: Locale;
   toggleLocale: () => void;
-  t: (key: string) => string;
+  t: (key: string, params?: TranslationParams) => string;
 }
 
 const I18nContext = createContext<I18nContextValue>({
@@ -683,8 +736,15 @@ const I18nContext = createContext<I18nContextValue>({
   t: (key) => key,
 });
 
-export function I18nProvider({ children }: { children: ReactNode }) {
+export function I18nProvider({
+  children,
+  initialLocale,
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
   const [locale, setLocale] = useState<Locale>(() => {
+    if (initialLocale) return initialLocale;
     try {
       return localStorage.getItem('value-prism-locale') === 'ko' ? 'ko' : 'en';
     } catch {
@@ -708,7 +768,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const t = useCallback((key: string) => DICTIONARY[locale][key] ?? DICTIONARY.en[key] ?? key, [locale]);
+  const t = useCallback(
+    (key: string, params?: TranslationParams) =>
+      formatTranslation(DICTIONARY[locale][key] ?? DICTIONARY.en[key] ?? key, params),
+    [locale],
+  );
 
   const value = useMemo(() => ({ locale, toggleLocale, t }), [locale, toggleLocale, t]);
 

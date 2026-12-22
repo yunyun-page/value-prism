@@ -233,7 +233,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onToggleTheme}
-        aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+        aria-label={t(theme === 'light' ? 'shell.switchToDark' : 'shell.switchToLight')}
         className="inline-flex items-center justify-center w-9 h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
         style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
@@ -268,9 +268,10 @@ export interface TopNavProps {
  * same links inline inside the single 56px GlobalHeader row.
  */
 export function TopNav({ chrome }: TopNavProps) {
+  const { t } = useI18n();
   return (
     <nav
-      aria-label="Main navigation"
+      aria-label={t('shell.mainNav')}
       className="lg:hidden border-t"
       style={{ borderColor: 'var(--border-subtle)' }}
     >
@@ -303,6 +304,7 @@ export interface GlobalHeaderProps {
  * - Tablet/Mobile (`<lg`): 56px lockup/utilities row + 40px scrollable nav row.
  */
 export function GlobalHeader({ chrome }: GlobalHeaderProps) {
+  const { t } = useI18n();
   const headerRef = useRef<HTMLElement | null>(null);
   useStickyScrollPadding(headerRef, { edge: 'top' });
 
@@ -317,7 +319,7 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
         <div className="flex items-center gap-4 xl:gap-6 min-w-0">
           <BrandLockup theme={chrome.theme} />
           <nav
-            aria-label="Main navigation"
+            aria-label={t('shell.mainNav')}
             className="hidden lg:flex items-center gap-1 min-w-0 rounded-full p-1 border"
             style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
           >

@@ -37,7 +37,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
 
       <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
         {loading && data.news.length === 0 && (
-          <div className="space-y-4 animate-pulse" role="status" aria-label="Loading catalyst news">
+          <div className="space-y-4 animate-pulse" role="status" aria-label={t('wire.loadingNews')}>
             {[0, 1, 2].map((idx) => (
               <div key={idx} className="space-y-2 py-2">
                 <div className="h-4 w-36 rounded" style={{ background: 'var(--bg-surface-subtle)' }} />

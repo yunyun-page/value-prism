@@ -58,9 +58,9 @@ export function SignalAndEtfMatrices({ items }: SignalAndEtfMatricesProps) {
                   return (
                     <DataTableCell key={`${sig.key}-${it.security.shareClassFigi}`} className="py-2 px-3 text-center">
                       {pass ? (
-                        <StatusIcon icon={CheckCircle2} label="Pass" className="w-4 h-4 inline" style={{ color: 'var(--positive)' }} />
+                        <StatusIcon icon={CheckCircle2} label={t('piotroski.pass')} className="w-4 h-4 inline" style={{ color: 'var(--positive)' }} />
                       ) : (
-                        <StatusIcon icon={XCircle} label="Fail" className="w-4 h-4 inline" style={{ color: 'var(--negative)' }} />
+                        <StatusIcon icon={XCircle} label={t('piotroski.fail')} className="w-4 h-4 inline" style={{ color: 'var(--negative)' }} />
                       )}
                     </DataTableCell>
                   );

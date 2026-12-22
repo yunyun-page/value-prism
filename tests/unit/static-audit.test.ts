@@ -263,4 +263,59 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
       expect(sha256Base64(distScript!)).toBe(INLINE_THEME_SCRIPT_SHA256);
     }
   });
+
+  it('contains zero hardcoded English string literals in aria-label, StatusAnnouncer message, or StatusIcon label props across src/client/', () => {
+    const clientTsxFiles = collectFiles(path.resolve(srcRoot, 'client'), ['.tsx']);
+    // Explicit narrow allowlist for any non-translatable proper names if ever needed.
+    const ALLOWLIST: ReadonlyArray<{ file: string; snippet: string; reason: string }> = [];
+
+    const isAllowed = (relPath: string, snippet: string) =>
+      ALLOWLIST.some((entry) => entry.file === relPath && snippet.includes(entry.snippet));
+
+    const stripTemplateExpressions = (tpl: string): string => tpl.replace(/\$\{[^}]*\}/g, ' ');
+    const hasEnglishWord = (text: string): boolean => /[A-Za-z]{2,}/.test(text);
+
+    const violations: string[] = [];
+
+    for (const file of clientTsxFiles) {
+      const relPath = path.relative(process.cwd(), file).replace(/\\/g, '/');
+      const content = fs.readFileSync(file, 'utf8');
+
+      // 1. aria-label="..."
+      for (const m of content.matchAll(/\baria-label="([^"]+)"/g)) {
+        if (hasEnglishWord(m[1]) && !isAllowed(relPath, m[0])) {
+          violations.push(`${relPath}: hardcoded ${m[0]}`);
+        }
+      }
+
+      // 2. aria-label={`...`}
+      for (const m of content.matchAll(/\baria-label=\{`([^`]+)`\}/g)) {
+        const staticParts = stripTemplateExpressions(m[1]);
+        if (hasEnglishWord(staticParts) && !isAllowed(relPath, m[0])) {
+          violations.push(`${relPath}: hardcoded template ${m[0]}`);
+        }
+      }
+
+      // 3. <StatusAnnouncer ... message="..." /> or message={`...`}
+      for (const m of content.matchAll(/<StatusAnnouncer\b[^>]*\bmessage=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
+        const raw = m[1] ?? stripTemplateExpressions(m[2] ?? '');
+        if (hasEnglishWord(raw) && !isAllowed(relPath, m[0])) {
+          violations.push(`${relPath}: hardcoded StatusAnnouncer ${m[0]}`);
+        }
+      }
+
+      // 4. <StatusIcon ... label="..." /> or label={`...`}
+      for (const m of content.matchAll(/<StatusIcon\b[^>]*\blabel=(?:"([^"]+)"|\{`([^`]+)`\})/g)) {
+        const raw = m[1] ?? stripTemplateExpressions(m[2] ?? '');
+        if (hasEnglishWord(raw) && !isAllowed(relPath, m[0])) {
+          violations.push(`${relPath}: hardcoded StatusIcon ${m[0]}`);
+        }
+      }
+    }
+
+    expect(
+      violations,
+      `Found hardcoded English ARIA / live-region literals (localize via useI18n().t()):\n${violations.join('\n')}`,
+    ).toEqual([]);
+  });
 });

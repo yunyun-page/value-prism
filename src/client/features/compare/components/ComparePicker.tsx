@@ -61,7 +61,7 @@ export function ComparePicker({
                   onClick={() => onRemoveFigi(item.security.shareClassFigi)}
                   className="p-0.5 rounded hover:opacity-75 cursor-pointer"
                   style={{ color: 'var(--ink-muted)' }}
-                  aria-label={`Remove ${item.security.name}`}
+                  aria-label={t('compare.removeSecurity', { name: item.security.name })}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
