@@ -437,6 +437,63 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.getByText('Recent Sync Runs')).toBeVisible();
   });
 
+  test('exposes accessible chart frames, aria-pressed range controls, and keyboard-operable data tables on /stocks and /compare', async ({ page }) => {
+    // 1. Stock Workbench (/stocks/BBG001S5V8V9)
+    await page.goto('/stocks/BBG001S5V8V9');
+    await expect(page.getByRole('heading', { name: 'Shell plc' })).toBeVisible();
+    const stockFigure = page.locator('figure[role="region"]').first();
+    await expect(stockFigure).toBeVisible();
+    await expect(stockFigure.locator('figcaption')).toContainText(/trading days/);
+    // Attribution link must remain present and have zero role="img" ancestors.
+    const stockAttrLink = stockFigure.locator('a#tv-attr-logo');
+    await expect(stockAttrLink).toBeVisible();
+    await expect(stockFigure.locator('[role="img"]')).toHaveCount(0);
+
+    // Table is collapsed by default and opens via keyboard Enter.
+    const stockTableToggle = stockFigure.getByRole('button', { name: /View data table/ });
+    const stockTable = stockFigure.getByRole('table', { name: /Daily price, volume, return, and event markers table/ });
+    await expect(stockTableToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(stockTable).toHaveCount(0);
+    await stockTableToggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(stockFigure.getByRole('button', { name: /Hide data table/ })).toHaveAttribute('aria-expanded', 'true');
+    await expect(stockTable).toBeVisible();
+    await expect(stockTable.locator('thead th[scope="col"]')).toHaveCount(8);
+    await expect(stockTable.locator('tbody tr').first()).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(stockTable).toHaveCount(0);
+
+    // 2. Compare page (/compare)
+    await page.goto('/compare');
+    await expect(page.getByText('Side-by-Side Value Equity Comparison')).toBeVisible();
+    const compareFigure = page.locator('figure[role="region"]').first();
+    await expect(compareFigure).toBeVisible();
+    await expect(compareFigure.locator('figcaption')).toContainText(/trading days/);
+    await expect(compareFigure.locator('a#tv-attr-logo')).toBeVisible();
+    await expect(compareFigure.locator('[role="img"]')).toHaveCount(0);
+
+    // Range toggle buttons expose accurate aria-pressed state via keyboard.
+    const range1M = compareFigure.getByRole('button', { name: '1M', exact: true });
+    const range6M = compareFigure.getByRole('button', { name: '6M', exact: true });
+    await expect(range6M).toHaveAttribute('aria-pressed', 'true');
+    await expect(range1M).toHaveAttribute('aria-pressed', 'false');
+    await range1M.focus();
+    await page.keyboard.press('Enter');
+    await expect(range1M).toHaveAttribute('aria-pressed', 'true');
+    await expect(range6M).toHaveAttribute('aria-pressed', 'false');
+
+    // Collapsible comparison data table opens via keyboard and shows date + per-ticker return columns.
+    const compareTableToggle = compareFigure.getByRole('button', { name: /View data table/ });
+    const compareTable = compareFigure.getByRole('table', { name: /Date-aligned cumulative return comparison table/ });
+    await expect(compareTableToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(compareTable).toHaveCount(0);
+    await compareTableToggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(compareTable).toBeVisible();
+    expect(await compareTable.locator('thead th[scope="col"]').count()).toBeGreaterThanOrEqual(3);
+    await expect(compareTable.locator('tbody tr').first()).toBeVisible();
+  });
+
   test('AI provenance popover supports aria-controls, Escape/Close/Tab/outside-click dismissal, focus restoration, and 24px targets', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ColorType,
   createChart,
@@ -15,6 +15,12 @@ import { useTheme, type ThemeMode } from '@/client/lib/theme';
 import { useI18n, type Locale } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
+import {
+  AccessibleChartFrame,
+  type ChartRange,
+  type ChartTableColumn,
+  type ChartTableRow,
+} from './AccessibleChartFrame';
 
 export const COMPARE_SERIES_COLORS = ['#0077A8', '#0B3D91', '#B01763', '#006C45'] as const;
 export const COMPARE_SERIES_COLORS_DARK = ['#60A5FA', '#4ADE80', '#C084FC', '#FBBF24'] as const;
@@ -25,12 +31,14 @@ export function getCompareSeriesColors(theme: ThemeMode): readonly string[] {
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
-  range: '1M' | '3M' | '6M' | '1Y';
-  onRangeChange: (range: '1M' | '3M' | '6M' | '1Y') => void;
+  range: ChartRange;
+  onRangeChange: (range: ChartRange) => void;
   title: string;
 }
 
-const RANGES: Array<'1M' | '3M' | '6M' | '1Y'> = ['1M', '3M', '6M', '1Y'];
+function formatUtcDate(timestampSec: number): string {
+  return new Date(timestampSec * 1000).toISOString().slice(0, 10);
+}
 
 interface CompareReturnLegendHandle {
   setHoverValues: (values: Record<string, number> | null) => void;
@@ -118,7 +126,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
   const rafIdRef = useRef<number | null>(null);
 
   const { theme } = useTheme();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const seriesColors = getCompareSeriesColors(theme);
 
   const themeRef = useRef<ThemeMode>(theme);
@@ -274,49 +282,93 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
     }
   }, [items]);
 
+  const { summary, tableColumns, tableRows } = useMemo(() => {
+    if (items.length === 0) {
+      return {
+        summary: t('chart.noData'),
+        tableColumns: [] as ChartTableColumn[],
+        tableRows: [] as ChartTableRow[],
+      };
+    }
+
+    const columns: ChartTableColumn[] = [
+      { key: 'date', header: t('chart.colDate'), align: 'left' },
+      ...items.map((item) => ({
+        key: item.security.shareClassFigi,
+        header: `${item.primaryListing.localTicker} (%)`,
+        align: 'right' as const,
+      })),
+    ];
+
+    const allDates = new Set<string>();
+    const seriesByFigi = new Map<string, Map<string, number>>();
+    for (const item of items) {
+      const byDate = new Map<string, number>();
+      for (const pt of item.normalizedSeries) {
+        const dateStr = formatUtcDate(pt.timestampSec);
+        allDates.add(dateStr);
+        byDate.set(dateStr, pt.pctReturn);
+      }
+      seriesByFigi.set(item.security.shareClassFigi, byDate);
+    }
+
+    const sortedDatesDesc = [...allDates].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+    const rows: ChartTableRow[] = sortedDatesDesc.map((dateStr) => {
+      const cells: Record<string, ReactNode> = {
+        date: <span className="font-mono-num">{dateStr}</span>,
+      };
+      for (const item of items) {
+        const figi = item.security.shareClassFigi;
+        const val = seriesByFigi.get(figi)?.get(dateStr);
+        cells[figi] =
+          val !== undefined ? (
+            <span style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+              {formatPct(val)}
+            </span>
+          ) : (
+            '—'
+          );
+      }
+      return { key: dateStr, cells };
+    });
+
+    const returnsSummary = items
+      .map((it) => `${it.primaryListing.localTicker} ${formatPct(it.periodReturnPct)}`)
+      .join(' · ');
+    const textSummary = `${range} ${t('chart.rangeLabel')} · ${sortedDatesDesc.length} ${t('chart.tradingDays')} · ${returnsSummary}`;
+
+    return { summary: textSummary, tableColumns: columns, tableRows: rows };
+  }, [items, range, t]);
+
+  const chartAriaLabel = `${title} (${range}): ${items
+    .map((it) => `${it.primaryListing.localTicker} ${formatPct(it.periodReturnPct)}`)
+    .join(', ')}`;
+
+  const headerLeft = (
+    <div className="flex flex-wrap items-center gap-3 text-xs">
+      <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
+        {title}
+      </span>
+      <CompareReturnLegend ref={legendRef} items={items} seriesColors={seriesColors} />
+    </div>
+  );
+
   return (
-    <div className="vp-card-focal rounded-2xl overflow-hidden">
-      <div
-        className="vp-halftone-cyan px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-3"
-        style={{ borderColor: 'var(--border-default)' }}
-      >
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
-            {title}
-          </span>
-          <CompareReturnLegend ref={legendRef} items={items} seriesColors={seriesColors} />
-        </div>
-
-        <div
-          className="inline-flex rounded-full border p-1"
-          style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
-        >
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => onRangeChange(r)}
-              className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors"
-              style={{
-                background: range === r ? 'var(--brand-cobalt)' : 'transparent',
-                color: range === r ? '#FFFFFF' : 'var(--ink-muted)',
-              }}
-            >
-              {r}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <AccessibleChartFrame
+      ariaLabel={chartAriaLabel}
+      summary={summary}
+      tableCaption={t('chart.tableCaptionCompare')}
+      range={range}
+      onRangeChange={onRangeChange}
+      headerLeft={headerLeft}
+      columns={tableColumns}
+      rows={tableRows}
+    >
       <div
         ref={containerRef}
         className="w-full"
         style={{ minHeight: 340 }}
-        role="region"
-        aria-label={`${title}: ${items
-          .map((it) => `${it.primaryListing.localTicker} ${it.periodReturnPct.toFixed(1)}%`)
-          .join(', ')}`}
       />
-    </div>
+    </AccessibleChartFrame>
   );
 }
