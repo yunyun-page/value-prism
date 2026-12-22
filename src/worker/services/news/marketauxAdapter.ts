@@ -230,7 +230,6 @@ export async function fetchMarketauxNews(
       }
     }
     if (canFallback) {
-      requestsThisRun += 1;
       const fallbackUrl =
         `https://api.marketaux.com/v1/news/all?must_have_entities=true` +
         `&limit=${MARKETAUX_ARTICLES_PER_REQUEST}&page=1` +

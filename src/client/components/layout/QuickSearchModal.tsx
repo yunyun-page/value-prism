@@ -49,7 +49,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
 
   const hasResults = totalSearchItems > 0;
 
-  let statusAnnouncement = '';
+  let statusAnnouncement: string;
   if (searchError) {
     statusAnnouncement = '';
   } else if (searchLoading) {

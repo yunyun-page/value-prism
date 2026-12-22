@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import type { MarketDelayType } from '@/shared/types';
 import { formatExchangeLocalTime } from '@/shared/timezone';
@@ -15,7 +16,8 @@ const DELAY_LABELS: Record<MarketDelayType, string> = {
 };
 
 export function MarketDelayBadge({ delayType, ianaTimezone, mic }: MarketDelayBadgeProps) {
-  const nowSec = Math.floor(Date.now() / 1000);
+  // Snapshot the clock once per mount so render stays pure for the React Compiler lint rules.
+  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
   const { localTime } = formatExchangeLocalTime(nowSec, ianaTimezone);
 
   return (

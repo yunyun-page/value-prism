@@ -30,7 +30,10 @@ export function useQuickSearch() {
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const shouldRestoreFocusRef = useRef(true);
   const searchOpenRef = useRef(searchOpen);
-  searchOpenRef.current = searchOpen;
+
+  useEffect(() => {
+    searchOpenRef.current = searchOpen;
+  }, [searchOpen]);
 
   const openSearch = useCallback(() => {
     const active = document.activeElement;
