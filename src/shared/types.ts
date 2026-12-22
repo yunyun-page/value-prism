@@ -118,6 +118,23 @@ export interface Security {
   updatedAt: string;
 }
 
+export interface PulseTreemapSecurity {
+  shareClassFigi: string;
+  name: string;
+  countryCode: string;
+  region: RegionGroup;
+  gicsSector: string;
+  etfOverlapCount: number;
+  piotroskiFScore: number;
+  fwdPe: number;
+  shareholderYieldPct: number;
+  marketCapUsdBillions: number;
+  dayChangePct: number;
+  primaryListing: {
+    localTicker: string;
+  };
+}
+
 export interface EtfHoldingSnapshot {
   id: string;
   etfTicker: string;

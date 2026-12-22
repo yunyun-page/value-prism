@@ -1,8 +1,8 @@
 import type { SyncRunRecord, SyncStage, SyncStageResult } from '@/shared/types';
 import { logStructured } from '../lib/logger';
-import { DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP, readMarketDataQuota } from '../services/market-data';
-import { getGeminiMode, isGeminiEnabled } from '../services/gemini/client';
-import { ALL_SYNC_STAGES } from '../services/sync/pipeline';
+import { DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP, readMarketDataQuota } from '../services/market-data/quota';
+import { getGeminiMode, isGeminiEnabled } from '../services/gemini/runtime';
+import { ALL_SYNC_STAGES } from '../services/sync/stages';
 import { buildSyncHealthReport } from '../services/sync/health';
 import { cacheOf, repoOf, type ApiApp } from './helpers';
 
