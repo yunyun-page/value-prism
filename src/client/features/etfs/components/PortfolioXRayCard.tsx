@@ -84,15 +84,12 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
   };
 
   return (
-    <section
-      className="rounded-xl border p-5 space-y-5"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <PieChart className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-            <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <h2 className="font-display text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
               {t('etfs.xrayTitle')}
             </h2>
           </div>
@@ -107,7 +104,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
               key={p.label}
               type="button"
               onClick={() => applyPreset(p.weights)}
-              className="px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer transition-colors hover:opacity-85"
+              className="px-3 py-1 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
               style={{
                 background: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-default)',

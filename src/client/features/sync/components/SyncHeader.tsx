@@ -19,7 +19,7 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
 
   return (
     <section
-      className="rounded-xl border p-5"
+      className="vp-halftone-cyan rounded-2xl border p-5"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -31,7 +31,7 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
             <OverallIcon className="w-4 h-4" aria-hidden="true" />
             {t(`sync.overall.${data.overallStatus}`)}
           </span>
-          <h1 className="text-xl font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h1 className="font-display text-2xl font-extrabold" style={{ color: 'var(--ink-primary)' }}>
             {t('sync.title')}
           </h1>
           <p className="text-sm max-w-2xl" style={{ color: 'var(--ink-muted)' }}>
@@ -43,8 +43,7 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-60"
-            style={{ background: 'var(--accent-blue)' }}
+            className="vp-btn-primary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{refreshing ? t('sync.refreshing') : t('sync.refresh')}</span>

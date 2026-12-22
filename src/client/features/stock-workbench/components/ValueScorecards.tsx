@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { StatusIcon } from '@/client/components/StatusIcon';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple } from '@/shared/currency';
 import { PIOTROSKI_SIGNAL_ROWS } from '@/shared/piotroski';
@@ -15,11 +16,8 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <section
-        className="rounded-xl border p-4 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
-        <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+      <section className="vp-card rounded-2xl p-5 space-y-3">
+        <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('stock.msci')}
         </h2>
         <div className="space-y-2.5 text-sm">
@@ -56,12 +54,9 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
         </div>
       </section>
 
-      <section
-        className="rounded-xl border p-4 space-y-3"
-        style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-      >
+      <section className="vp-card rounded-2xl p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('stock.piotroski')}
           </h2>
           <span
@@ -88,9 +83,9 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
                   {item.label}
                 </span>
                 {pass ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} aria-label="Pass" />
+                  <StatusIcon icon={CheckCircle2} label="Pass" className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} />
                 ) : (
-                  <XCircle className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} aria-label="Fail" />
+                  <StatusIcon icon={XCircle} label="Fail" className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} />
                 )}
               </div>
             );

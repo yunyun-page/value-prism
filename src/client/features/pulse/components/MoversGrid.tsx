@@ -2,13 +2,13 @@ import { Link } from 'react-router-dom';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple, formatPct } from '@/shared/currency';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { PulseTreemapSecurity } from '@/shared/types';
 
 interface MoversGridProps {
-  topGainers: ScreenerRow[];
-  topDecliners: ScreenerRow[];
-  topYielders: ScreenerRow[];
-  deepQuality: ScreenerRow[];
+  topGainers: PulseTreemapSecurity[];
+  topDecliners: PulseTreemapSecurity[];
+  topYielders: PulseTreemapSecurity[];
+  deepQuality: PulseTreemapSecurity[];
 }
 
 export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality }: MoversGridProps) {
@@ -21,19 +21,19 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
             {t('pulse.moversEyebrow')}
           </div>
-          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('pulse.moversTitle')}
           </h2>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           {
             title: t('pulse.topGainers'),
             icon: TrendingUp,
             accent: 'var(--positive)',
             items: topGainers,
-            metric: (s: ScreenerRow) => formatPct(s.dayChangePct),
+            metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
             metricColor: 'var(--positive)',
           },
           {
@@ -41,7 +41,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingDown,
             accent: 'var(--negative)',
             items: topDecliners,
-            metric: (s: ScreenerRow) => formatPct(s.dayChangePct),
+            metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
             metricColor: 'var(--negative)',
           },
           {
@@ -49,7 +49,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingUp,
             accent: 'var(--accent-blue)',
             items: topYielders,
-            metric: (s: ScreenerRow) => `${s.shareholderYieldPct.toFixed(2)}%`,
+            metric: (s: PulseTreemapSecurity) => `${s.shareholderYieldPct.toFixed(2)}%`,
             metricColor: 'var(--positive)',
           },
           {
@@ -57,15 +57,15 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             icon: TrendingUp,
             accent: 'var(--accent-ai)',
             items: deepQuality,
-            metric: (s: ScreenerRow) => `${formatMultiple(s.fwdPe)} · F${s.piotroskiFScore}`,
+            metric: (s: PulseTreemapSecurity) => `${formatMultiple(s.fwdPe)} · F${s.piotroskiFScore}`,
             metricColor: 'var(--accent-blue)',
           },
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.title} className="vp-card rounded-lg overflow-hidden">
+            <div key={card.title} className="vp-card rounded-2xl overflow-hidden">
               <div
-                className="flex items-center gap-1.5 px-3.5 py-2 border-b text-[11px] font-bold uppercase tracking-wider"
+                className="flex items-center gap-1.5 px-4 py-2.5 border-b text-[11px] font-bold uppercase tracking-wider"
                 style={{
                   background: 'var(--bg-surface-subtle)',
                   color: 'var(--ink-secondary)',

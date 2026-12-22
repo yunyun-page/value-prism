@@ -42,9 +42,9 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
   const regionLabel = (region: string) => (locale === 'ko' ? (KO_REGION_LABELS[region] ?? region) : region);
 
   return (
-    <aside className="xl:col-span-4 vp-card-ai rounded-lg overflow-hidden flex flex-col justify-between">
+    <aside className="xl:col-span-4 vp-card-ai rounded-2xl overflow-hidden flex flex-col justify-between">
       <div>
-        <div className="vp-ai-header px-4 py-3.5 space-y-2">
+        <div className="vp-ai-header px-5 py-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <AiProvenanceBadge provenance={briefing.aiProvenance} />
             <span className="text-[11px] font-mono-num font-medium opacity-85">
@@ -55,7 +55,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
             <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--accent-ai)' }}>
               {t('pulse.briefing')}
             </div>
-            <h2 className="text-[15px] font-bold leading-snug" style={{ color: 'var(--ink-primary)' }}>
+            <h2 className="font-display text-[15px] font-bold leading-snug" style={{ color: 'var(--ink-primary)' }}>
               {localize(briefing.title)}
             </h2>
             <div className="text-[11px] font-mono-num mt-1" style={{ color: 'var(--ink-muted)' }}>
@@ -91,7 +91,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
           {briefing.sessionHighlights.map((s) => (
             <div
               key={s.region}
-              className="rounded-md border px-2.5 py-2 text-xs leading-relaxed"
+              className="rounded-xl border px-3 py-2 text-xs leading-relaxed"
               style={{
                 background: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-subtle)',

@@ -22,25 +22,28 @@ export function EtfSwitcherHeader({ activeTicker, peerEtfs }: EtfSwitcherHeaderP
         {t('etfDetail.allAnchors')}
       </Link>
 
-      <div className="flex flex-wrap gap-1.5">
+      <nav aria-label={t('etfDetail.peerNavLabel')} className="flex flex-wrap gap-1.5">
         {peerEtfs.map((p) => {
           const active = p.ticker === activeTicker;
           return (
             <Link
               key={p.ticker}
               to={`/etfs/${p.ticker}`}
-              className="px-2.5 py-1 rounded-md border text-xs font-mono-num font-bold transition-colors"
+              aria-current={active ? 'page' : undefined}
+              className={`px-3 py-1 rounded-full text-xs font-mono-num font-bold transition-colors ${
+                active ? 'border-2 underline decoration-2 underline-offset-2' : 'border'
+              }`}
               style={{
-                background: active ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
-                borderColor: active ? 'var(--accent-blue-border)' : 'var(--border-default)',
-                color: active ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+                background: active ? 'var(--brand-cobalt)' : 'var(--bg-surface)',
+                borderColor: active ? 'var(--brand-cobalt)' : 'var(--border-default)',
+                color: active ? '#FFFFFF' : 'var(--ink-secondary)',
               }}
             >
               {p.ticker}
             </Link>
           );
         })}
-      </div>
+      </nav>
     </div>
   );
 }

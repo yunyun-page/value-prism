@@ -1,5 +1,6 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, GitCompareArrows, Layers, Star } from 'lucide-react';
+import { Award, Check, GitCompareArrows, Layers, Star } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { MarketDelayBadge } from '@/client/components/compliance/MarketDelayBadge';
 import { formatCurrencyValue, formatPct, normalizeLondonPence } from '@/shared/currency';
@@ -27,14 +28,12 @@ export function StockHeader({
   onSelectListing,
 }: StockHeaderProps) {
   const { t } = useI18n();
+  const venuesLabelId = useId();
   const gbpNorm = normalizeLondonPence(activeListing.lastPrice, activeListing.currency);
   const pos = activeListing.dayChangePct >= 0;
 
   return (
-    <section
-      className="rounded-xl border p-4 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -52,13 +51,13 @@ export function StockHeader({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold min-w-0" style={{ color: 'var(--ink-primary)' }}>
+            <h1 className="font-display text-2xl font-extrabold min-w-0" style={{ color: 'var(--ink-primary)' }}>
               {security.name}
             </h1>
             <button
               type="button"
               onClick={() => void onToggleWatchlist(security.shareClassFigi)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
               style={{
                 background: watchlisted ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
                 borderColor: watchlisted ? 'var(--warning)' : 'var(--border-subtle)',
@@ -70,11 +69,11 @@ export function StockHeader({
             </button>
             <Link
               to={`/compare?figis=${encodeURIComponent(security.shareClassFigi)}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold hover:opacity-85"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold hover:opacity-85"
               style={{
                 background: 'var(--accent-blue-soft)',
                 borderColor: 'var(--accent-blue-border)',
-                color: 'var(--accent-blue)',
+                color: 'var(--accent-blue-ink)',
               }}
             >
               <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
@@ -116,25 +115,32 @@ export function StockHeader({
 
       {/* Multi-Exchange Listing Switcher + ETF Membership Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold mr-1" style={{ color: 'var(--ink-muted)' }}>
+        <div role="group" aria-labelledby={venuesLabelId} className="flex flex-wrap items-center gap-1.5">
+          <span id={venuesLabelId} className="text-xs font-semibold mr-1" style={{ color: 'var(--ink-muted)' }}>
             {t('stock.venues')}
           </span>
-          {listings.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => onSelectListing(l.id)}
-              className="px-2.5 py-1 rounded-md border text-xs font-mono-num font-semibold cursor-pointer"
-              style={{
-                background: l.id === activeListing.id ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                borderColor: l.id === activeListing.id ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                color: l.id === activeListing.id ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-              }}
-            >
-              {l.localTicker} ({l.mic} · {l.currency}){l.isPrimary ? ' ★' : ''}
-            </button>
-          ))}
+          {listings.map((l) => {
+            const isActive = l.id === activeListing.id;
+            return (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelectListing(l.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono-num cursor-pointer ${
+                  isActive ? 'border-2 font-bold' : 'border font-semibold'
+                }`}
+                style={{
+                  background: isActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
+                  borderColor: isActive ? 'var(--accent-blue)' : 'var(--border-subtle)',
+                  color: isActive ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+                }}
+              >
+                {isActive && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                {l.localTicker} ({l.mic} · {l.currency}){l.isPrimary ? ' ★' : ''}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

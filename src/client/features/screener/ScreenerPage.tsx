@@ -57,6 +57,8 @@ export function ScreenerPage() {
         currency={controls.currency}
         loading={loading}
         error={error}
+        sortBy={controls.sortBy}
+        sortDir={controls.sortDir}
         onSort={controls.handleSort}
         watchlistFigis={watchlistFigis}
         onToggleWatchlist={toggleWatchlist}

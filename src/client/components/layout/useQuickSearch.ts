@@ -13,10 +13,10 @@ export interface QuickSearchRow {
 }
 
 /**
- * Quick-search (Ctrl/Cmd+K) state and behavior, preserved verbatim from AppShell:
- * 120ms debounced /api/search fetch with AbortController, keyboard open/close,
- * and flat ETF-first index navigation. The trigger ref stays exposed so the
- * shell button can receive focus back on close.
+ * Quick-search (Ctrl/Cmd+K) state and behavior:
+ * 120ms debounced /api/search fetch with AbortController, Ctrl/Cmd+K toggle,
+ * flat ETF-first index navigation, and focus restoration strictly on modal
+ * dismissal (never on route navigation or when Escape is pressed while closed).
  */
 export function useQuickSearch() {
   const navigate = useNavigate();
@@ -26,14 +26,55 @@ export function useQuickSearch() {
   const [searchEtfHits, setSearchEtfHits] = useState<SearchEtfHit[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
-  const [activeSearchIdx, setActiveSearchIdx] = useState(0);
   const searchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const shouldRestoreFocusRef = useRef(true);
+  const searchOpenRef = useRef(searchOpen);
+  searchOpenRef.current = searchOpen;
+
+  const openSearch = useCallback(() => {
+    const active = document.activeElement;
+    previousFocusRef.current = active instanceof HTMLElement ? active : null;
+    setSearchOpen(true);
+  }, []);
 
   const closeSearch = useCallback(() => {
+    shouldRestoreFocusRef.current = true;
     setSearchOpen(false);
     setSearchQuery('');
     setSearchLoading(false);
-    searchTriggerRef.current?.focus();
+  }, []);
+
+  const closeForNavigation = useCallback(() => {
+    shouldRestoreFocusRef.current = false;
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSearchLoading(false);
+  }, []);
+
+  const handleAfterClose = useCallback(() => {
+    const restore = shouldRestoreFocusRef.current;
+    shouldRestoreFocusRef.current = true;
+    const prev = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (!restore) {
+      // Native dialog.close() automatically restores focus to the element active
+      // before showModal(). Blur it on route navigation so focus is not pulled
+      // back to the header search trigger.
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        (active === searchTriggerRef.current || active === prev)
+      ) {
+        active.blur();
+      }
+      return;
+    }
+    if (prev && prev.isConnected && prev !== document.body && prev !== document.documentElement) {
+      prev.focus();
+    } else {
+      searchTriggerRef.current?.focus();
+    }
   }, []);
 
   useEffect(() => {
@@ -49,7 +90,6 @@ export function useQuickSearch() {
           setSearchRows(data.hits ?? []);
           setSearchEtfHits(data.etfHits ?? []);
           setSearchError(null);
-          setActiveSearchIdx(0);
           setSearchLoading(false);
         })
         .catch((err: unknown) => {
@@ -70,34 +110,40 @@ export function useQuickSearch() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen((v) => !v);
-      } else if (e.key === 'Escape') {
-        closeSearch();
+        if (searchOpenRef.current) {
+          closeSearch();
+        } else {
+          openSearch();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeSearch]);
+  }, [openSearch, closeSearch]);
 
   const filteredSearch = searchRows;
   const totalSearchItems = searchEtfHits.length + filteredSearch.length;
 
-  const navigateSearchItem = (index: number) => {
-    if (index < searchEtfHits.length) {
-      const etfHit = searchEtfHits[index];
-      if (!etfHit) return;
-      closeSearch();
-      navigate(`/etfs/${etfHit.ticker}`);
-      return;
-    }
-    const secHit = filteredSearch[index - searchEtfHits.length];
-    if (!secHit) return;
-    closeSearch();
-    navigate(`/stocks/${secHit.shareClassFigi}`);
-  };
+  const navigateSearchItem = useCallback(
+    (index: number) => {
+      if (index < searchEtfHits.length) {
+        const etfHit = searchEtfHits[index];
+        if (!etfHit) return;
+        closeForNavigation();
+        navigate(`/etfs/${etfHit.ticker}`);
+        return;
+      }
+      const secHit = filteredSearch[index - searchEtfHits.length];
+      if (!secHit) return;
+      closeForNavigation();
+      navigate(`/stocks/${secHit.shareClassFigi}`);
+    },
+    [searchEtfHits, filteredSearch, closeForNavigation, navigate],
+  );
 
   return {
     searchOpen,
+    openSearch,
     setSearchOpen,
     searchQuery,
     setSearchQuery,
@@ -105,10 +151,9 @@ export function useQuickSearch() {
     searchEtfHits,
     searchLoading,
     searchError,
-    activeSearchIdx,
-    setActiveSearchIdx,
     searchTriggerRef,
     closeSearch,
+    handleAfterClose,
     filteredSearch,
     totalSearchItems,
     navigateSearchItem,

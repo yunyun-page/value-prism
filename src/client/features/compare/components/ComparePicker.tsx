@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Plus, Search, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
-import { COMPARE_SERIES_COLORS } from '@/client/components/charts/CompareReturnChart';
+import { useTheme } from '@/client/lib/theme';
+import { getCompareSeriesColors } from '@/client/components/charts/CompareReturnChart';
+import { SearchCombobox } from '@/client/components/ui/SearchCombobox';
 import type { CompareSecurityItem } from '@/shared/types';
 import type { SearchRow } from '../compare.types';
 
@@ -25,15 +27,17 @@ export function ComparePicker({
   onRemoveFigi,
 }: ComparePickerProps) {
   const { t } = useI18n();
+  const { theme } = useTheme();
+  const seriesColors = getCompareSeriesColors(theme);
 
   return (
     <section
-      className="rounded-xl border p-4 space-y-3"
+      className="vp-card rounded-2xl p-5 space-y-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex flex-wrap items-center gap-2">
         {items.map((item, idx) => {
-          const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+          const color = seriesColors[idx % seriesColors.length];
           return (
             <div
               key={item.security.shareClassFigi}
@@ -68,47 +72,26 @@ export function ComparePicker({
       </div>
 
       {figis.length < 4 && (
-        <div className="relative max-w-md">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border" style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)' }}>
-            <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={t('compare.addPlaceholder')}
-              className="flex-1 min-w-0 bg-transparent text-sm outline-none"
-              style={{ color: 'var(--ink-primary)' }}
-            />
-          </div>
-          {searchHits.length > 0 && (
-            <div
-              className="absolute z-20 mt-1 w-full rounded-lg border divide-y overflow-hidden"
-              style={{
-                background: 'var(--bg-surface)',
-                borderColor: 'var(--border-default)',
-                boxShadow: 'var(--shadow-card)',
-              }}
-            >
-              {searchHits.map((h) => (
-                <button
-                  key={h.shareClassFigi}
-                  type="button"
-                  onClick={() => onAddFigi(h.shareClassFigi)}
-                  className="w-full px-3 py-2 flex items-center justify-between text-left text-xs cursor-pointer hover:opacity-85"
-                  style={{ background: 'var(--bg-surface)' }}
-                >
-                  <span>
-                    <strong className="font-mono-num mr-1.5" style={{ color: 'var(--accent-blue)' }}>
-                      {h.primaryTicker}
-                    </strong>
-                    {h.name} ({h.countryCode})
-                  </span>
-                  <Plus className="w-3.5 h-3.5" style={{ color: 'var(--accent-blue)' }} />
-                </button>
-              ))}
-            </div>
+        <SearchCombobox<SearchRow>
+          label={t('compare.addLabel')}
+          placeholder={t('compare.addPlaceholder')}
+          value={query}
+          onChange={onQueryChange}
+          items={searchHits}
+          getItemKey={(h) => h.shareClassFigi}
+          onSelect={(h) => onAddFigi(h.shareClassFigi)}
+          renderOption={(h) => (
+            <>
+              <span>
+                <strong className="font-mono-num mr-1.5" style={{ color: 'var(--accent-blue)' }}>
+                  {h.primaryTicker}
+                </strong>
+                {h.name} ({h.countryCode})
+              </span>
+              <Plus className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
+            </>
           )}
-        </div>
+        />
       )}
     </section>
   );

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Activity,
@@ -12,6 +12,7 @@ import {
 import { useTheme } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { useAuth } from '@/client/lib/auth';
+import { PageTitleContext } from '@/client/lib/pageTitle';
 import {
   PUBLISHER_EXCLUSION_DISCLAIMER,
   TRADINGVIEW_ATTRIBUTION_URL,
@@ -52,21 +53,21 @@ function shellVariantFor(path: string): ShellVariant {
 function ComplianceFooter() {
   return (
     <footer
-      className="border-t mt-6 py-4 text-xs"
+      className="border-t mt-10 py-6 text-xs"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 space-y-2.5">
+      <div className="max-w-[1560px] mx-auto px-4 sm:px-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-            Value Prism · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
+          <span className="font-display font-bold" style={{ color: 'var(--accent-blue-ink)' }}>
+            Value Prism · Halftone Cyan · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
           </span>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3">
             <a
               href={TRADINGVIEW_ATTRIBUTION_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 hover:underline"
-              style={{ color: 'var(--accent-blue)' }}
+              className="inline-flex items-center gap-1 rounded-full border px-3 py-1 hover:border-[var(--brand-cyan)] transition-colors"
+              style={{ color: 'var(--accent-blue-ink)', borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
             >
               Charts powered by TradingView Lightweight Charts™ v5
               <ExternalLink className="w-3 h-3" aria-hidden="true" />
@@ -88,28 +89,49 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { authenticated, user, authError, signInAsTier, signOut } = useAuth();
   const location = useLocation();
   const quickSearch = useQuickSearch();
+  const mainRef = useRef<HTMLElement | null>(null);
+  const previousPathnameRef = useRef(location.pathname);
+  const hasNavigatedRef = useRef(false);
+  const [pageTitleOverride, setPageTitleOverride] = useState<{
+    pathname: string;
+    title: string;
+  } | null>(null);
+  const [routeAnnouncement, setRouteAnnouncement] = useState('');
 
-  useEffect(() => {
-    const path = location.pathname;
-    const isEtfDetail = path.startsWith('/etfs/');
-    const isStockDetail = path.startsWith('/stocks/');
-    const known =
-      path === '/' ||
-      path === '/screener' ||
-      path === '/compare' ||
-      path === '/etfs' ||
-      isEtfDetail ||
-      path === '/wire' ||
-      path === '/sync' ||
-      isStockDetail;
-    const label = !known
-      ? 'Page Not Found'
-      : path.startsWith('/screener')
-        ? t('nav.screener')
-        : path.startsWith('/compare')
-          ? t('nav.compare')
-          : isStockDetail
-            ? t('route.workbench')
+  const setPageTitle = useCallback(
+    (title: string | null) => {
+      setPageTitleOverride(title ? { pathname: location.pathname, title } : null);
+    },
+    [location.pathname],
+  );
+
+  const pageTitleContextValue = useMemo(() => ({ setPageTitle }), [setPageTitle]);
+  const activeOverride =
+    pageTitleOverride?.pathname === location.pathname ? pageTitleOverride.title : null;
+
+  const path = location.pathname;
+  const isEtfDetail = path.startsWith('/etfs/');
+  const isStockDetail = path.startsWith('/stocks/');
+  const known =
+    path === '/' ||
+    path === '/screener' ||
+    path === '/compare' ||
+    path === '/etfs' ||
+    isEtfDetail ||
+    path === '/wire' ||
+    path === '/sync' ||
+    isStockDetail;
+  const etfTicker = isEtfDetail ? path.slice('/etfs/'.length).toUpperCase() : null;
+  const fallbackLabel = !known
+    ? t('notfound.title')
+    : path.startsWith('/screener')
+      ? t('nav.screener')
+      : path.startsWith('/compare')
+        ? t('nav.compare')
+        : isStockDetail
+          ? t('route.workbench')
+          : isEtfDetail && etfTicker
+            ? `${etfTicker} · ${t('nav.etfs')}`
             : path.startsWith('/etfs')
               ? t('nav.etfs')
               : path.startsWith('/wire')
@@ -117,7 +139,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 : path.startsWith('/sync')
                   ? t('nav.syncStatus')
                   : t('nav.pulse');
-    document.title = `Value Prism — ${label}`;
+  const pageTitle = `Value Prism — ${activeOverride ?? fallbackLabel}`;
+
+  useEffect(() => {
+    document.title = pageTitle;
 
     // Per-route canonical + meta description. The static index.html canonical points at "/",
     // which would tell crawlers every route duplicates the home page; keep it self-referencing.
@@ -130,7 +155,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     canonical.href = canonicalUrl;
 
-    const etfTicker = isEtfDetail ? path.slice('/etfs/'.length).toUpperCase() : null;
     const description = !known
       ? 'This page does not exist in the Value Prism terminal.'
       : path === '/screener'
@@ -159,7 +183,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     // Keep social/SEO cards in sync with the route too — the static shell's
     // og:* tags describe the home page, so without this every shared link
     // (e.g. /etfs/IWVL) unfurls as the generic landing page.
-    const pageTitle = document.title;
     const upsertMeta = (selector: string, attr: string, key: string, content: string) => {
       let el = document.querySelector<HTMLMetaElement>(selector);
       if (!el) {
@@ -174,12 +197,33 @@ export function AppShell({ children }: { children: ReactNode }) {
     upsertMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
     upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', pageTitle);
     upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
-  }, [location.pathname, t]);
+  }, [path, known, isEtfDetail, isStockDetail, etfTicker, pageTitle]);
 
-  // Top-menu navigation always lands at the top of the new page.
+  // On client-side route transitions (after initial mount), scroll to top and
+  // move keyboard focus to the main landmark without scrolling again.
   useEffect(() => {
+    if (previousPathnameRef.current === location.pathname) {
+      return;
+    }
+    previousPathnameRef.current = location.pathname;
+    hasNavigatedRef.current = true;
     window.scrollTo(0, 0);
+    mainRef.current?.focus({ preventScroll: true });
   }, [location.pathname]);
+
+  // Announce route transitions through a polite live region, deferring briefly
+  // on detail routes so screen readers announce the loaded entity title once.
+  useEffect(() => {
+    if (!hasNavigatedRef.current) {
+      return;
+    }
+    const isDetailRoute = isEtfDetail || isStockDetail;
+    const delayMs = isDetailRoute && !activeOverride ? 250 : 50;
+    const timer = window.setTimeout(() => {
+      setRouteAnnouncement(pageTitle);
+    }, delayMs);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, isEtfDetail, isStockDetail, activeOverride, pageTitle]);
 
   const navItems = [
     { to: '/', label: t('nav.pulse'), icon: Activity, end: true },
@@ -204,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     theme,
     locale,
     navItems,
-    onOpenSearch: () => quickSearch.setSearchOpen(true),
+    onOpenSearch: quickSearch.openSearch,
     searchTriggerRef: quickSearch.searchTriggerRef,
     onCycleTier: cycleTier,
     searchLabel: t('nav.searchTrigger'),
@@ -214,9 +258,25 @@ export function AppShell({ children }: { children: ReactNode }) {
     onToggleTheme: toggleTheme,
   };
 
-  const path = location.pathname;
   const variant = shellVariantFor(path);
   const shellStyle = { background: 'var(--bg-canvas)', color: 'var(--ink-primary)' } as const;
+
+  const skipLink = (
+    <a
+      href="#main-content"
+      onClick={() => {
+        mainRef.current?.focus();
+      }}
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:items-center focus:px-3.5 focus:py-2 focus:rounded-md focus:border focus:text-sm focus:font-semibold focus:shadow-lg"
+      style={{
+        background: 'var(--accent-blue-soft)',
+        color: 'var(--accent-blue-ink)',
+        borderColor: 'var(--accent-blue-border)',
+      }}
+    >
+      {t('shell.skipToMain')}
+    </a>
+  );
 
   const globalHeader = <GlobalHeader chrome={chrome} />;
 
@@ -231,13 +291,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   ) : null;
 
   const mainContent = (
-    <main className="flex-1 min-h-[70vh] max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-5">
+    <main
+      id="main-content"
+      ref={mainRef}
+      tabIndex={-1}
+      className="flex-1 min-h-[70vh] max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-6 scroll-mt-16"
+    >
+      <div
+        id="route-announcer"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+      >
+        {routeAnnouncement}
+      </div>
       {children}
     </main>
   );
 
   const shell: ReactNode = (
     <div data-shell={variant} className="min-h-screen flex flex-col" style={shellStyle}>
+      {skipLink}
       {globalHeader}
       {variant !== 'pulse' && <AnchorRibbon variant="standalone" />}
       {authBanner}
@@ -247,9 +322,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <>
+    <PageTitleContext.Provider value={pageTitleContextValue}>
       {shell}
       <QuickSearchModal controls={quickSearch} />
-    </>
+    </PageTitleContext.Provider>
   );
 }
