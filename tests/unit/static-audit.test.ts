@@ -178,7 +178,8 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
       'utf8',
     );
     expect(shellChrome.indexOf('href="https://yunyun.page"')).toBeGreaterThanOrEqual(0);
-    expect(shellChrome).toContain('aria-label="윤윤 서비스 허브로 이동"');
+    expect(shellChrome).toContain("t('shell.hubLink')");
+    expect(shellChrome).not.toContain('aria-label="윤윤 서비스 허브로 이동"');
     expect(shellChrome).toContain("theme === 'dark'");
     expect(shellChrome).toContain("'https://yunyun.page/logo-mark.svg'");
     expect(shellChrome).toContain("'https://yunyun.page/favicon.svg'");

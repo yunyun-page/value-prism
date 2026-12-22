@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ConsoleMessage } from '@playwright/test';
 
 /**
@@ -27,7 +28,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await page.goto('/');
     await expect(page.getByText('Value Prism', { exact: true })).toBeVisible();
     // Dual-logo header brand: [Yunyun hub] / [Value Prism], and no floating hub widget.
-    const hubLink = page.getByRole('link', { name: '윤윤 서비스 허브로 이동' });
+    const hubLink = page.getByRole('link', { name: 'Go to Yunyun Service Hub' });
     await expect(hubLink).toBeVisible();
     await expect(hubLink).toHaveAttribute('href', 'https://yunyun.page');
     await expect(hubLink.locator('img')).toHaveAttribute('src', /yunyun\.page\/(logo-mark|favicon)\.svg/);
@@ -79,7 +80,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
   test('quick search finds Toyota and opens its workbench', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Global Developed Value Universe Map' })).toBeVisible();
-    await page.getByRole('button', { name: 'Open quick equity search' }).click();
+    await page.getByRole('button', { name: /Search/ }).click();
     await page.getByPlaceholder('Search ticker, FIGI, or company…').fill('toyota');
     // Modal hit accessible name concatenates ticker+name without separator (unique vs treemap tile).
     const hit = page.getByRole('option', { name: /7203Toyota Motor Corporation/ });
@@ -93,7 +94,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Global Developed Value Universe Map' })).toBeVisible();
 
-    const searchTrigger = page.getByRole('button', { name: 'Open quick equity search' });
+    const searchTrigger = page.getByRole('button', { name: /Search/ });
     const screenerLink = page.getByRole('link', { name: 'Screener', exact: true }).first();
     const dialog = page.locator('dialog.vp-modal-dialog');
 
@@ -221,9 +222,11 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await page.getByRole('button', { name: 'Free (5/d)' }).click();
     await expect(page.getByRole('button', { name: 'Pro (50/d)' })).toBeVisible();
 
-    // EN → KO toggle re-renders dictionary strings
-    await page.getByRole('button', { name: 'Toggle UI language between English and Korean' }).click();
+    // EN → KO toggle re-renders dictionary strings and localizes hub link
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
     await expect(page.getByText('글로벌 선진 가치주 유니버스 맵')).toBeVisible();
+    await expect(page.getByRole('link', { name: '윤윤 서비스 허브로 이동' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'KO', exact: true })).toBeVisible();
   });
 
   test('renders Pulse FX/Movers, ETF Overlap/X-Ray, Screener presets to Compare, Chart SMA/Area, and Ctrl+K ETF search', async ({ page }) => {
@@ -262,7 +265,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await page.getByRole('button', { name: 'area' }).click();
 
     // Quick Search ETF hit via keyboard Enter
-    await page.getByRole('button', { name: 'Open quick equity search' }).click();
+    await page.getByRole('button', { name: /Search/ }).click();
     const searchInput = page.getByPlaceholder('Search ticker, FIGI, or company…');
     await searchInput.fill('IWVL');
     await expect(page.getByRole('option', { name: /IWVLiShares Edge MSCI World Value/ })).toBeVisible();
@@ -287,7 +290,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
       await page.goto(route.path);
       await expect(page.getByText(route.heading).first()).toBeVisible();
       // The dual-logo hub link stays visible and the header does not wrap at 375px.
-      await expect(page.getByRole('link', { name: '윤윤 서비스 허브로 이동' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Go to Yunyun Service Hub' })).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -418,6 +421,72 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(compareTable).toBeVisible();
     expect(await compareTable.locator('thead th[scope="col"]').count()).toBeGreaterThanOrEqual(3);
     await expect(compareTable.locator('tbody tr').first()).toBeVisible();
+  });
+
+  test('meets WCAG 2.2 AA target-size, color-contrast, and 320px reflow on Pulse in light and dark themes', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+    await expect(page.locator('a[href="/etfs/IWVL"]').first()).toBeVisible();
+    await expect(page.getByText('ECB FX Reference Rates (Base USD)')).toBeVisible();
+
+    // Settle CSS transitions/animations so axe samples final colors instead of mid-transition blends.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }',
+    });
+
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      }
+
+      for (const metricLabel of ['1D %', 'Fwd P/E', 'F-Score'] as const) {
+        await page.getByRole('button', { name: metricLabel, exact: true }).click();
+        const axeResults = await new AxeBuilder({ page })
+          .withRules(['target-size', 'color-contrast'])
+          .analyze();
+        expect(
+          axeResults.violations,
+          `Unexpected WCAG violations in ${theme} theme (${metricLabel}): ${JSON.stringify(axeResults.violations, null, 2)}`,
+        ).toEqual([]);
+      }
+    }
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+    await expect(page.getByText('ECB FX Reference Rates (Base USD)')).toBeVisible();
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `Pulse overflows 320px viewport (scrollWidth=${scrollWidth}px)`).toBeLessThanOrEqual(320);
+  });
+
+  test('exposes visible-label accessible names, unique aria-describedby targets, and 320px mobile search label', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+
+    const searchBtn = page.getByRole('button', { name: /Search…/ });
+    await expect(searchBtn).toBeVisible();
+    await expect(searchBtn).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    await expect(searchBtn).toHaveAccessibleDescription('Open quick equity and ETF search dialog (Ctrl+K)');
+
+    const localeBtn = page.getByRole('button', { name: 'EN', exact: true });
+    await expect(localeBtn).toBeVisible();
+    await expect(localeBtn).toHaveAccessibleDescription('Toggle UI language between English and Korean');
+
+    const aiBadges = page.getByRole('button', { name: /AI-Generated/ });
+    const badgeCount = await aiBadges.count();
+    expect(badgeCount).toBeGreaterThan(0);
+
+    const describedByIds = new Set<string>();
+    for (let i = 0; i < badgeCount; i++) {
+      const badge = aiBadges.nth(i);
+      const descId = await badge.getAttribute('aria-describedby');
+      expect(descId).toBeTruthy();
+      expect(describedByIds.has(descId!)).toBe(false);
+      describedByIds.add(descId!);
+      await expect(badge).toHaveAccessibleDescription('View AI provenance details and EU AI Act Art. 50 disclosure');
+    }
   });
 
   test('exposes accessible filter groups, sortable column headers, watchlist toggle states, and polite live regions on /screener', async ({ page }) => {

@@ -56,7 +56,7 @@ export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: 
             {etfs.length > 0 ? `${upCount}/7 ${t('pulse.kpiUp')}` : '—'}
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
           {etfs.map((etf) => {
             const pos = etf.dayChangePct >= 0;
             return (
@@ -64,7 +64,7 @@ export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: 
                 key={etf.ticker}
                 to={`/etfs/${etf.ticker}`}
                 title={`${etf.ticker} · $${etf.priceUsd.toFixed(2)} · ${formatPct(etf.dayChangePct)} · P/E ${etf.weightedPe.toFixed(1)}x`}
-                className="inline-flex items-center justify-between gap-1 px-1.5 py-0.5 rounded vp-row-hover transition-colors min-w-0"
+                className="inline-flex items-center justify-between gap-1 px-1.5 py-1 min-h-6 rounded vp-row-hover transition-colors min-w-0"
               >
                 <span className="font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
                   {etf.ticker}

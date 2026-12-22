@@ -106,16 +106,24 @@ export function OverlapMatrix({
                         ? 'var(--positive-ink)'
                         : 'var(--ink-secondary)';
 
+                  const overlapModeLabel =
+                    overlapMode === 'weight' ? t('etfs.weightOverlapLabel') : t('etfs.countOverlapLabel');
+
                   return (
                     <td key={colTicker} className="p-1">
                       <button
                         type="button"
+                        aria-pressed={isSelected}
+                        aria-label={`${rowTicker} and ${colTicker}, ${overlapModeLabel}: ${pct.toFixed(1)}%`}
                         onClick={() => onSelectedPairChange({ a: rowTicker, b: colTicker })}
-                        className="w-full py-2 px-1.5 rounded-md border font-mono-num font-semibold cursor-pointer transition-opacity hover:opacity-85"
+                        className={`w-full py-2 px-1.5 rounded-md font-mono-num cursor-pointer transition-opacity hover:opacity-85 ${
+                          isSelected ? 'border-2 font-bold underline decoration-2 underline-offset-2' : 'border font-semibold'
+                        }`}
                         style={{
                           background: bg,
                           borderColor: isSelected ? 'var(--accent-blue)' : 'var(--border-subtle)',
                           color: ink,
+                          boxShadow: isSelected ? '0 0 0 1px var(--accent-blue)' : undefined,
                         }}
                       >
                         {pct.toFixed(1)}%
