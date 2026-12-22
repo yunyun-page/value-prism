@@ -59,7 +59,7 @@ export function registerSystemRoutes(app: ApiApp): void {
       repo.getAnchorEtfs(),
       repo.getPulseTreemapSecurities(),
       repo.getGlobalBriefing(),
-      repo.getNewsClusters(),
+      repo.getNewsClusters({ limit: 24 }),
       repo.getFilings(undefined, 6),
       fetchEcbFxRates(cache),
     ]);

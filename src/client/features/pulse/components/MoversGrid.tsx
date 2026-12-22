@@ -21,12 +21,12 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
             {t('pulse.moversEyebrow')}
           </div>
-          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('pulse.moversTitle')}
           </h2>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {[
           {
             title: t('pulse.topGainers'),
@@ -63,9 +63,9 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.title} className="vp-card rounded-lg overflow-hidden">
+            <div key={card.title} className="vp-card rounded-2xl overflow-hidden">
               <div
-                className="flex items-center gap-1.5 px-3.5 py-2 border-b text-[11px] font-bold uppercase tracking-wider"
+                className="flex items-center gap-1.5 px-4 py-2.5 border-b text-[11px] font-bold uppercase tracking-wider"
                 style={{
                   background: 'var(--bg-surface-subtle)',
                   color: 'var(--ink-secondary)',
