@@ -14,9 +14,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "types": ["@cloudflare/workers-types", "vite/client", "node"],
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src", "tests", "scripts", "vite.config.ts", "vitest.config.ts", "playwright.config.ts"]
