@@ -129,10 +129,7 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
   ];
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl overflow-hidden">
       <Tabs
         items={tabItems}
         activeId={activeTab}

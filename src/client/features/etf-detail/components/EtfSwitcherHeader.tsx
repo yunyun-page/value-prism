@@ -30,13 +30,13 @@ export function EtfSwitcherHeader({ activeTicker, peerEtfs }: EtfSwitcherHeaderP
               key={p.ticker}
               to={`/etfs/${p.ticker}`}
               aria-current={active ? 'page' : undefined}
-              className={`px-2.5 py-1 rounded-md text-xs font-mono-num font-bold transition-colors ${
+              className={`px-3 py-1 rounded-full text-xs font-mono-num font-bold transition-colors ${
                 active ? 'border-2 underline decoration-2 underline-offset-2' : 'border'
               }`}
               style={{
-                background: active ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
-                borderColor: active ? 'var(--accent-blue)' : 'var(--border-default)',
-                color: active ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+                background: active ? 'var(--brand-cobalt)' : 'var(--bg-surface)',
+                borderColor: active ? 'var(--brand-cobalt)' : 'var(--border-default)',
+                color: active ? '#FFFFFF' : 'var(--ink-secondary)',
               }}
             >
               {p.ticker}

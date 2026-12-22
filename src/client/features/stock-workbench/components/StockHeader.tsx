@@ -33,10 +33,7 @@ export function StockHeader({
   const pos = activeListing.dayChangePct >= 0;
 
   return (
-    <section
-      className="rounded-xl border p-4 space-y-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
+    <section className="vp-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -54,13 +51,13 @@ export function StockHeader({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold min-w-0" style={{ color: 'var(--ink-primary)' }}>
+            <h1 className="font-display text-2xl font-extrabold min-w-0" style={{ color: 'var(--ink-primary)' }}>
               {security.name}
             </h1>
             <button
               type="button"
               onClick={() => void onToggleWatchlist(security.shareClassFigi)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
               style={{
                 background: watchlisted ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
                 borderColor: watchlisted ? 'var(--warning)' : 'var(--border-subtle)',
@@ -72,11 +69,11 @@ export function StockHeader({
             </button>
             <Link
               to={`/compare?figis=${encodeURIComponent(security.shareClassFigi)}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold hover:opacity-85"
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold hover:opacity-85"
               style={{
                 background: 'var(--accent-blue-soft)',
                 borderColor: 'var(--accent-blue-border)',
-                color: 'var(--accent-blue)',
+                color: 'var(--accent-blue-ink)',
               }}
             >
               <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />

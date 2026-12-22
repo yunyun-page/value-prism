@@ -31,10 +31,10 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
 
   return (
     <section
-      className="rounded-xl border p-5 space-y-4"
+      className="vp-card rounded-2xl p-5 space-y-4"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
-      <h2 className="text-base font-bold">{t('sync.historyTitle')}</h2>
+      <h2 className="font-display text-base font-bold">{t('sync.historyTitle')}</h2>
       {data.recentRuns.length === 0 ? (
         <EmptyState message={t('sync.noRuns')} compact />
       ) : (
