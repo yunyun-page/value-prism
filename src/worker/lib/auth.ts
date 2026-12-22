@@ -144,7 +144,11 @@ export function extractSessionCookie(cookieHeader: string | undefined): string |
   for (const part of parts) {
     const [k, ...rest] = part.trim().split('=');
     if (k === SESSION_COOKIE_NAME) {
-      return decodeURIComponent(rest.join('='));
+      try {
+        return decodeURIComponent(rest.join('='));
+      } catch {
+        continue;
+      }
     }
   }
   return undefined;

@@ -96,9 +96,9 @@ export function registerSecurityRoutes(app: ApiApp): void {
     // Percentile fallback sample is only needed when the sector cohort is too small.
     const allUniverse = securities.length >= 4 ? securities : await repo.getAllSecurities();
     const peerIds = securities.map((p) => p.id);
-    const [listings, reports] = await Promise.all([
+    const [listings, thesisStatuses] = await Promise.all([
       repo.getListingsForSecurities(peerIds),
-      repo.getValueTrapReportsForSecurities(peerIds),
+      repo.getThesisStatusMap(peerIds),
     ]);
 
     const primaryBySec = buildPrimaryListingMap(listings);
@@ -109,7 +109,7 @@ export function registerSecurityRoutes(app: ApiApp): void {
         ...p,
         primaryTicker: primary?.localTicker ?? '',
         primaryMic: primary?.mic ?? '',
-        thesisStatus: reports.get(p.id)?.thesisStatus ?? 'intact',
+        thesisStatus: thesisStatuses.get(p.id) ?? 'intact',
       };
     });
 
