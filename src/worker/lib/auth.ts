@@ -92,17 +92,19 @@ export async function verifySessionToken(
   secret: string = DEFAULT_DEV_SECRET,
 ): Promise<SessionUser | null> {
   if (!token || !token.includes('.')) return null;
-  const [encodedPayload, encodedSig] = token.split('.');
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, encodedSig] = parts;
   if (!encodedPayload || !encodedSig) return null;
 
   try {
     const expectedSig = await hmacSha256(encodedPayload, secret || DEFAULT_DEV_SECRET);
-    const providedSig = fromBase64Url(encodedSig);
-    if (expectedSig.length !== providedSig.length) return null;
+    const expectedEncodedSig = toBase64Url(expectedSig);
+    if (encodedSig.length !== expectedEncodedSig.length) return null;
 
     let diff = 0;
-    for (let i = 0; i < expectedSig.length; i += 1) {
-      diff |= expectedSig[i] ^ providedSig[i];
+    for (let i = 0; i < expectedEncodedSig.length; i += 1) {
+      diff |= expectedEncodedSig.charCodeAt(i) ^ encodedSig.charCodeAt(i);
     }
     if (diff !== 0) return null;
 
