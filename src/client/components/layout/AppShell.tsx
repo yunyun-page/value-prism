@@ -204,7 +204,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     theme,
     locale,
     navItems,
-    onOpenSearch: () => quickSearch.setSearchOpen(true),
+    onOpenSearch: quickSearch.openSearch,
     searchTriggerRef: quickSearch.searchTriggerRef,
     onCycleTier: cycleTier,
     searchLabel: t('nav.searchTrigger'),

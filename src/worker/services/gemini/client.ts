@@ -5,26 +5,32 @@ import {
   type AllowedGeminiModel,
 } from '@/shared/model-policy';
 import type { CacheStore } from '@/worker/lib/cache';
+import {
+  getGeminiMode,
+  isGeminiEnabled,
+  modelUsageKey,
+  pacificDateKey,
+  readModelUsage,
+  readModelUsageSummary,
+  type GeminiRuntimeMode,
+  type ModelUsageSummaryRow,
+} from './runtime';
+
+export {
+  getGeminiMode,
+  isGeminiEnabled,
+  modelUsageKey,
+  pacificDateKey,
+  readModelUsage,
+  readModelUsageSummary,
+  type GeminiRuntimeMode,
+  type ModelUsageSummaryRow,
+};
 
 export interface GeminiClients {
   v1: GoogleGenAI;
   v1beta: GoogleGenAI;
   isLive: boolean;
-}
-
-export type GeminiRuntimeMode = 'disabled' | 'live-api' | 'deterministic-fallback';
-
-/**
- * Explicit operator kill-switch: Gemini API outbound execution is DISABLED by default
- * unless GEMINI_ENABLED is explicitly set to "true".
- */
-export function isGeminiEnabled(env?: { GEMINI_ENABLED?: string }): boolean {
-  return env?.GEMINI_ENABLED?.trim().toLowerCase() === 'true';
-}
-
-export function getGeminiMode(env?: { GEMINI_ENABLED?: string; GEMINI_API_KEY?: string }): GeminiRuntimeMode {
-  if (!isGeminiEnabled(env)) return 'disabled';
-  return env?.GEMINI_API_KEY?.trim() ? 'live-api' : 'deterministic-fallback';
 }
 
 /**
@@ -52,33 +58,7 @@ export function validateModel<T extends AllowedGeminiModel>(modelId: T): T {
 // exponential-backoff retries, and model-chain cascade (advanced tasks).
 // ---------------------------------------------------------------------------
 
-/** Google API daily quotas reset at midnight Pacific Time. */
-export function pacificDateKey(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Los_Angeles',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(date);
-}
-
-export function modelUsageKey(modelId: AllowedGeminiModel, date: Date = new Date()): string {
-  return `gemini:model:${modelId}:${pacificDateKey(date)}`;
-}
-
 const USAGE_TTL_SECONDS = 86400 * 2;
-
-export async function readModelUsage(
-  cache: CacheStore | null | undefined,
-  modelId: AllowedGeminiModel,
-): Promise<number> {
-  if (!cache) return 0;
-  try {
-    return Number.parseInt((await cache.get(modelUsageKey(modelId))) ?? '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
 
 export async function recordModelUsage(
   cache: CacheStore | null | undefined,
@@ -110,13 +90,6 @@ export async function isModelExhaustedToday(
   modelId: AllowedGeminiModel,
 ): Promise<boolean> {
   return (await readModelUsage(cache, modelId)) >= MODEL_RATE_LIMITS[modelId].rpd;
-}
-
-export interface ModelUsageSummaryRow {
-  modelId: AllowedGeminiModel;
-  usedToday: number;
-  dailyLimit: number;
-  exhausted: boolean;
 }
 
 /**
@@ -151,19 +124,6 @@ export async function acquirePacingSlot(
   } catch {
     // Pacing is a safety margin, not a correctness gate: proceed on KV failure.
   }
-}
-
-export async function readModelUsageSummary(
-  cache: CacheStore | null | undefined,
-  models: AllowedGeminiModel[],
-): Promise<ModelUsageSummaryRow[]> {
-  return Promise.all(
-    models.map(async (modelId) => {
-      const usedToday = await readModelUsage(cache, modelId);
-      const dailyLimit = MODEL_RATE_LIMITS[modelId].rpd;
-      return { modelId, usedToday, dailyLimit, exhausted: usedToday >= dailyLimit };
-    }),
-  );
 }
 
 export type GeminiErrorKind = 'quota_exceeded' | 'rate_limit_exceeded' | 'too_many_requests' | 'model_not_found' | 'other';

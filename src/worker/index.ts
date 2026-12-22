@@ -5,6 +5,7 @@ import { logStructured } from './lib/logger';
 import { isProductionEnvironment, ProductionSecretError } from './lib/auth';
 import type { Env } from './env';
 import { createHttpCacheMiddleware } from './middleware/cache';
+import { createCsrfProtectionMiddleware } from './middleware/csrf';
 import { registerSystemRoutes } from './routes/system';
 import { registerEtfRoutes } from './routes/etfs';
 import { registerSecurityRoutes } from './routes/securities';
@@ -34,6 +35,10 @@ export function createApp() {
     await next();
     applySecurityHeaders(c);
   });
+
+  // Stateless CSRF protection (Sec-Fetch-Site, Origin/Referer, and JSON Content-Type checks)
+  // for all non-safe /api/* requests.
+  app.use('/api/*', createCsrfProtectionMiddleware());
 
   // Multi-tier cache for public read endpoints (see middleware/cache.ts).
   const l1HttpCache = new InMemoryCacheStore();

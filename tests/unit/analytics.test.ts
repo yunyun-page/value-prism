@@ -45,8 +45,121 @@ describe('Value Prism Shared Analytics Utilities', () => {
         expect(ab.weightOverlapPct).toBeLessThanOrEqual(100);
         expect(ab.countOverlapPct).toBeGreaterThanOrEqual(0);
         expect(ab.countOverlapPct).toBeLessThanOrEqual(100);
+        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(15);
       }
     }
+  });
+
+  it('caps off-diagonal sharedHoldings at 15 while keeping exact uncapped metrics and mirrored swapped weights', () => {
+    const etfA = { ...SEED_ANCHOR_ETFS[0], ticker: 'ETFA' };
+    const etfB = { ...SEED_ANCHOR_ETFS[1], ticker: 'ETFB' };
+    const etfEmpty = { ...SEED_ANCHOR_ETFS[2], ticker: 'ETFC' };
+
+    const baseSec = SEED_SECURITIES[0];
+    const sharedTotal = 25;
+    const extraA = 5;
+    const extraB = 15;
+    const securities = Array.from({ length: sharedTotal + extraA + extraB }, (_, idx) => ({
+      ...baseSec,
+      id: `sec-${idx}`,
+      shareClassFigi: `FIGI-${idx}`,
+      name: `Security ${idx}`,
+    }));
+    const tickerMap = new Map(securities.map((s, idx) => [s.id, `T${idx}`]));
+
+    const holdings = [];
+    // 25 shared holdings with distinct weights in ETFA vs ETFB so swapping is verifiable
+    for (let i = 0; i < sharedTotal; i += 1) {
+      const wA = Number((1 + i * 0.2).toFixed(2)); // 1.0 .. 5.8
+      const wB = Number((0.5 + i * 0.1).toFixed(2)); // 0.5 .. 2.9 (strictly smaller than wA)
+      holdings.push(
+        { id: `etfa-${i}`, etfTicker: 'ETFA', securityId: `sec-${i}`, weightPct: wA, marketValueUsdMillions: 10, sharesHeld: 100, asOfDate: '2026-12-01' },
+        { id: `etfb-${i}`, etfTicker: 'ETFB', securityId: `sec-${i}`, weightPct: wB, marketValueUsdMillions: 10, sharesHeld: 100, asOfDate: '2026-12-01' },
+      );
+    }
+    // 5 unique holdings in ETFA (total 30 holdings in ETFA)
+    for (let i = 0; i < extraA; i += 1) {
+      holdings.push({
+        id: `etfa-extra-${i}`,
+        etfTicker: 'ETFA',
+        securityId: `sec-${sharedTotal + i}`,
+        weightPct: 2,
+        marketValueUsdMillions: 10,
+        sharesHeld: 100,
+        asOfDate: '2026-12-01',
+      });
+    }
+    // 15 unique holdings in ETFB (total 40 holdings in ETFB)
+    for (let i = 0; i < extraB; i += 1) {
+      holdings.push({
+        id: `etfb-extra-${i}`,
+        etfTicker: 'ETFB',
+        securityId: `sec-${sharedTotal + extraA + i}`,
+        weightPct: 1,
+        marketValueUsdMillions: 10,
+        sharesHeld: 100,
+        asOfDate: '2026-12-01',
+      });
+    }
+
+    // Expected exact uncapped metrics:
+    // totalA = sum(1 + 0.2*i for i=0..24) + 5*2 = 85 + 10 = 95
+    // totalB = sum(0.5 + 0.1*i for i=0..24) + 15*1 = 42.5 + 15 = 57.5
+    // minCount = min(30, 40) = 30 -> countOverlapPct = round1(25 / 30 * 100) = 83.3
+    const totalA = 95;
+    const totalB = 57.5;
+    let expectedWeightOverlap = 0;
+    for (let i = 0; i < sharedTotal; i += 1) {
+      const normA = ((1 + i * 0.2) / totalA) * 100;
+      const normB = ((0.5 + i * 0.1) / totalB) * 100;
+      expectedWeightOverlap += Math.min(normA, normB);
+    }
+    const expectedWeightOverlapPct = Number(Math.min(100, expectedWeightOverlap).toFixed(1));
+
+    const { matrix } = computePairwiseEtfOverlap(
+      [etfA, etfB, etfEmpty],
+      holdings,
+      securities,
+      tickerMap,
+    );
+
+    const ab = matrix.ETFA.ETFB;
+    const ba = matrix.ETFB.ETFA;
+
+    // Capped sharedHoldings on both off-diagonal and diagonal cells
+    expect(ab.sharedHoldings).toHaveLength(15);
+    expect(ba.sharedHoldings).toHaveLength(15);
+    expect(matrix.ETFA.ETFA.sharedHoldings).toHaveLength(15);
+    expect(matrix.ETFB.ETFB.sharedHoldings).toHaveLength(15);
+
+    // Exact uncapped metrics
+    expect(ab.sharedCount).toBe(25);
+    expect(ba.sharedCount).toBe(25);
+    expect(ab.countOverlapPct).toBe(83.3);
+    expect(ba.countOverlapPct).toBe(83.3);
+    expect(ab.weightOverlapPct).toBe(expectedWeightOverlapPct);
+    expect(ba.weightOverlapPct).toBe(expectedWeightOverlapPct);
+
+    // Top 15 sorted descending by min(weightA, weightB) -> sec-24 down to sec-10
+    expect(ab.sharedHoldings[0].securityId).toBe('sec-24');
+    expect(ab.sharedHoldings[14].securityId).toBe('sec-10');
+
+    // Mirrored pair has identical security order and swapped weightA/weightB
+    expect(ba.etfA).toBe('ETFB');
+    expect(ba.etfB).toBe('ETFA');
+    for (let k = 0; k < 15; k += 1) {
+      expect(ba.sharedHoldings[k].securityId).toBe(ab.sharedHoldings[k].securityId);
+      expect(ba.sharedHoldings[k].weightA).toBe(ab.sharedHoldings[k].weightB);
+      expect(ba.sharedHoldings[k].weightB).toBe(ab.sharedHoldings[k].weightA);
+    }
+
+    // Empty ETF edge case (minCount === 0)
+    expect(matrix.ETFA.ETFC.sharedCount).toBe(0);
+    expect(matrix.ETFA.ETFC.countOverlapPct).toBe(0);
+    expect(matrix.ETFA.ETFC.weightOverlapPct).toBe(0);
+    expect(matrix.ETFA.ETFC.sharedHoldings).toEqual([]);
+    expect(matrix.ETFC.ETFA.sharedCount).toBe(0);
+    expect(matrix.ETFC.ETFA.sharedHoldings).toEqual([]);
   });
 
   it('computes Portfolio X-Ray with automatic 100% normalization and look-through breakdowns', () => {
