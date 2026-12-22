@@ -1,3 +1,13 @@
+import { useId } from 'react';
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableColumnHeader,
+  DataTableHead,
+  DataTableRow,
+  DataTableRowHeader,
+} from '@/client/components/DataTable';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { SyncHealthReport, SyncStageResult } from '@/shared/types';
@@ -28,59 +38,58 @@ interface SyncRunHistoryProps {
 
 export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
   const { locale, t } = useI18n();
+  const headingId = useId();
 
   return (
     <section
       className="vp-card rounded-2xl p-5 space-y-4"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
-      <h2 className="font-display text-base font-bold">{t('sync.historyTitle')}</h2>
+      <h2 id={headingId} className="font-display text-base font-bold">{t('sync.historyTitle')}</h2>
       {data.recentRuns.length === 0 ? (
         <EmptyState message={t('sync.noRuns')} compact />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs min-w-[680px]">
-            <thead>
-              <tr style={{ color: 'var(--ink-muted)' }}>
-                <th className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.lastSync')}</th>
-                <th className="text-left font-bold uppercase tracking-wider py-2 pr-3">Trigger</th>
-                <th className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.status')}</th>
-                <th className="text-left font-bold uppercase tracking-wider py-2">Stages</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.recentRuns.map((run) => (
-                <tr key={run.id} className="border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <td className="py-2.5 pr-3 whitespace-nowrap">
-                    <span className="font-mono-num font-semibold">{formatAbsolute(run.completedAt, locale)}</span>{' '}
-                    <span style={{ color: 'var(--ink-muted)' }}>
-                      ({formatRelative(run.completedAt, nowTick, locale, t)})
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-3 font-mono-num">{run.triggerSource}</td>
-                  <td className="py-2.5 pr-3">
-                    <span
-                      className="inline-flex px-2 py-0.5 rounded-full font-bold"
-                      style={{
-                        color: run.status === 'completed' ? 'var(--positive-ink)' : 'var(--warning-ink)',
-                        background: run.status === 'completed' ? 'var(--positive-soft)' : 'var(--warning-soft)',
-                      }}
-                    >
-                      {run.status}
-                    </span>
-                  </td>
-                  <td className="py-2.5">
-                    <div className="flex flex-wrap gap-1.5">
-                      {run.stepSummary.map((st) => (
-                        <StageChip key={`${run.id}-${st.stage}`} stage={st} />
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable aria-labelledby={headingId} className="w-full text-xs min-w-[680px]">
+          <DataTableHead>
+            <DataTableRow style={{ color: 'var(--ink-muted)' }}>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.lastSync')}</DataTableColumnHeader>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">Trigger</DataTableColumnHeader>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.status')}</DataTableColumnHeader>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2">Stages</DataTableColumnHeader>
+            </DataTableRow>
+          </DataTableHead>
+          <DataTableBody>
+            {data.recentRuns.map((run) => (
+              <DataTableRow key={run.id} className="border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <DataTableRowHeader className="py-2.5 pr-3 text-left font-normal whitespace-nowrap">
+                  <span className="font-mono-num font-semibold">{formatAbsolute(run.completedAt, locale)}</span>{' '}
+                  <span style={{ color: 'var(--ink-muted)' }}>
+                    ({formatRelative(run.completedAt, nowTick, locale, t)})
+                  </span>
+                </DataTableRowHeader>
+                <DataTableCell className="py-2.5 pr-3 font-mono-num">{run.triggerSource}</DataTableCell>
+                <DataTableCell className="py-2.5 pr-3">
+                  <span
+                    className="inline-flex px-2 py-0.5 rounded-full font-bold"
+                    style={{
+                      color: run.status === 'completed' ? 'var(--positive-ink)' : 'var(--warning-ink)',
+                      background: run.status === 'completed' ? 'var(--positive-soft)' : 'var(--warning-soft)',
+                    }}
+                  >
+                    {run.status}
+                  </span>
+                </DataTableCell>
+                <DataTableCell className="py-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {run.stepSummary.map((st) => (
+                      <StageChip key={`${run.id}-${st.stage}`} stage={st} />
+                    ))}
+                  </div>
+                </DataTableCell>
+              </DataTableRow>
+            ))}
+          </DataTableBody>
+        </DataTable>
       )}
     </section>
   );
