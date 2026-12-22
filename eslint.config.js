@@ -13,6 +13,11 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // eslint-plugin-react-hooks v7 ships the React Compiler rules in `recommended`.
+      // Existing fetch/URL-sync hooks intentionally set loading or reset state
+      // synchronously inside effects; migrating them to render-time derivation is
+      // tracked separately from this dependency upgrade.
+      'react-hooks/set-state-in-effect': 'off',
     },
   },
   {

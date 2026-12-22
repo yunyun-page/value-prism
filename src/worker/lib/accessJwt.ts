@@ -268,7 +268,7 @@ export async function verifyCloudflareAccessJwt(
     };
   }
 
-  let valid = false;
+  let valid: boolean;
   try {
     const cryptoKey = await crypto.subtle.importKey(
       'jwk',
