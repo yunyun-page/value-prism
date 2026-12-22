@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, RotateCcw, Star } from 'lucide-react';
+import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
 
 interface ScreenerToolbarProps {
@@ -23,12 +24,20 @@ export function ScreenerToolbar({
 }: ScreenerToolbarProps) {
   const { t } = useI18n();
   const [copiedLink, setCopiedLink] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const copyFilterLink = () => {
     try {
       void navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 1800);
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedLink(false), 1800);
     } catch {
       // ignore
     }
@@ -47,7 +56,12 @@ export function ScreenerToolbar({
 
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Native vs USD Toggle */}
-        <div className="inline-flex rounded-full border p-1 text-xs" style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}>
+        <div
+          role="group"
+          aria-label={t('screener.currencyGroupLabel')}
+          className="inline-flex rounded-full border p-1 text-xs"
+          style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+        >
           {(['NATIVE', 'USD'] as const).map((ccy) => (
             <button
               key={ccy}
@@ -86,9 +100,14 @@ export function ScreenerToolbar({
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
         >
-          {copiedLink ? <Check className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} /> : <Copy className="w-3.5 h-3.5" />}
+          {copiedLink ? (
+            <Check className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} aria-hidden="true" />
+          ) : (
+            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
           {copiedLink ? t('compare.copied') : t('screener.copyLink')}
         </button>
+        <StatusAnnouncer visuallyHidden message={copiedLink ? t('compare.copied') : ''} />
 
         <button
           type="button"
@@ -103,8 +122,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white cursor-pointer transition-opacity hover:opacity-90"
-          style={{ background: 'var(--brand-cobalt)' }}
+          className="vp-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           {t('screener.export')}

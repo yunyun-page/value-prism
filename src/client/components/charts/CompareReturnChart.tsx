@@ -16,7 +16,12 @@ import { useI18n, type Locale } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
 
-export const COMPARE_SERIES_COLORS = ['#00A3D9', '#0B3D91', '#FF5CAE', '#006C45'] as const;
+export const COMPARE_SERIES_COLORS = ['#0077A8', '#0B3D91', '#B01763', '#006C45'] as const;
+export const COMPARE_SERIES_COLORS_DARK = ['#60A5FA', '#4ADE80', '#C084FC', '#FBBF24'] as const;
+
+export function getCompareSeriesColors(theme: ThemeMode): readonly string[] {
+  return theme === 'dark' ? COMPARE_SERIES_COLORS_DARK : COMPARE_SERIES_COLORS;
+}
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
@@ -31,39 +36,40 @@ interface CompareReturnLegendHandle {
   setHoverValues: (values: Record<string, number> | null) => void;
 }
 
-const CompareReturnLegend = forwardRef<CompareReturnLegendHandle, { items: CompareSecurityItem[] }>(
-  function CompareReturnLegend({ items }, ref) {
-    const [hoverValues, setHoverValues] = useState<Record<string, number> | null>(null);
+const CompareReturnLegend = forwardRef<
+  CompareReturnLegendHandle,
+  { items: CompareSecurityItem[]; seriesColors: readonly string[] }
+>(function CompareReturnLegend({ items, seriesColors }, ref) {
+  const [hoverValues, setHoverValues] = useState<Record<string, number> | null>(null);
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        setHoverValues,
-      }),
-      [],
-    );
+  useImperativeHandle(
+    ref,
+    () => ({
+      setHoverValues,
+    }),
+    [],
+  );
 
-    return (
-      <>
-        {items.map((item, idx) => {
-          const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
-          const val = hoverValues?.[item.security.shareClassFigi] ?? item.periodReturnPct;
-          return (
-            <span key={item.security.shareClassFigi} className="inline-flex items-center gap-1.5 font-mono-num">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
-              <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
-                {item.primaryListing.localTicker}
-              </span>
-              <span className="font-semibold" style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
-                {formatPct(val)}
-              </span>
+  return (
+    <>
+      {items.map((item, idx) => {
+        const color = seriesColors[idx % seriesColors.length];
+        const val = hoverValues?.[item.security.shareClassFigi] ?? item.periodReturnPct;
+        return (
+          <span key={item.security.shareClassFigi} className="inline-flex items-center gap-1.5 font-mono-num">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
+            <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
+              {item.primaryListing.localTicker}
             </span>
-          );
-        })}
-      </>
-    );
-  },
-);
+            <span className="font-semibold" style={{ color: val >= 0 ? 'var(--positive)' : 'var(--negative)' }}>
+              {formatPct(val)}
+            </span>
+          </span>
+        );
+      })}
+    </>
+  );
+});
 
 function buildCompareChartOptions(theme: ThemeMode, locale: Locale): DeepPartial<TimeChartOptions> {
   const isDark = theme === 'dark';
@@ -113,6 +119,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
 
   const { theme } = useTheme();
   const { locale } = useI18n();
+  const seriesColors = getCompareSeriesColors(theme);
 
   const themeRef = useRef<ThemeMode>(theme);
   const localeRef = useRef<Locale>(locale);
@@ -198,14 +205,20 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    if (
-      appliedThemeLocaleRef.current?.theme === theme &&
-      appliedThemeLocaleRef.current?.locale === locale
-    ) {
+    const prev = appliedThemeLocaleRef.current;
+    if (prev?.theme === theme && prev?.locale === locale) {
       return;
     }
+    const themeChanged = prev?.theme !== theme;
     appliedThemeLocaleRef.current = { theme, locale };
     chart.applyOptions(buildCompareChartOptions(theme, locale));
+
+    if (themeChanged) {
+      const chartSeriesColors = getCompareSeriesColors(theme);
+      seriesMetaRef.current.forEach(({ series }, idx) => {
+        series.applyOptions({ color: chartSeriesColors[idx % chartSeriesColors.length] });
+      });
+    }
   }, [theme, locale]);
 
   // 3. Rebuild LineSeries items and fitContent only when items change
@@ -229,8 +242,9 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
     if (items.length === 0) return;
 
     const nextMeta: Array<{ figi: string; series: ISeriesApi<'Line'> }> = [];
+    const chartSeriesColors = getCompareSeriesColors(themeRef.current);
     items.forEach((item, idx) => {
-      const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+      const color = chartSeriesColors[idx % chartSeriesColors.length];
       const lineSeries = chart.addSeries(LineSeries, {
         color,
         lineWidth: 2,
@@ -270,7 +284,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
           <span className="font-bold" style={{ color: 'var(--ink-primary)' }}>
             {title}
           </span>
-          <CompareReturnLegend ref={legendRef} items={items} />
+          <CompareReturnLegend ref={legendRef} items={items} seriesColors={seriesColors} />
         </div>
 
         <div
@@ -298,7 +312,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
         ref={containerRef}
         className="w-full"
         style={{ minHeight: 340 }}
-        role="img"
+        role="region"
         aria-label={`${title}: ${items
           .map((it) => `${it.primaryListing.localTicker} ${it.periodReturnPct.toFixed(1)}%`)
           .join(', ')}`}

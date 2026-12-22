@@ -1016,6 +1016,8 @@ describe('Chart Performance: Crosshair Isolation & Split Lifecycle Effects', () 
     expect(chart.removeCalls).toBe(0);
     expect(chart.fitContentCalls).toBe(1);
     expect(chart.applyOptionsCalls).toHaveLength(2);
+    expect(chart.series[0].applyOptionsCalls).toEqual([{ color: '#60A5FA' }]);
+    expect(chart.series[1].applyOptionsCalls).toEqual([{ color: '#4ADE80' }]);
 
     // 6. Items change -> rebuilds series, calls fitContent, resets legend to new periodReturnPct
     act(() => setItemsState(items2));

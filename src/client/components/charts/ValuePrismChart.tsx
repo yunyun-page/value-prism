@@ -668,7 +668,7 @@ export function ValuePrismChart({
         ref={containerRef}
         className="w-full"
         style={{ minHeight: 360 }}
-        role="img"
+        role="region"
         aria-label={
           isBenchmarkMode
             ? `Relative return chart versus ${benchmarkSeries?.etfTicker ?? 'benchmark'}, ${range} range`
