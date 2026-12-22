@@ -5,12 +5,17 @@ import {
   LineSeries,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { useTheme } from '@/client/lib/theme';
+import { useTheme, type ThemeMode } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
 
-export const COMPARE_SERIES_COLORS = ['#00A3D9', '#0B3D91', '#FF5CAE', '#006C45'] as const;
+export const COMPARE_SERIES_COLORS = ['#0077A8', '#0B3D91', '#B01763', '#006C45'] as const;
+export const COMPARE_SERIES_COLORS_DARK = ['#60A5FA', '#4ADE80', '#C084FC', '#FBBF24'] as const;
+
+export function getCompareSeriesColors(theme: ThemeMode): readonly string[] {
+  return theme === 'dark' ? COMPARE_SERIES_COLORS_DARK : COMPARE_SERIES_COLORS;
+}
 
 interface CompareReturnChartProps {
   items: CompareSecurityItem[];
@@ -29,6 +34,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { theme } = useTheme();
   const { locale } = useI18n();
+  const seriesColors = getCompareSeriesColors(theme);
   const [hoverValues, setHoverValues] = useState<Record<string, number>>({});
 
   useEffect(() => {
@@ -68,9 +74,10 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
     });
 
     const seriesMeta: Array<{ figi: string; series: ReturnType<typeof chart.addSeries> }> = [];
+    const chartSeriesColors = getCompareSeriesColors(theme);
 
     items.forEach((item, idx) => {
-      const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+      const color = chartSeriesColors[idx % chartSeriesColors.length];
       const lineSeries = chart.addSeries(LineSeries, {
         color,
         lineWidth: 2,
@@ -139,7 +146,7 @@ export function CompareReturnChart({ items, range, onRangeChange, title }: Compa
             {title}
           </span>
           {items.map((item, idx) => {
-            const color = COMPARE_SERIES_COLORS[idx % COMPARE_SERIES_COLORS.length];
+            const color = seriesColors[idx % seriesColors.length];
             const val = hoverValues[item.security.shareClassFigi] ?? item.periodReturnPct;
             return (
               <span key={item.security.shareClassFigi} className="inline-flex items-center gap-1.5 font-mono-num">
