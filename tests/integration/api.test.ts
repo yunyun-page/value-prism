@@ -948,98 +948,125 @@ describe('CSRF Protection Middleware (Origin, Sec-Fetch-Site, and JSON Content-T
   });
 
   it('blocks same-site cross-origin watchlist mutations from sibling *.yunyun.page subdomains', async () => {
-    // Establish a legitimate same-origin session first.
-    const loginRes = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/auth/session', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          'Content-Type': 'application/json; charset=utf-8',
-        },
-        body: JSON.stringify({ email: 'csrf-wl@valueprism.app', displayName: 'Watchlist User', tier: 'free' }),
-      }),
-      prodEnv,
-    );
-    expect(loginRes.status).toBe(200);
-    const setCookie = loginRes.headers.get('set-cookie') ?? '';
-    expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
-    expect(setCookie).toContain('; Secure');
-    const cookiePair = setCookie.split(';')[0];
+    clearAccessJwksCache();
+    const issuer = await createAccessTestIssuer();
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === `https://${issuer.teamDomain}/cdn-cgi/access/certs`) {
+        return new Response(JSON.stringify({ keys: [issuer.publicJwk] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return originalFetch(input, init);
+    });
 
-    // Forged POST from sibling subdomain must return 403 and leave watchlist empty.
-    const forgedPost = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://sibling.yunyun.page',
-          'Sec-Fetch-Site': 'same-site',
-          'Content-Type': 'text/plain',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(forgedPost.status).toBe(403);
+    try {
+      const accessProdEnv: Env = {
+        ...prodEnv,
+        CF_ACCESS_TEAM_DOMAIN: issuer.teamDomain,
+        CF_ACCESS_AUD: issuer.aud,
+      };
+      const verifiedJwt = await issuer.signAssertion({ email: 'csrf-wl@valueprism.app', name: 'Watchlist User' });
 
-    const wlAfterForged = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist', {
-        headers: { Cookie: cookiePair },
-      }),
-      prodEnv,
-    );
-    expect(wlAfterForged.status).toBe(200);
-    const wlBody = (await wlAfterForged.json()) as { figis: string[] };
-    expect(wlBody.figis).toEqual([]);
+      // Establish a legitimate same-origin session first.
+      const loginRes = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/auth/session', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cf-Access-Jwt-Assertion': verifiedJwt,
+          },
+          body: JSON.stringify({ email: 'csrf-wl@valueprism.app', displayName: 'Watchlist User', tier: 'free' }),
+        }),
+        accessProdEnv,
+      );
+      expect(loginRes.status).toBe(200);
+      const setCookie = loginRes.headers.get('set-cookie') ?? '';
+      expect(setCookie).toContain('HttpOnly');
+      expect(setCookie).toContain('SameSite=Lax');
+      expect(setCookie).toContain('; Secure');
+      const cookiePair = setCookie.split(';')[0];
 
-    // Legitimate same-origin watchlist POST without Content-Type (empty body) succeeds.
-    const okPost = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(okPost.status).toBe(200);
-    const okPostBody = (await okPost.json()) as { saved: boolean; figis: string[] };
-    expect(okPostBody.saved).toBe(true);
-    expect(okPostBody.figis).toContain('BBG001S5V8V9');
+      // Forged POST from sibling subdomain must return 403 and leave watchlist empty.
+      const forgedPost = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://sibling.yunyun.page',
+            'Sec-Fetch-Site': 'same-site',
+            'Content-Type': 'text/plain',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(forgedPost.status).toBe(403);
 
-    // Forged DELETE from sibling subdomain is rejected and keeps the item saved.
-    const forgedDelete = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'DELETE',
-        headers: {
-          Origin: 'https://sibling.yunyun.page',
-          'Sec-Fetch-Site': 'same-site',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(forgedDelete.status).toBe(403);
+      const wlAfterForged = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist', {
+          headers: { Cookie: cookiePair },
+        }),
+        accessProdEnv,
+      );
+      expect(wlAfterForged.status).toBe(200);
+      const wlBody = (await wlAfterForged.json()) as { figis: string[] };
+      expect(wlBody.figis).toEqual([]);
 
-    // Legitimate same-origin DELETE succeeds.
-    const okDelete = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'DELETE',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(okDelete.status).toBe(200);
-    const okDeleteBody = (await okDelete.json()) as { removed: boolean; figis: string[] };
-    expect(okDeleteBody.removed).toBe(true);
-    expect(okDeleteBody.figis).toEqual([]);
+      // Legitimate same-origin watchlist POST without Content-Type (empty body) succeeds.
+      const okPost = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(okPost.status).toBe(200);
+      const okPostBody = (await okPost.json()) as { saved: boolean; figis: string[] };
+      expect(okPostBody.saved).toBe(true);
+      expect(okPostBody.figis).toContain('BBG001S5V8V9');
+
+      // Forged DELETE from sibling subdomain is rejected and keeps the item saved.
+      const forgedDelete = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'DELETE',
+          headers: {
+            Origin: 'https://sibling.yunyun.page',
+            'Sec-Fetch-Site': 'same-site',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(forgedDelete.status).toBe(403);
+
+      // Legitimate same-origin DELETE succeeds.
+      const okDelete = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'DELETE',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(okDelete.status).toBe(200);
+      const okDeleteBody = (await okDelete.json()) as { removed: boolean; figis: string[] };
+      expect(okDeleteBody.removed).toBe(true);
+      expect(okDeleteBody.figis).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      clearAccessJwksCache();
+    }
   });
 
   it('returns 415 for text/plain, form-encoded, or missing Content-Type on JSON mutation endpoints', async () => {
