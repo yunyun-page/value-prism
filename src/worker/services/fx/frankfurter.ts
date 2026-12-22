@@ -1,4 +1,4 @@
-import { SEED_AS_OF_DATE, SEED_ECB_RATE_MAP } from '@/worker/db/seedData';
+import { SEED_AS_OF_DATE, SEED_ECB_RATE_MAP } from '@/worker/db/fxFallback';
 import type { CacheStore } from '@/worker/lib/cache';
 
 export const FRANKFURTER_ECB_QUOTES = [

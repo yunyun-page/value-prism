@@ -415,9 +415,10 @@ export function buildSyncHealthReport(input: {
 
   const latestRun = runsDesc[0] ?? null;
   let overallStatus: SyncHealthReport['overallStatus'];
-  // GitHub Actions runs stages one HTTP call at a time (sync-daily.yml), so a single failed
-  // stage produces a single-stage 'failed' run record. Escalate to outage only when multiple
-  // sources are simultaneously in error; one error degrades instead of declaring a full outage.
+  // GitHub Actions runs all requested stages in a single invocation (sync-daily.yml), so a
+  // single failed stage produces a 'partial' run record (or 'failed' if only one stage ran).
+  // Escalate to outage only when multiple sources are simultaneously in error; one error
+  // degrades instead of declaring a full outage.
   if (summary.error >= 2) {
     overallStatus = 'outage';
   } else if (

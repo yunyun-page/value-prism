@@ -1,10 +1,22 @@
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpDown, Star } from 'lucide-react';
+import { Star } from 'lucide-react';
+import { SortableColumnHeader, type SortDirection } from '@/client/components/ui/SortableColumnHeader';
+import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
 import { ThesisBadge } from '@/client/components/thesis/ThesisBadge';
 import { formatCurrencyValue, formatMultiple, formatPct } from '@/shared/currency';
 import type { ScreenerRow } from '@/worker/db/repository';
 import { PAGE_SIZE } from '../screener.constants';
+
+const SORT_COLUMN_LABELS: Record<string, string> = {
+  dayChangePct: '1D %',
+  fwdPe: 'Fwd P/E',
+  pbRatio: 'P/B',
+  fcfYieldPct: 'FCF Yld',
+  shareholderYieldPct: 'Sh. Yield',
+  piotroskiFScore: 'F-Score',
+};
 
 interface ScreenerTableProps {
   rows: ScreenerRow[];
@@ -14,6 +26,8 @@ interface ScreenerTableProps {
   currency: 'NATIVE' | 'USD';
   loading: boolean;
   error: string | null;
+  sortBy: string;
+  sortDir: SortDirection;
   onSort: (col: string) => void;
   watchlistFigis: Set<string>;
   onToggleWatchlist: (figi: string) => void;
@@ -29,6 +43,8 @@ export function ScreenerTable({
   currency,
   loading,
   error,
+  sortBy,
+  sortDir,
   onSort,
   watchlistFigis,
   onToggleWatchlist,
@@ -36,14 +52,27 @@ export function ScreenerTable({
   onToggleCompareFigi,
 }: ScreenerTableProps) {
   const { t } = useI18n();
+  const prevSortRef = useRef({ sortBy, sortDir });
+  const [sortAnnouncement, setSortAnnouncement] = useState('');
+
+  useEffect(() => {
+    const prev = prevSortRef.current;
+    if (prev.sortBy !== sortBy || prev.sortDir !== sortDir) {
+      prevSortRef.current = { sortBy, sortDir };
+      const columnLabel = SORT_COLUMN_LABELS[sortBy] ?? sortBy;
+      const directionLabel = sortDir === 'asc' ? 'ascending' : 'descending';
+      setSortAnnouncement(`Sorted by ${columnLabel}, ${directionLabel}`);
+    }
+  }, [sortBy, sortDir]);
 
   return (
     <section className="vp-card rounded-2xl overflow-hidden">
       <div className="vp-halftone-cyan px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}>
-        <span>
+        <StatusAnnouncer as="span">
           {t('screener.showing')} <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{rows.length}</strong> {t('screener.ofCount')}{' '}
           <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{totalCount}</strong> {t('screener.developedEquitiesNote')}
-        </span>
+        </StatusAnnouncer>
+        <StatusAnnouncer visuallyHidden message={sortAnnouncement} />
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -76,40 +105,16 @@ export function ScreenerTable({
               className="border-b text-xs uppercase tracking-wider"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
             >
-              <th className="py-3 px-4 font-semibold">{t('screener.securityVenue')}</th>
-              <th className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</th>
-              <th className="py-3 px-3 font-semibold text-right">
-                <button type="button" onClick={() => onSort('dayChangePct')} className="inline-flex items-center gap-1 cursor-pointer">
-                  1D % <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold text-right">
-                <button type="button" onClick={() => onSort('fwdPe')} className="inline-flex items-center gap-1 cursor-pointer">
-                  Fwd P/E <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold text-right">
-                <button type="button" onClick={() => onSort('pbRatio')} className="inline-flex items-center gap-1 cursor-pointer">
-                  P/B <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold text-right">
-                <button type="button" onClick={() => onSort('fcfYieldPct')} className="inline-flex items-center gap-1 cursor-pointer">
-                  FCF Yld <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold text-right">
-                <button type="button" onClick={() => onSort('shareholderYieldPct')} className="inline-flex items-center gap-1 cursor-pointer">
-                  Sh. Yield <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold text-center">
-                <button type="button" onClick={() => onSort('piotroskiFScore')} className="inline-flex items-center gap-1 cursor-pointer">
-                  F-Score <ArrowUpDown className="w-3 h-3" />
-                </button>
-              </th>
-              <th className="py-3 px-3 font-semibold">{t('screener.etfOverlap')}</th>
-              <th className="py-3 px-4 font-semibold">{t('thesis.aiThesis')}</th>
+              <th scope="col" className="py-3 px-4 font-semibold">{t('screener.securityVenue')}</th>
+              <th scope="col" className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</th>
+              <SortableColumnHeader column="dayChangePct" label="1D %" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+              <SortableColumnHeader column="fwdPe" label="Fwd P/E" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+              <SortableColumnHeader column="pbRatio" label="P/B" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+              <SortableColumnHeader column="fcfYieldPct" label="FCF Yld" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+              <SortableColumnHeader column="shareholderYieldPct" label="Sh. Yield" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+              <SortableColumnHeader column="piotroskiFScore" label="F-Score" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />
+              <th scope="col" className="py-3 px-3 font-semibold">{t('screener.etfOverlap')}</th>
+              <th scope="col" className="py-3 px-4 font-semibold">{t('thesis.aiThesis')}</th>
             </tr>
           </thead>
           <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -134,12 +139,17 @@ export function ScreenerTable({
                       />
                       <button
                         type="button"
+                        aria-pressed={watchlistFigis.has(row.shareClassFigi)}
                         onClick={() => void onToggleWatchlist(row.shareClassFigi)}
                         className="mt-0.5 p-1 rounded cursor-pointer"
                         style={{ color: watchlistFigis.has(row.shareClassFigi) ? 'var(--warning)' : 'var(--ink-muted)' }}
                         aria-label={`${t('screener.watchlist')}: ${row.name}`}
                       >
-                        <Star className="w-4 h-4" fill={watchlistFigis.has(row.shareClassFigi) ? 'currentColor' : 'none'} />
+                        <Star
+                          className="w-4 h-4"
+                          fill={watchlistFigis.has(row.shareClassFigi) ? 'currentColor' : 'none'}
+                          aria-hidden="true"
+                        />
                       </button>
                       <Link to={`/stocks/${row.shareClassFigi}`} className="group block">
                         <div className="flex items-center gap-2">

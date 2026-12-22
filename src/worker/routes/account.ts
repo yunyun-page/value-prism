@@ -1,3 +1,4 @@
+import { sanitizeSignInUrl } from '../lib/accessJwt';
 import {
   deriveUserId,
   isProductionEnvironment,
@@ -6,26 +7,33 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from '../lib/auth';
-import { getAuthenticatedUser, resolveRequestedTier } from '../lib/requestAuth';
-import { isGeminiEnabled } from '../services/gemini/client';
+import { getAuthenticatedUser, resolveProductionIdentity, resolveRequestedTier } from '../lib/requestAuth';
+import { isGeminiEnabled } from '../services/gemini/runtime';
 import { AuthSessionBodySchema } from '../schemas';
 import { repoOf, type ApiApp } from './helpers';
 
 export function registerAccountRoutes(app: ApiApp): void {
   app.get('/api/auth/me', async (c) => {
     const geminiEnabled = isGeminiEnabled(c.env);
+    const production = isProductionEnvironment(c.env);
+    const authMode = production ? 'verified' : 'demo';
+    const signInUrl = production ? sanitizeSignInUrl(c.env?.CF_ACCESS_LOGIN_URL) : null;
     const user = await getAuthenticatedUser(c);
     if (!user) {
       return c.json({
         authenticated: false,
         user: null,
         geminiEnabled,
+        authMode,
+        signInUrl,
       });
     }
     return c.json({
       authenticated: true,
       user,
       geminiEnabled,
+      authMode,
+      signInUrl,
     });
   });
 
@@ -46,22 +54,47 @@ export function registerAccountRoutes(app: ApiApp): void {
       throw error;
     }
 
-    // Pro tier is never self-service: allowlist-gated (or demo identity outside production).
-    const tierResolution = resolveRequestedTier(c.env, parsed.data.tier, parsed.data.email);
+    const production = isProductionEnvironment(c.env);
+    let email: string;
+    let displayName: string;
+
+    if (production) {
+      // Production fail-closed: require a cryptographically verified identity assertion
+      // before checking PRO_TIER_EMAILS, touching the users table, or minting a cookie.
+      const identityResult = await resolveProductionIdentity(c);
+      if (!identityResult.ok) {
+        return c.json({ error: identityResult.error, code: identityResult.code }, identityResult.status);
+      }
+      email = identityResult.identity.email;
+      const hasExplicitDisplayName =
+        typeof raw === 'object' &&
+        raw !== null &&
+        typeof (raw as Record<string, unknown>).displayName === 'string' &&
+        ((raw as Record<string, unknown>).displayName as string).trim().length > 0;
+      displayName =
+        identityResult.identity.displayName ??
+        (hasExplicitDisplayName ? parsed.data.displayName : email.split('@')[0].slice(0, 60));
+    } else {
+      // Passwordless demo sign-in is restricted strictly to non-production environments.
+      email = parsed.data.email.trim().toLowerCase();
+      displayName = parsed.data.displayName;
+    }
+
+    // Pro tier is never self-service: allowlist-gated (using the verified email claim in production).
+    const tierResolution = resolveRequestedTier(c.env, parsed.data.tier, email);
     const tier = tierResolution.tier;
-    const email = parsed.data.email.toLowerCase();
     const userId = await deriveUserId(email);
     const repo = repoOf(c);
     await repo.upsertUser({
       id: userId,
       email,
-      displayName: parsed.data.displayName,
+      displayName,
       tier,
     });
 
-    const token = await signSessionToken({ userId, email, displayName: parsed.data.displayName, tier }, sessionSecret);
+    const token = await signSessionToken({ userId, email, displayName, tier }, sessionSecret);
 
-    const secureFlag = isProductionEnvironment(c.env) ? '; Secure' : '';
+    const secureFlag = production ? '; Secure' : '';
     c.header(
       'Set-Cookie',
       `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secureFlag}`,
@@ -69,7 +102,7 @@ export function registerAccountRoutes(app: ApiApp): void {
 
     return c.json({
       authenticated: true,
-      user: { userId, email, displayName: parsed.data.displayName, tier },
+      user: { userId, email, displayName, tier },
       tierRequested: parsed.data.tier,
       tierDowngraded: tierResolution.downgraded,
     });
