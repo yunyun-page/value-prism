@@ -22,7 +22,7 @@ export function WireFilters({
 
   return (
     <section
-      className="rounded-xl border p-3.5 flex flex-wrap items-center gap-3"
+      className="vp-card rounded-2xl p-4 flex flex-wrap items-center gap-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <input

@@ -46,7 +46,7 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
 
   return (
     <section
-      className="rounded-xl border p-4 space-y-3"
+      className="vp-halftone-cyan rounded-2xl border p-5 space-y-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

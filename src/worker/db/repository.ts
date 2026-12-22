@@ -1393,8 +1393,12 @@ export class ValuePrismRepository {
     await this.init();
     await this.db
       .prepare(
-        `INSERT OR REPLACE INTO users (id, email, display_name, tier, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO users (id, email, display_name, tier, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           email = excluded.email,
+           display_name = excluded.display_name,
+           tier = excluded.tier`,
       )
       .bind(user.id, user.email, user.displayName, user.tier, new Date().toISOString())
       .run();

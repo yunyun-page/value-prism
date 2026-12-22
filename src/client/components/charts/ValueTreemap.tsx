@@ -24,43 +24,43 @@ function getTileColors(row: ScreenerRow, metric: ColorMetric, isDark: boolean): 
   if (metric === 'dayChangePct') {
     if (isDark) {
       if (row.dayChangePct >= 2)
-        return { bg: 'rgba(21,128,61,0.82)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)', metric: '#FFFFFF' };
+        return { bg: 'rgba(0,163,108,0.82)', border: 'rgba(74,222,128,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', metric: '#FFFFFF' };
       if (row.dayChangePct >= 0.5)
-        return { bg: '#052E16', border: 'rgba(74,222,128,0.38)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
+        return { bg: 'rgba(5,59,32,0.85)', border: 'rgba(74,222,128,0.38)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct > 0)
-        return { bg: 'rgba(5,46,22,0.55)', border: 'rgba(74,222,128,0.28)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
+        return { bg: 'rgba(5,59,32,0.48)', border: 'rgba(74,222,128,0.28)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
       if (row.dayChangePct <= -2)
-        return { bg: 'rgba(185,28,28,0.82)', border: 'rgba(248,113,113,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)', metric: '#FFFFFF' };
+        return { bg: 'rgba(187,15,67,0.85)', border: 'rgba(255,135,151,0.55)', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)', metric: '#FFFFFF' };
       if (row.dayChangePct <= -0.8)
-        return { bg: '#450A0A', border: 'rgba(248,113,113,0.38)', ink: '#FECACA', sub: '#FCA5A5', metric: '#F87171' };
-      return { bg: 'rgba(69,10,10,0.55)', border: 'rgba(248,113,113,0.28)', ink: '#FECACA', sub: '#FCA5A5', metric: '#F87171' };
+        return { bg: 'rgba(103,0,32,0.82)', border: 'rgba(255,135,151,0.38)', ink: '#FFD9DC', sub: '#FFA8B5', metric: '#FF8797' };
+      return { bg: 'rgba(103,0,32,0.46)', border: 'rgba(255,135,151,0.28)', ink: '#FFD9DC', sub: '#FFA8B5', metric: '#FF8797' };
     }
-    if (row.dayChangePct >= 2) return { bg: '#15803D', border: '#14532D', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)' };
-    if (row.dayChangePct >= 0.5) return { bg: '#86EFAC', border: '#4ADE80', ink: '#14532D', sub: '#166534' };
-    if (row.dayChangePct > 0) return { bg: '#F0FDF4', border: '#BBF7D0', ink: '#166534', sub: '#15803D' };
-    if (row.dayChangePct <= -2) return { bg: '#B91C1C', border: '#7F1D1D', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.85)' };
-    if (row.dayChangePct <= -0.8) return { bg: '#FCA5A5', border: '#F87171', ink: '#7F1D1D', sub: '#991B1B' };
-    return { bg: '#FEF2F2', border: '#FECACA', ink: '#991B1B', sub: '#B91C1C' };
+    if (row.dayChangePct >= 2) return { bg: '#006C45', border: '#004D30', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)' };
+    if (row.dayChangePct >= 0.5) return { bg: '#B4F0D5', border: '#4CD399', ink: '#004D30', sub: '#006C45' };
+    if (row.dayChangePct > 0) return { bg: '#E6F7EF', border: '#A7E3C6', ink: '#004D30', sub: '#006C45' };
+    if (row.dayChangePct <= -2) return { bg: '#BB0F43', border: '#80072B', ink: '#FFFFFF', sub: 'rgba(255,255,255,0.88)' };
+    if (row.dayChangePct <= -0.8) return { bg: '#FFC5D1', border: '#F58AA0', ink: '#80072B', sub: '#BB0F43' };
+    return { bg: '#FFECEF', border: '#F8B8C6', ink: '#80072B', sub: '#BB0F43' };
   }
   if (metric === 'fwdPe') {
     if (isDark) {
-      if (row.fwdPe <= 9.0) return { bg: '#172554', border: 'rgba(96,165,250,0.5)', ink: '#BFDBFE', sub: '#93C5FD', metric: '#60A5FA' };
-      if (row.fwdPe <= 13.0) return { bg: 'rgba(23,37,84,0.55)', border: 'rgba(96,165,250,0.32)', ink: '#DBEAFE', sub: '#93C5FD', metric: '#60A5FA' };
-      return { bg: '#18181B', border: '#3F3F46', ink: '#E4E4E7', sub: '#A1A1AA', metric: '#D4D4D8' };
+      if (row.fwdPe <= 9.0) return { bg: '#0B3D91', border: 'rgba(46,196,241,0.58)', ink: '#EAF2FF', sub: '#92E3FF', metric: '#2EC4F1' };
+      if (row.fwdPe <= 13.0) return { bg: 'rgba(11,61,145,0.45)', border: 'rgba(46,196,241,0.34)', ink: '#D6E8FF', sub: '#92E3FF', metric: '#78D1FF' };
+      return { bg: '#0F1E3A', border: '#2E528F', ink: '#D6E8FF', sub: '#8AA7D1', metric: '#BDD3F2' };
     }
-    if (row.fwdPe <= 9.0) return { bg: '#DBEAFE', border: '#93C5FD', ink: '#1E3A8A', sub: '#1D4ED8' };
-    if (row.fwdPe <= 13.0) return { bg: '#EFF6FF', border: '#BFDBFE', ink: '#1E40AF', sub: '#2563EB' };
-    return { bg: '#F1F5F9', border: '#CBD5E1', ink: '#0F172A', sub: '#475569' };
+    if (row.fwdPe <= 9.0) return { bg: '#0B3D91', border: '#082E6E', ink: '#FFFFFF', sub: '#C7E8FF' };
+    if (row.fwdPe <= 13.0) return { bg: '#D6EEFF', border: '#75C9EB', ink: '#0B3D91', sub: '#006689' };
+    return { bg: '#EEF6FF', border: '#CBE2FA', ink: '#0B192E', sub: '#4A638A' };
   }
   // piotroskiFScore
   if (isDark) {
-    if (row.piotroskiFScore >= 8) return { bg: '#052E16', border: 'rgba(74,222,128,0.45)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
-    if (row.piotroskiFScore >= 6) return { bg: '#172554', border: 'rgba(96,165,250,0.4)', ink: '#BFDBFE', sub: '#93C5FD', metric: '#60A5FA' };
-    return { bg: '#451A03', border: 'rgba(251,191,36,0.45)', ink: '#FDE68A', sub: '#FCD34D', metric: '#FBBF24' };
+    if (row.piotroskiFScore >= 8) return { bg: 'rgba(5,59,32,0.85)', border: 'rgba(74,222,128,0.45)', ink: '#BBF7D0', sub: '#86EFAC', metric: '#4ADE80' };
+    if (row.piotroskiFScore >= 6) return { bg: '#0B3D91', border: 'rgba(46,196,241,0.42)', ink: '#D6E8FF', sub: '#92E3FF', metric: '#2EC4F1' };
+    return { bg: 'rgba(77,40,0,0.82)', border: 'rgba(251,191,36,0.45)', ink: '#FDE68A', sub: '#FCD34D', metric: '#FBBF24' };
   }
-  if (row.piotroskiFScore >= 8) return { bg: '#DCFCE7', border: '#86EFAC', ink: '#14532D', sub: '#166534' };
-  if (row.piotroskiFScore >= 6) return { bg: '#EFF6FF', border: '#BFDBFE', ink: '#1E3A8A', sub: '#1D4ED8' };
-  return { bg: '#FEF3C7', border: '#FCD34D', ink: '#78350F', sub: '#92400E' };
+  if (row.piotroskiFScore >= 8) return { bg: '#E6F7EF', border: '#8FD9B6', ink: '#004D30', sub: '#006C45' };
+  if (row.piotroskiFScore >= 6) return { bg: '#E2F3FF', border: '#8CD7F2', ink: '#0B3D91', sub: '#006689' };
+  return { bg: '#FFF2E5', border: '#F5C496', ink: '#662C00', sub: '#9B4500' };
 }
 
 export function ValueTreemap({ securities }: ValueTreemapProps) {
@@ -86,16 +86,16 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
   });
 
   return (
-    <div className="vp-card-focal rounded-lg p-4 h-full flex flex-col">
+    <div className="vp-card-focal rounded-2xl overflow-hidden h-full flex flex-col">
       <div
-        className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        className="vp-halftone-cyan flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b"
+        style={{ borderColor: 'var(--border-default)' }}
       >
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--accent-blue)' }}>
             {t('pulse.treemapEyebrow')}
           </div>
-          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 className="font-display text-lg font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('pulse.treemap')}
           </h2>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
@@ -105,17 +105,17 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-md border p-0.5 text-xs"
-            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+            className="inline-flex rounded-full border p-1 text-xs"
+            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
             <button
               type="button"
               aria-pressed={groupBy === 'region'}
               onClick={() => setGroupBy('region')}
-              className="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
               style={{
-                background: groupBy === 'region' ? 'var(--bg-surface)' : 'transparent',
-                color: groupBy === 'region' ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                background: groupBy === 'region' ? 'var(--brand-cobalt)' : 'transparent',
+                color: groupBy === 'region' ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
               {t('pulse.treemapByRegion')}
@@ -124,10 +124,10 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
               type="button"
               aria-pressed={groupBy === 'gicsSector'}
               onClick={() => setGroupBy('gicsSector')}
-              className="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
               style={{
-                background: groupBy === 'gicsSector' ? 'var(--bg-surface)' : 'transparent',
-                color: groupBy === 'gicsSector' ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                background: groupBy === 'gicsSector' ? 'var(--brand-cobalt)' : 'transparent',
+                color: groupBy === 'gicsSector' ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
               {t('pulse.treemapBySector')}
@@ -135,8 +135,8 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
           </div>
 
           <div
-            className="inline-flex rounded-md border p-0.5 text-xs"
-            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
+            className="inline-flex rounded-full border p-1 text-xs"
+            style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
             {(
               [
@@ -150,10 +150,10 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                 type="button"
                 aria-pressed={metric === id}
                 onClick={() => setMetric(id)}
-                className="px-2.5 py-1 rounded font-medium cursor-pointer transition-colors"
+                className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
                 style={{
-                  background: metric === id ? 'var(--bg-surface)' : 'transparent',
-                  color: metric === id ? 'var(--accent-blue)' : 'var(--ink-muted)',
+                  background: metric === id ? 'var(--brand-cobalt)' : 'transparent',
+                  color: metric === id ? '#FFFFFF' : 'var(--ink-muted)',
                 }}
               >
                 {label}
@@ -163,7 +163,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
         </div>
       </div>
 
-      <div className="space-y-4 flex-1">
+      <div className="p-5 space-y-4 flex-1">
         {orderedGroups.map(([groupName, items]) => {
           const totalCap = items.reduce((acc, s) => acc + s.marketCapUsdBillions, 0);
           const groupKey = groupBy === 'region' ? `region.${groupName}` : `sector.${groupName}`;
@@ -197,7 +197,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                       key={row.shareClassFigi}
                       type="button"
                       onClick={() => navigate(`/stocks/${row.shareClassFigi}`)}
-                      className="rounded-md border px-2.5 py-2 text-left cursor-pointer transition-opacity hover:opacity-90 min-w-[114px]"
+                      className="rounded-xl border px-3 py-2.5 text-left cursor-pointer transition-opacity hover:opacity-90 min-w-[114px]"
                       style={{
                         flexGrow,
                         flexBasis: `${flexBasisPx}px`,
@@ -212,7 +212,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                           {row.primaryListing.localTicker}
                         </span>
                         <span
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded"
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
                           style={{
                             background: isDark
                               ? 'rgba(0,0,0,0.35)'

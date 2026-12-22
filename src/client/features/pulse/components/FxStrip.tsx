@@ -32,7 +32,7 @@ export function FxStrip({ fx }: FxStripProps) {
           return (
             <span
               key={ccy}
-              className="px-1.5 py-0.5 rounded border whitespace-nowrap"
+              className="px-2.5 py-0.5 rounded-full border whitespace-nowrap"
               style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
             >
               <span style={{ color: 'var(--ink-muted)' }}>USD/{ccy} </span>
