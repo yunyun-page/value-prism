@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { GitCompareArrows } from 'lucide-react';
 import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
+import { useStickyScrollPadding } from '@/client/lib/useStickyScrollPadding';
 
 interface ScreenerCompareBarProps {
   compareFigis: string[];
@@ -11,8 +12,12 @@ interface ScreenerCompareBarProps {
 
 export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBarProps) {
   const { t } = useI18n();
+  const barRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef(compareFigis.length);
   const [clearedAnnouncement, setClearedAnnouncement] = useState('');
+  const isVisible = compareFigis.length > 0;
+
+  useStickyScrollPadding(barRef, { edge: 'bottom', active: isVisible });
 
   useEffect(() => {
     const prev = prevCountRef.current;
@@ -34,8 +39,9 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
   return (
     <>
       <StatusAnnouncer visuallyHidden message={liveMessage} />
-      {compareFigis.length > 0 && (
+      {isVisible && (
         <div
+          ref={barRef}
           className="sticky bottom-4 z-30 rounded-2xl border px-5 py-3 flex flex-wrap items-center justify-between gap-3"
           style={{
             background: 'var(--bg-surface)',

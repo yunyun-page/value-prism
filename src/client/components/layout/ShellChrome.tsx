@@ -1,8 +1,9 @@
-import { useId, type RefObject } from 'react';
+import { useId, useRef, type RefObject } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Search, Sun, Moon, UserCheck, type LucideIcon } from 'lucide-react';
 import type { ThemeMode } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
+import { useStickyScrollPadding } from '@/client/lib/useStickyScrollPadding';
 import { AnchorRibbon } from './AnchorRibbon';
 
 /**
@@ -302,8 +303,12 @@ export interface GlobalHeaderProps {
  * - Tablet/Mobile (`<lg`): 56px lockup/utilities row + 40px scrollable nav row.
  */
 export function GlobalHeader({ chrome }: GlobalHeaderProps) {
+  const headerRef = useRef<HTMLElement | null>(null);
+  useStickyScrollPadding(headerRef, { edge: 'top' });
+
   return (
     <header
+      ref={headerRef}
       className="sticky top-0 z-40 border-b"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
     >

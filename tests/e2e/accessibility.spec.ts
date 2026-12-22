@@ -163,3 +163,265 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
     expect(etfDetailAxe.violations, JSON.stringify(etfDetailAxe.violations, null, 2)).toEqual([]);
   });
 });
+
+test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () => {
+  const routes = [
+    { path: '/', readySelector: 'main a, main button' },
+    { path: '/screener', readySelector: 'table tbody input[type="checkbox"]' },
+    { path: '/stocks/BBG001S5V8V9', readySelector: 'h1' },
+    { path: '/wire', readySelector: 'main a, main button' },
+    { path: '/etfs', readySelector: 'main button' },
+  ] as const;
+
+  test('GlobalHeader dynamically drives scroll-padding-top and prevents Shift+Tab occlusion on desktop and mobile', async ({ page }) => {
+    // 1. Desktop viewport (1280x800)
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.locator(route.readySelector).first()).toBeVisible();
+
+      const topMetrics = await page.evaluate(() => {
+        const htmlStyle = getComputedStyle(document.documentElement);
+        const header = document.querySelector('header');
+        return {
+          scrollPaddingTop: Number.parseFloat(htmlStyle.scrollPaddingTop),
+          headerHeight: header ? header.getBoundingClientRect().height : 0,
+        };
+      });
+      expect(topMetrics.headerHeight).toBeGreaterThanOrEqual(64);
+      expect(topMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(76);
+      expect(topMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(Math.ceil(topMetrics.headerHeight) + 12);
+
+      // Scroll to bottom and focus footer link, then Shift+Tab upward through <main>
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const footerLink = document.querySelector<HTMLElement>('footer a');
+        footerLink?.focus();
+      });
+
+      const occludedControls: Array<{ tag: string; text: string; top: number; headerBottom: number }> = [];
+      for (let step = 0; step < 30; step++) {
+        await page.keyboard.press('Shift+Tab');
+        const info = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const header = document.querySelector('header');
+          const main = document.querySelector('main');
+          if (!el || !header || !main) return { inHeader: false, inMain: false, occluded: false };
+          if (header.contains(el)) return { inHeader: true, inMain: false, occluded: false };
+          if (!main.contains(el)) return { inHeader: false, inMain: false, occluded: false };
+          const rect = el.getBoundingClientRect();
+          const headerRect = header.getBoundingClientRect();
+          if (rect.width <= 1 || rect.height <= 1) {
+            return { inHeader: false, inMain: true, occluded: false };
+          }
+          return {
+            inHeader: false,
+            inMain: true,
+            occluded: rect.top < headerRect.bottom - 0.5,
+            tag: el.tagName,
+            text: (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40),
+            top: Math.round(rect.top * 10) / 10,
+            headerBottom: Math.round(headerRect.bottom * 10) / 10,
+          };
+        });
+        if (info.inHeader) break;
+        if (info.occluded) {
+          occludedControls.push({
+            tag: info.tag ?? '',
+            text: info.text ?? '',
+            top: info.top ?? 0,
+            headerBottom: info.headerBottom ?? 0,
+          });
+        }
+      }
+      expect(
+        occludedControls,
+        `Desktop Shift+Tab occluded controls on ${route.path}: ${JSON.stringify(occludedControls)}`,
+      ).toEqual([]);
+    }
+
+    // 2. Mobile viewport (375x812) where TopNav adds the secondary navigation row
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/screener');
+    await expect(page.locator('table tbody input[type="checkbox"]').first()).toBeVisible();
+
+    const mobileMetrics = await page.evaluate(() => {
+      const htmlStyle = getComputedStyle(document.documentElement);
+      const header = document.querySelector('header');
+      return {
+        scrollPaddingTop: Number.parseFloat(htmlStyle.scrollPaddingTop),
+        headerHeight: header ? header.getBoundingClientRect().height : 0,
+      };
+    });
+    expect(mobileMetrics.headerHeight).toBeGreaterThanOrEqual(106);
+    expect(mobileMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(118);
+    expect(mobileMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(Math.ceil(mobileMetrics.headerHeight) + 12);
+
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      const footerLink = document.querySelector<HTMLElement>('footer a');
+      footerLink?.focus();
+    });
+    const mobileOccluded: Array<{ tag: string; top: number; headerBottom: number }> = [];
+    for (let step = 0; step < 25; step++) {
+      await page.keyboard.press('Shift+Tab');
+      const info = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const header = document.querySelector('header');
+        const main = document.querySelector('main');
+        if (!el || !header || !main) return { inHeader: false, occluded: false };
+        if (header.contains(el)) return { inHeader: true, occluded: false };
+        if (!main.contains(el)) return { inHeader: false, occluded: false };
+        const rect = el.getBoundingClientRect();
+        const headerRect = header.getBoundingClientRect();
+        if (rect.width <= 1 || rect.height <= 1) return { inHeader: false, occluded: false };
+        return {
+          inHeader: false,
+          occluded: rect.top < headerRect.bottom - 0.5,
+          tag: el.tagName,
+          top: Math.round(rect.top * 10) / 10,
+          headerBottom: Math.round(headerRect.bottom * 10) / 10,
+        };
+      });
+      if (info.inHeader) break;
+      if (info.occluded) {
+        mobileOccluded.push({ tag: info.tag ?? '', top: info.top ?? 0, headerBottom: info.headerBottom ?? 0 });
+      }
+    }
+    expect(mobileOccluded, `Mobile Shift+Tab occluded controls: ${JSON.stringify(mobileOccluded)}`).toEqual([]);
+  });
+
+  test('ScreenerCompareBar dynamically drives scroll-padding-bottom, prevents forward Tab occlusion, and resets on Clear or route leave', async ({ page }) => {
+    const verifyCompareBarAtViewport = async (
+      viewport: { width: number; height: number },
+      rootFontSizePx?: number,
+    ) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/screener');
+      const checkboxes = page.locator('table tbody input[type="checkbox"]');
+      await expect(checkboxes.first()).toBeVisible();
+
+      if (rootFontSizePx) {
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = `${size}px`;
+        }, rootFontSizePx);
+      }
+
+      // Initially 0px when no equities are selected
+      const initialBottom = await page.evaluate(() =>
+        Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+      );
+      expect(initialBottom).toBe(0);
+
+      // Select two equities to activate the compare bar with both Clear and Compare Selected buttons
+      await checkboxes.nth(0).check();
+      await checkboxes.nth(1).check();
+
+      const clearBtn = page.getByRole('button', { name: 'Clear' });
+      await expect(clearBtn).toBeVisible();
+
+      const activeMetrics = await page.evaluate(() => {
+        const htmlStyle = getComputedStyle(document.documentElement);
+        const clear = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Clear');
+        const bar = clear?.closest<HTMLElement>('.sticky');
+        const barHeight = bar ? bar.getBoundingClientRect().height : 0;
+        const barBottomGap = bar ? Number.parseFloat(getComputedStyle(bar).bottom) || 0 : 0;
+        return {
+          scrollPaddingBottom: Number.parseFloat(htmlStyle.scrollPaddingBottom),
+          barHeight,
+          barBottomGap,
+        };
+      });
+
+      expect(activeMetrics.barHeight).toBeGreaterThan(0);
+      expect(activeMetrics.barBottomGap).toBeGreaterThan(0);
+      expect(activeMetrics.scrollPaddingBottom).toBeGreaterThanOrEqual(
+        Math.ceil(activeMetrics.barHeight + activeMetrics.barBottomGap + 12),
+      );
+
+      // Forward Tab through ScreenerTable controls and assert none are obscured behind ScreenerCompareBar
+      await checkboxes.nth(0).focus();
+      const occludedTableControls: Array<{ tag: string; text: string; bottom: number; barTop: number }> = [];
+
+      for (let step = 0; step < 30; step++) {
+        await page.keyboard.press('Tab');
+        const info = await page.evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          const table = document.querySelector('table');
+          const clear = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Clear');
+          const bar = clear?.closest<HTMLElement>('.sticky');
+          if (!el || !table || !bar) return { inTable: false, occluded: false };
+          if (!table.contains(el) || bar.contains(el)) return { inTable: false, occluded: false };
+
+          const elRect = el.getBoundingClientRect();
+          const barRect = bar.getBoundingClientRect();
+          if (elRect.width <= 1 || elRect.height <= 1) return { inTable: true, occluded: false };
+
+          // Check whether the control overlaps the sticky bar's vertical band
+          const overlapsBar = elRect.bottom > barRect.top + 0.5 && elRect.top < barRect.bottom;
+          return {
+            inTable: true,
+            occluded: overlapsBar,
+            tag: el.tagName,
+            text: (el.textContent ?? el.getAttribute('aria-label') ?? '').trim().slice(0, 40),
+            bottom: Math.round(elRect.bottom * 10) / 10,
+            barTop: Math.round(barRect.top * 10) / 10,
+          };
+        });
+
+        if (!info.inTable) break;
+        if (info.occluded) {
+          occludedTableControls.push({
+            tag: info.tag ?? '',
+            text: info.text ?? '',
+            bottom: info.bottom ?? 0,
+            barTop: info.barTop ?? 0,
+          });
+        }
+      }
+
+      expect(
+        occludedTableControls,
+        `Forward Tab occluded controls at ${viewport.width}x${viewport.height} (font=${rootFontSizePx ?? 15}px): ${JSON.stringify(occludedTableControls)}`,
+      ).toEqual([]);
+
+      // Clicking Clear resets --vp-scroll-padding-bottom to 0px
+      await clearBtn.click();
+      await expect(clearBtn).toBeHidden();
+      const afterClear = await page.evaluate(() => ({
+        varValue: getComputedStyle(document.documentElement).getPropertyValue('--vp-scroll-padding-bottom').trim(),
+        scrollPaddingBottom: Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+      }));
+      expect(afterClear.varValue).toBe('0px');
+      expect(afterClear.scrollPaddingBottom).toBe(0);
+    };
+
+    // Desktop 1280x800
+    await verifyCompareBarAtViewport({ width: 1280, height: 800 });
+    // Mobile 375x812
+    await verifyCompareBarAtViewport({ width: 375, height: 812 });
+    // Desktop 200% text zoom (30px root font size)
+    await verifyCompareBarAtViewport({ width: 1280, height: 800 }, 30);
+
+    // Navigating away from /screener while equities are selected resets --vp-scroll-padding-bottom to 0px
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/screener');
+    const firstCheckbox = page.locator('table tbody input[type="checkbox"]').first();
+    await expect(firstCheckbox).toBeVisible();
+    await firstCheckbox.check();
+    await expect(page.getByRole('button', { name: 'Clear' })).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'Main navigation' }).first().getByRole('link', { name: /ETFs/i }).click();
+    await expect(page).toHaveURL(/\/etfs$/);
+    await expect(page.getByText('7×7 Anchor ETF Pairwise Overlap Matrix')).toBeVisible();
+
+    const afterNavigate = await page.evaluate(() => ({
+      varValue: getComputedStyle(document.documentElement).getPropertyValue('--vp-scroll-padding-bottom').trim(),
+      scrollPaddingBottom: Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom),
+    }));
+    expect(afterNavigate.varValue).toBe('0px');
+    expect(afterNavigate.scrollPaddingBottom).toBe(0);
+  });
+});
+
