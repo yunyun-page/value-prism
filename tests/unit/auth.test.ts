@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearAccessJwksCache,
   normalizeTeamDomain,
@@ -161,6 +161,30 @@ describe('getAuthenticatedUser', () => {
         makeAuthContext(`vp_session=${encodeURIComponent(valid)}`, { ENVIRONMENT: 'production' }),
       ),
     ).resolves.toBeNull();
+  });
+
+  it('rejects non-canonical base64url signature encodings with tampered trailing padding bits', async () => {
+    vi.useFakeTimers();
+    try {
+      // Deterministic timestamp where HMAC-SHA256 base64url signature ends in 'Y' (0b011000);
+      // changing 'Y' -> 'a' (0b011010) only flips an unused trailing padding bit and decodes
+      // to identical raw bytes under permissive base64 decoding.
+      vi.setSystemTime((1798515797 - 86400 * 7) * 1000);
+      const valid = await signSessionToken({
+        userId: 'usr-0123456789abcdef0123456789abcdef',
+        email: 'valid@valueprism.app',
+        displayName: 'Valid',
+        tier: 'free',
+      });
+      expect(valid.endsWith('Y')).toBe(true);
+
+      const tampered = `${valid.slice(0, -1)}a`;
+      await expect(
+        getAuthenticatedUser(makeAuthContext(`vp_session=${encodeURIComponent(tampered)}`)),
+      ).resolves.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
