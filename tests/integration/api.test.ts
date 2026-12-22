@@ -1,6 +1,51 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApp, type Env } from '@/worker/index';
-import { signSessionToken } from '@/worker/lib/auth';
+import { clearAccessJwksCache } from '@/worker/lib/accessJwt';
+import { deriveUserId, signSessionToken } from '@/worker/lib/auth';
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+async function createAccessTestIssuer(teamDomain = 'valueprism.cloudflareaccess.com', aud = 'vp-prod-aud') {
+  const pair = await crypto.subtle.generateKey(
+    {
+      name: 'RSASSA-PKCS1-v1_5',
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: 'SHA-256',
+    },
+    true,
+    ['sign', 'verify'],
+  );
+  const kid = 'vp-test-kid';
+  const publicJwk = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey & { kid?: string };
+  publicJwk.kid = kid;
+
+  const signAssertion = async (claims: { email: string; name?: string; aud?: string[]; iss?: string; exp?: number }) => {
+    const enc = new TextEncoder();
+    const header = toBase64Url(enc.encode(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })));
+    const payload = toBase64Url(
+      enc.encode(
+        JSON.stringify({
+          iss: claims.iss ?? `https://${teamDomain}`,
+          aud: claims.aud ?? [aud],
+          exp: claims.exp ?? Math.floor(Date.now() / 1000) + 300,
+          email: claims.email,
+          ...(claims.name ? { name: claims.name } : {}),
+        }),
+      ),
+    );
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, enc.encode(`${header}.${payload}`));
+    return `${header}.${payload}.${toBase64Url(new Uint8Array(sig))}`;
+  };
+
+  return { teamDomain, aud, publicJwk, signAssertion };
+}
 
 describe('Value Prism Hono Edge API Integration', () => {
   const app = createApp();
@@ -372,66 +417,247 @@ describe('Production Security Hardening (fail-closed guards)', () => {
     expect(body.authenticated).toBe(false);
   });
 
-  it('sets the Secure cookie flag and honors the Pro tier allowlist in production', async () => {
-    const env = {
+  it('rejects unauthenticated POST /api/auth/session in production without minting cookies, overwriting users, or leaking PRO_TIER_EMAILS', async () => {
+    // Seed victim watchlist item via a legitimate pre-existing session.
+    const victimEmail = 'victim@example.com';
+    const victimUserId = await deriveUserId(victimEmail);
+    const victimToken = await signSessionToken(
+      { userId: victimUserId, email: victimEmail, displayName: 'Victim User', tier: 'pro' },
+      'test-production-session-secret',
+    );
+    const seedWl = await app.request(
+      '/api/watchlist/BBG001S5V8V9',
+      {
+        method: 'POST',
+        headers: { cookie: `vp_session=${encodeURIComponent(victimToken)}` },
+      },
+      { ENVIRONMENT: 'production', SESSION_SECRET: 'test-production-session-secret' },
+    );
+    expect(seedWl.status).toBe(200);
+
+    // Track D1 statements to ensure unauthenticated calls never touch the users table.
+    const executedSql: string[] = [];
+    const spyDb = {
+      prepare: (sql: string) => {
+        executedSql.push(sql);
+        return {
+          bind: () => ({
+            run: async () => ({ success: true }),
+            all: async () => ({ results: [] }),
+            first: async () => null,
+          }),
+          run: async () => ({ success: true }),
+          all: async () => ({ results: [] }),
+          first: async () => null,
+        };
+      },
+      exec: async () => ({ count: 0, duration: 0 }),
+    } as unknown as NonNullable<Env['DB']>;
+
+    const unauthRes = await app.fetch(
+      new Request('http://localhost/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: victimEmail, displayName: 'marker-takeover', tier: 'pro' }),
+      }),
+      {
+        ENVIRONMENT: 'production',
+        SESSION_SECRET: 'test-production-session-secret',
+        PRO_TIER_EMAILS: victimEmail,
+        DB: spyDb,
+      },
+    );
+    expect([401, 403]).toContain(unauthRes.status);
+    expect(unauthRes.headers.get('set-cookie')).toBeNull();
+    const unauthBody = (await unauthRes.json()) as Record<string, unknown>;
+    expect(unauthBody.code).toBe('IDENTITY_REQUIRED');
+    // Must never leak PRO_TIER_EMAILS membership via tierDowngraded.
+    expect(unauthBody).not.toHaveProperty('tierDowngraded');
+    // Must never execute user upserts for unauthenticated callers.
+    expect(executedSql.some((s) => /INSERT.*INTO\s+users/i.test(s))).toBe(false);
+
+    // Without a minted session cookie, attacker cannot read victim's watchlist.
+    const wlRes = await app.request('/api/watchlist', undefined, {
       ENVIRONMENT: 'production',
-      SESSION_SECRET: 'production-session-secret',
-      PRO_TIER_EMAILS: 'lead@valueprism.app',
-    };
+      SESSION_SECRET: 'test-production-session-secret',
+    });
+    const wlBody = (await wlRes.json()) as { authenticated: boolean; figis: string[] };
+    expect(wlBody.authenticated).toBe(false);
+    expect(wlBody.figis).toEqual([]);
 
-    // Allowlisted email keeps the requested pro tier + Secure cookie.
-    const proRes = await app.request(
+    // Production without IdP configured also fails closed even if a forged assertion header is sent.
+    const noIdpRes = await app.request(
       '/api/auth/session',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'lead@valueprism.app', displayName: 'Lead', tier: 'pro' }),
+        headers: {
+          'Content-Type': 'application/json',
+          'Cf-Access-Jwt-Assertion': 'forged.jwt.token',
+        },
+        body: JSON.stringify({ email: victimEmail, displayName: 'marker-takeover', tier: 'pro' }),
       },
-      env,
-    );
-    expect(proRes.status).toBe(200);
-    expect(proRes.headers.get('set-cookie')).toContain('; Secure');
-    const proBody = (await proRes.json()) as {
-      user: { tier: string };
-      tierRequested: string;
-      tierDowngraded: boolean;
-    };
-    expect(proBody.user.tier).toBe('pro');
-    expect(proBody.tierRequested).toBe('pro');
-    expect(proBody.tierDowngraded).toBe(false);
-
-    // Non-allowlisted email is transparently downgraded to free instead of escalating.
-    const downgradeRes = await app.request(
-      '/api/auth/session',
       {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'visitor@valueprism.app', displayName: 'Visitor', tier: 'pro' }),
+        ENVIRONMENT: 'production',
+        SESSION_SECRET: 'test-production-session-secret',
+        PRO_TIER_EMAILS: victimEmail,
       },
-      env,
     );
-    expect(downgradeRes.status).toBe(200);
-    const downBody = (await downgradeRes.json()) as {
-      user: { tier: string };
-      tierDowngraded: boolean;
-    };
-    expect(downBody.user.tier).toBe('free');
-    expect(downBody.tierDowngraded).toBe(true);
+    expect([401, 503]).toContain(noIdpRes.status);
+    expect(noIdpRes.headers.get('set-cookie')).toBeNull();
+  });
 
-    // Production without an allowlist downgrades even the seeded demo Pro identity.
-    const noAllowlistRes = await app.request(
-      '/api/auth/session',
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'pro.analyst@valueprism.app', displayName: 'Demo', tier: 'pro' }),
-      },
-      { ENVIRONMENT: 'production', SESSION_SECRET: 'production-session-secret' },
-    );
-    expect(noAllowlistRes.status).toBe(200);
-    const noAllowBody = (await noAllowlistRes.json()) as { user: { tier: string }; tierDowngraded: boolean };
-    expect(noAllowBody.user.tier).toBe('free');
-    expect(noAllowBody.tierDowngraded).toBe(true);
+  it('sets the Secure cookie flag, derives email from verified JWT, honors PRO_TIER_EMAILS, and preserves created_at in production', async () => {
+    clearAccessJwksCache();
+    const issuer = await createAccessTestIssuer();
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === `https://${issuer.teamDomain}/cdn-cgi/access/certs`) {
+        return new Response(JSON.stringify({ keys: [issuer.publicJwk] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return originalFetch(input, init);
+    });
+
+    try {
+      const capturedUserSql: string[] = [];
+      const spyDb = {
+        prepare: (sql: string) => {
+          if (/INTO\s+users/i.test(sql)) capturedUserSql.push(sql);
+          const isCountQuery = /COUNT\(\*\)/i.test(sql);
+          const stmt = {
+            bind: () => stmt,
+            run: async () => ({ success: true }),
+            all: async () => ({ results: [] }),
+            first: async () => (isCountQuery ? { cnt: 1 } : null),
+          };
+          return stmt;
+        },
+        batch: async () => [],
+        exec: async () => ({ count: 0, duration: 0 }),
+      } as unknown as NonNullable<Env['DB']>;
+
+      const env: Env = {
+        ENVIRONMENT: 'production',
+        SESSION_SECRET: 'production-session-secret',
+        PRO_TIER_EMAILS: 'lead@valueprism.app',
+        CF_ACCESS_TEAM_DOMAIN: issuer.teamDomain,
+        CF_ACCESS_AUD: issuer.aud,
+        CF_ACCESS_LOGIN_URL: '/cdn-cgi/access/login',
+        DB: spyDb,
+      };
+
+      // GET /api/auth/me exposes verified authMode and sanitized signInUrl in production.
+      const meRes = await app.request('/api/auth/me', undefined, env);
+      const meBody = (await meRes.json()) as { authMode: string; signInUrl: string | null };
+      expect(meBody.authMode).toBe('verified');
+      expect(meBody.signInUrl).toBe('/cdn-cgi/access/login');
+
+      // Allowlisted verified email keeps the requested pro tier + Secure cookie,
+      // and ignores any mismatched body email.
+      const leadJwt = await issuer.signAssertion({ email: 'lead@valueprism.app', name: 'Lead' });
+      const proRes = await app.request(
+        '/api/auth/session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cf-Access-Jwt-Assertion': leadJwt,
+          },
+          body: JSON.stringify({ email: 'spoofed-other@example.com', displayName: 'Spoofed', tier: 'pro' }),
+        },
+        env,
+      );
+      expect(proRes.status).toBe(200);
+      expect(proRes.headers.get('set-cookie')).toContain('; Secure');
+      const proBody = (await proRes.json()) as {
+        user: { email: string; displayName: string; tier: string };
+        tierRequested: string;
+        tierDowngraded: boolean;
+      };
+      expect(proBody.user.email).toBe('lead@valueprism.app');
+      expect(proBody.user.displayName).toBe('Lead');
+      expect(proBody.user.tier).toBe('pro');
+      expect(proBody.tierRequested).toBe('pro');
+      expect(proBody.tierDowngraded).toBe(false);
+
+      // Verify upsertUser uses ON CONFLICT(id) DO UPDATE preserving created_at (never INSERT OR REPLACE).
+      expect(capturedUserSql.length).toBeGreaterThan(0);
+      expect(capturedUserSql[0]).toContain('ON CONFLICT(id) DO UPDATE');
+      expect(capturedUserSql[0]).not.toMatch(/INSERT\s+OR\s+REPLACE/i);
+
+      // Non-allowlisted verified email is transparently downgraded to free instead of escalating.
+      const visitorJwt = await issuer.signAssertion({ email: 'visitor@valueprism.app', name: 'Visitor' });
+      const downgradeRes = await app.request(
+        '/api/auth/session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cf-Access-Jwt-Assertion': visitorJwt,
+          },
+          body: JSON.stringify({ email: 'lead@valueprism.app', displayName: 'Visitor', tier: 'pro' }),
+        },
+        env,
+      );
+      expect(downgradeRes.status).toBe(200);
+      const downBody = (await downgradeRes.json()) as {
+        user: { email: string; tier: string };
+        tierDowngraded: boolean;
+      };
+      expect(downBody.user.email).toBe('visitor@valueprism.app');
+      expect(downBody.user.tier).toBe('free');
+      expect(downBody.tierDowngraded).toBe(true);
+
+      // Production without an allowlist downgrades even the verified seeded demo Pro email.
+      const demoJwt = await issuer.signAssertion({ email: 'pro.analyst@valueprism.app', name: 'Demo' });
+      const noAllowlistRes = await app.request(
+        '/api/auth/session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cf-Access-Jwt-Assertion': demoJwt,
+          },
+          body: JSON.stringify({ tier: 'pro' }),
+        },
+        {
+          ENVIRONMENT: 'production',
+          SESSION_SECRET: 'production-session-secret',
+          CF_ACCESS_TEAM_DOMAIN: issuer.teamDomain,
+          CF_ACCESS_AUD: issuer.aud,
+        },
+      );
+      expect(noAllowlistRes.status).toBe(200);
+      const noAllowBody = (await noAllowlistRes.json()) as { user: { tier: string }; tierDowngraded: boolean };
+      expect(noAllowBody.user.tier).toBe('free');
+      expect(noAllowBody.tierDowngraded).toBe(true);
+
+      // Invalid/expired assertion is rejected with 401 and no cookie.
+      const expiredJwt = await issuer.signAssertion({
+        email: 'lead@valueprism.app',
+        exp: Math.floor(Date.now() / 1000) - 60,
+      });
+      const expiredRes = await app.request(
+        '/api/auth/session',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Cf-Access-Jwt-Assertion': expiredJwt,
+          },
+          body: JSON.stringify({ tier: 'pro' }),
+        },
+        env,
+      );
+      expect(expiredRes.status).toBe(401);
+      expect(expiredRes.headers.get('set-cookie')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      clearAccessJwksCache();
+    }
   });
 
   it('keeps the seeded demo Pro identity working outside production (dev UX unchanged)', async () => {
@@ -802,98 +1028,125 @@ describe('CSRF Protection Middleware (Origin, Sec-Fetch-Site, and JSON Content-T
   });
 
   it('blocks same-site cross-origin watchlist mutations from sibling *.yunyun.page subdomains', async () => {
-    // Establish a legitimate same-origin session first.
-    const loginRes = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/auth/session', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          'Content-Type': 'application/json; charset=utf-8',
-        },
-        body: JSON.stringify({ email: 'csrf-wl@valueprism.app', displayName: 'Watchlist User', tier: 'free' }),
-      }),
-      prodEnv,
-    );
-    expect(loginRes.status).toBe(200);
-    const setCookie = loginRes.headers.get('set-cookie') ?? '';
-    expect(setCookie).toContain('HttpOnly');
-    expect(setCookie).toContain('SameSite=Lax');
-    expect(setCookie).toContain('; Secure');
-    const cookiePair = setCookie.split(';')[0];
+    clearAccessJwksCache();
+    const issuer = await createAccessTestIssuer();
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === `https://${issuer.teamDomain}/cdn-cgi/access/certs`) {
+        return new Response(JSON.stringify({ keys: [issuer.publicJwk] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return originalFetch(input, init);
+    });
 
-    // Forged POST from sibling subdomain must return 403 and leave watchlist empty.
-    const forgedPost = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://sibling.yunyun.page',
-          'Sec-Fetch-Site': 'same-site',
-          'Content-Type': 'text/plain',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(forgedPost.status).toBe(403);
+    try {
+      const accessProdEnv: Env = {
+        ...prodEnv,
+        CF_ACCESS_TEAM_DOMAIN: issuer.teamDomain,
+        CF_ACCESS_AUD: issuer.aud,
+      };
+      const verifiedJwt = await issuer.signAssertion({ email: 'csrf-wl@valueprism.app', name: 'Watchlist User' });
 
-    const wlAfterForged = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist', {
-        headers: { Cookie: cookiePair },
-      }),
-      prodEnv,
-    );
-    expect(wlAfterForged.status).toBe(200);
-    const wlBody = (await wlAfterForged.json()) as { figis: string[] };
-    expect(wlBody.figis).toEqual([]);
+      // Establish a legitimate same-origin session first.
+      const loginRes = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/auth/session', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cf-Access-Jwt-Assertion': verifiedJwt,
+          },
+          body: JSON.stringify({ email: 'csrf-wl@valueprism.app', displayName: 'Watchlist User', tier: 'free' }),
+        }),
+        accessProdEnv,
+      );
+      expect(loginRes.status).toBe(200);
+      const setCookie = loginRes.headers.get('set-cookie') ?? '';
+      expect(setCookie).toContain('HttpOnly');
+      expect(setCookie).toContain('SameSite=Lax');
+      expect(setCookie).toContain('; Secure');
+      const cookiePair = setCookie.split(';')[0];
 
-    // Legitimate same-origin watchlist POST without Content-Type (empty body) succeeds.
-    const okPost = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'POST',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(okPost.status).toBe(200);
-    const okPostBody = (await okPost.json()) as { saved: boolean; figis: string[] };
-    expect(okPostBody.saved).toBe(true);
-    expect(okPostBody.figis).toContain('BBG001S5V8V9');
+      // Forged POST from sibling subdomain must return 403 and leave watchlist empty.
+      const forgedPost = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://sibling.yunyun.page',
+            'Sec-Fetch-Site': 'same-site',
+            'Content-Type': 'text/plain',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(forgedPost.status).toBe(403);
 
-    // Forged DELETE from sibling subdomain is rejected and keeps the item saved.
-    const forgedDelete = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'DELETE',
-        headers: {
-          Origin: 'https://sibling.yunyun.page',
-          'Sec-Fetch-Site': 'same-site',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(forgedDelete.status).toBe(403);
+      const wlAfterForged = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist', {
+          headers: { Cookie: cookiePair },
+        }),
+        accessProdEnv,
+      );
+      expect(wlAfterForged.status).toBe(200);
+      const wlBody = (await wlAfterForged.json()) as { figis: string[] };
+      expect(wlBody.figis).toEqual([]);
 
-    // Legitimate same-origin DELETE succeeds.
-    const okDelete = await app.fetch(
-      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
-        method: 'DELETE',
-        headers: {
-          Origin: 'https://valueprism.yunyun.page',
-          'Sec-Fetch-Site': 'same-origin',
-          Cookie: cookiePair,
-        },
-      }),
-      prodEnv,
-    );
-    expect(okDelete.status).toBe(200);
-    const okDeleteBody = (await okDelete.json()) as { removed: boolean; figis: string[] };
-    expect(okDeleteBody.removed).toBe(true);
-    expect(okDeleteBody.figis).toEqual([]);
+      // Legitimate same-origin watchlist POST without Content-Type (empty body) succeeds.
+      const okPost = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'POST',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(okPost.status).toBe(200);
+      const okPostBody = (await okPost.json()) as { saved: boolean; figis: string[] };
+      expect(okPostBody.saved).toBe(true);
+      expect(okPostBody.figis).toContain('BBG001S5V8V9');
+
+      // Forged DELETE from sibling subdomain is rejected and keeps the item saved.
+      const forgedDelete = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'DELETE',
+          headers: {
+            Origin: 'https://sibling.yunyun.page',
+            'Sec-Fetch-Site': 'same-site',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(forgedDelete.status).toBe(403);
+
+      // Legitimate same-origin DELETE succeeds.
+      const okDelete = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+          method: 'DELETE',
+          headers: {
+            Origin: 'https://valueprism.yunyun.page',
+            'Sec-Fetch-Site': 'same-origin',
+            Cookie: cookiePair,
+          },
+        }),
+        accessProdEnv,
+      );
+      expect(okDelete.status).toBe(200);
+      const okDeleteBody = (await okDelete.json()) as { removed: boolean; figis: string[] };
+      expect(okDeleteBody.removed).toBe(true);
+      expect(okDeleteBody.figis).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      clearAccessJwksCache();
+    }
   });
 
   it('returns 415 for text/plain, form-encoded, or missing Content-Type on JSON mutation endpoints', async () => {
