@@ -2,13 +2,12 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '@/client/lib/i18n';
 import { useApiResource } from '@/client/lib/useApiResource';
 import { formatPct } from '@/shared/currency';
-import type { AnchorEtf } from '@/shared/types';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { AnchorEtf, PulseTreemapSecurity } from '@/shared/types';
 
 interface KpiStatStripProps {
-  topGainer?: ScreenerRow;
-  topDecliner?: ScreenerRow;
-  topYielder?: ScreenerRow;
+  topGainer?: PulseTreemapSecurity;
+  topDecliner?: PulseTreemapSecurity;
+  topYielder?: PulseTreemapSecurity;
 }
 
 const labelStyle = { color: 'var(--ink-muted)' } as const;

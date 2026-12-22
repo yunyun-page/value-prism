@@ -57,7 +57,7 @@ export function registerSystemRoutes(app: ApiApp): void {
     const cache = cacheOf(c);
     const [etfs, rows, briefing, news, filings, fx] = await Promise.all([
       repo.getAnchorEtfs(),
-      repo.getScreenerRows({ currency: 'USD', sortBy: 'marketCapUsdBillions', sortDir: 'desc' }),
+      repo.getPulseTreemapSecurities(),
       repo.getGlobalBriefing(),
       repo.getNewsClusters({ limit: 24 }),
       repo.getFilings(undefined, 6),
