@@ -15,5 +15,11 @@ export interface Env {
   SESSION_SECRET?: string;
   /** Comma-separated allowlist of emails permitted to hold the `pro` tier. */
   PRO_TIER_EMAILS?: string;
+  /** Cloudflare Access team domain (e.g. `team.cloudflareaccess.com`) for verifying `Cf-Access-Jwt-Assertion`. */
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  /** Cloudflare Access Application Audience (AUD) tag expected in verified identity JWTs. */
+  CF_ACCESS_AUD?: string;
+  /** Optional sign-in redirect URL exposed to clients in production verified-auth mode. */
+  CF_ACCESS_LOGIN_URL?: string;
   ENVIRONMENT?: string;
 }
