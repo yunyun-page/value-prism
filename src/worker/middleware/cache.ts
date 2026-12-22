@@ -1,11 +1,70 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
 import { createCacheStore, InMemoryCacheStore, KvCacheStore } from '../lib/cache';
+import {
+  BarsParamsSchema,
+  CompareParamsSchema,
+  ScreenerParamsSchema,
+  SearchParamsSchema,
+  WireParamsSchema,
+} from '../schemas';
 
 export const HTTP_CACHE_TTL_SECONDS = 300;
 export const L1_HTTP_CACHE_TTL_SECONDS = 60;
 export const PUBLIC_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
 export const HTTP_CACHE_KEY_PREFIX = 'http-cache:';
+
+const STOCK_BARS_PATH_RE = /^\/api\/stocks\/[^/]+\/bars$/;
+
+const ALLOWED_QUERY_PARAMS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
+  '/api/screener': Object.keys(ScreenerParamsSchema.shape).sort(),
+  '/api/wire': Object.keys(WireParamsSchema.shape).sort(),
+  '/api/search': Object.keys(SearchParamsSchema.shape).sort(),
+  '/api/compare': Object.keys(CompareParamsSchema.shape).sort(),
+};
+
+const BARS_ALLOWED_QUERY_PARAMS: readonly string[] = Object.keys(BarsParamsSchema.shape).sort();
+
+const FREE_TEXT_L2_BYPASS_PATHS = new Set(['/api/search', '/api/wire', '/api/screener']);
+
+function getAllowedQueryParamsForPath(path: string): readonly string[] {
+  const exact = ALLOWED_QUERY_PARAMS_BY_ROUTE[path];
+  if (exact) return exact;
+  if (STOCK_BARS_PATH_RE.test(path)) return BARS_ALLOWED_QUERY_PARAMS;
+  return [];
+}
+
+/**
+ * Builds a canonical cache key for an eligible public read path by keeping only
+ * schema-defined query parameters for that route, sorted alphabetically and trimmed.
+ * Routes that accept no query parameters drop the entire query string.
+ */
+export function buildCanonicalCacheKey(path: string, url: URL): string {
+  const allowedParams = getAllowedQueryParamsForPath(path);
+  if (allowedParams.length === 0) {
+    return `${HTTP_CACHE_KEY_PREFIX}${path}`;
+  }
+
+  const canonical = new URLSearchParams();
+  for (const key of allowedParams) {
+    if (!url.searchParams.has(key)) continue;
+    const trimmed = (url.searchParams.get(key) ?? '').trim();
+    if (trimmed.length > 0) {
+      canonical.set(key, trimmed);
+    }
+  }
+  const query = canonical.toString();
+  return query ? `${HTTP_CACHE_KEY_PREFIX}${path}?${query}` : `${HTTP_CACHE_KEY_PREFIX}${path}`;
+}
+
+/**
+ * High-cardinality free-text queries (non-empty `q` on /api/search, /api/wire, or /api/screener)
+ * bypass L2 Cloudflare KV to prevent unbounded KV write quota exhaustion.
+ */
+export function shouldBypassL2Cache(path: string, url: URL): boolean {
+  if (!FREE_TEXT_L2_BYPASS_PATHS.has(path)) return false;
+  return url.searchParams.getAll('q').some((value) => value.trim().length > 0);
+}
 
 /**
  * Purges both HTTP-cache tiers after a batch mutation. Batches now run in
@@ -54,8 +113,9 @@ export function isCacheableReadPath(path: string, url: URL): boolean {
 
 /**
  * Multi-tier cache for public read endpoints:
- * L1 isolate-local memory (60s) -> L2 Cloudflare KV (300s when bound) + browser/edge Cache-Control.
- * Only successful JSON GET responses are stored; errors and personalized/mutating routes never enter.
+ * L1 isolate-local memory (60s, bounded LRU) -> L2 Cloudflare KV (300s when bound) + browser/edge Cache-Control.
+ * Only successful JSON GET responses are stored; errors, personalized/mutating routes, and
+ * high-cardinality free-text queries (L2) are excluded.
  */
 export function createHttpCacheMiddleware(l1HttpCache: InMemoryCacheStore): MiddlewareHandler<{ Bindings: Env }> {
   return async (c, next) => {
@@ -64,10 +124,11 @@ export function createHttpCacheMiddleware(l1HttpCache: InMemoryCacheStore): Midd
       await next();
       return;
     }
-    const cacheKey = `${HTTP_CACHE_KEY_PREFIX}${url.pathname}${url.search}`;
+    const cacheKey = buildCanonicalCacheKey(url.pathname, url);
+    const bypassL2 = shouldBypassL2Cache(url.pathname, url);
 
     let cached = await l1HttpCache.get(cacheKey);
-    if (cached === null && c.env?.VALUE_PRISM_KV) {
+    if (cached === null && !bypassL2 && c.env?.VALUE_PRISM_KV) {
       const kvCache = createCacheStore(c.env.VALUE_PRISM_KV);
       cached = await kvCache.get(cacheKey);
       if (cached !== null) {
@@ -88,7 +149,7 @@ export function createHttpCacheMiddleware(l1HttpCache: InMemoryCacheStore): Midd
       try {
         const body = await c.res.clone().text();
         await l1HttpCache.put(cacheKey, body, L1_HTTP_CACHE_TTL_SECONDS);
-        if (c.env?.VALUE_PRISM_KV) {
+        if (!bypassL2 && c.env?.VALUE_PRISM_KV) {
           const kvCache = createCacheStore(c.env.VALUE_PRISM_KV);
           await kvCache.put(cacheKey, body, HTTP_CACHE_TTL_SECONDS);
         }
