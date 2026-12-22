@@ -12,9 +12,9 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   // Unified design system: Prism Blue for quantitative factor radar & bars.
-  const barColor = 'var(--accent-blue)';
-  const radarFill = isDark ? 'rgba(96, 165, 250, 0.18)' : 'rgba(29, 78, 216, 0.14)';
-  const radarStroke = isDark ? '#60A5FA' : '#1D4ED8';
+  const barColor = 'linear-gradient(90deg, #0B3D91 0%, #00A3D9 100%)';
+  const radarFill = isDark ? 'rgba(46, 196, 241, 0.20)' : 'rgba(0, 163, 217, 0.16)';
+  const radarStroke = isDark ? '#2EC4F1' : '#00A3D9';
 
   if (!factorPercentiles) return null;
 
@@ -36,12 +36,9 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
   const polygon = axes.map((a, i) => toPoint(i, a.val)).join(' ');
 
   return (
-    <section
-      className="rounded-xl border p-4"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+    <section className="vp-card rounded-2xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('stock.factorRadar')}
         </h2>
         <span className="text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>

@@ -130,8 +130,8 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
           }`}
         />
         <span
-          className="text-[15px] sm:text-[17px] font-bold tracking-tight whitespace-nowrap"
-          style={{ color: 'var(--ink-primary)' }}
+          className="font-display text-[15px] sm:text-[17px] font-extrabold tracking-tight whitespace-nowrap"
+          style={{ color: 'var(--accent-blue-ink)' }}
         >
           Value Prism
         </span>
@@ -172,7 +172,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         aria-haspopup="dialog"
         onClick={onOpenSearch}
-        className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-hover)]"
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           background: 'var(--bg-surface-subtle)',
           borderColor: 'var(--border-default)',
@@ -180,10 +180,10 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         }}
         aria-label="Open quick equity search"
       >
-        <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
         <span className="hidden sm:inline whitespace-nowrap">{searchLabel}</span>
         <kbd
-          className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded border whitespace-nowrap leading-none"
+          className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded-full border whitespace-nowrap leading-none"
           style={{
             background: 'var(--bg-surface)',
             borderColor: 'var(--border-default)',
@@ -196,12 +196,12 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onCycleTier}
-        className="inline-flex items-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-subtle)]"
+        className="inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           ...boxStyle,
-          color: tierActive ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+          color: tierActive ? 'var(--accent-blue-ink)' : 'var(--ink-secondary)',
           borderColor: tierActive ? 'var(--accent-blue-border)' : 'var(--border-default)',
-          background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
+          background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
         }}
         title={tierTitle}
       >
@@ -212,8 +212,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleLocale}
         aria-label="Toggle UI language between English and Korean"
-        className="inline-flex items-center justify-center h-8 px-2 sm:px-2.5 rounded-md border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
-        style={boxStyle}
+        className="inline-flex items-center justify-center h-9 px-2.5 sm:px-3 rounded-full border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         <span>{locale === 'en' ? 'EN' : 'KO'}</span>
       </button>
@@ -221,8 +221,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleTheme}
         aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-md border cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
-        style={boxStyle}
+        className="inline-flex items-center justify-center w-9 h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </button>
@@ -231,14 +231,14 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
 }
 
 const navLinkClassName =
-  'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors hover:bg-[var(--bg-surface-subtle)]';
+  'inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full border text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors';
 
 const getNavLinkStyle = ({ isActive }: { isActive: boolean }) =>
   isActive
     ? {
-        background: 'var(--accent-blue-soft)',
-        color: 'var(--accent-blue-ink)',
-        borderColor: 'var(--accent-blue-border)',
+        background: 'var(--brand-cobalt)',
+        color: '#FFFFFF',
+        borderColor: 'var(--brand-cobalt)',
       }
     : {
         color: 'var(--ink-secondary)',
@@ -261,14 +261,14 @@ export function TopNav({ chrome }: TopNavProps) {
       className="lg:hidden border-t"
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-10 flex items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-11 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-none">
         {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             title={label}
-            className={navLinkClassName}
+            className={`${navLinkClassName} hover:bg-[var(--bg-surface-subtle)]`}
             style={getNavLinkStyle}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -295,12 +295,14 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
       className="sticky top-0 z-40 border-b"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="vp-brand-bar" aria-hidden="true" />
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-4 xl:gap-6 min-w-0">
           <BrandLockup theme={chrome.theme} />
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-1 min-w-0"
+            className="hidden lg:flex items-center gap-1 min-w-0 rounded-full p-1 border"
+            style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
           >
             {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
               <NavLink
@@ -308,7 +310,7 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
                 to={to}
                 end={end}
                 title={label}
-                className={navLinkClassName}
+                className={`${navLinkClassName} hover:bg-[var(--bg-surface)]`}
                 style={getNavLinkStyle}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
