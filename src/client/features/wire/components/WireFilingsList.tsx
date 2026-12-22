@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink, FileCheck2 } from 'lucide-react';
+import { FileCheck2 } from 'lucide-react';
+import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { WireResponse } from '../wire.types';
@@ -66,16 +67,13 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
               {f.aiSummary}
             </p>
             <div className="flex items-center justify-between pt-1">
-              <a
+              <ExternalSourceLink
                 href={f.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                style={{ color: 'var(--accent-blue)' }}
-              >
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                {t('wire.officialSource')}
-              </a>
+                label={t('wire.officialSource')}
+                ticker={f.primaryTicker}
+                regime={formatRegime(f.regime)}
+                docCode={f.docCode}
+              />
               <span className="font-mono-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {f.filedAt.slice(0, 10)}
               </span>

@@ -27,6 +27,9 @@
 
   --accent-blue: #0077A8;
   --accent-blue-vivid: #00A3D9;
+  --accent-blue-solid: #0B3D91;
+  --accent-blue-solid-hover: #082F73;
+  --on-accent-blue: #FFFFFF;
   --accent-blue-soft: #EEF6FF;
   --accent-blue-ink: #0B3D91;
   --accent-blue-border: #8CD7F2;
@@ -84,6 +87,9 @@
 
   --accent-blue: #2EC4F1;
   --accent-blue-vivid: #00A3D9;
+  --accent-blue-solid: #2563EB;
+  --accent-blue-solid-hover: #1D4ED8;
+  --on-accent-blue: #FFFFFF;
   --accent-blue-soft: rgba(0, 163, 217, 0.15);
   --accent-blue-ink: #92E3FF;
   --accent-blue-border: rgba(46, 196, 241, 0.42);
@@ -94,7 +100,6 @@
   --accent-ai-ink: #FFC7E4;
   --accent-ai-border: rgba(255, 92, 174, 0.46);
   --accent-ai-surface: #0E1730;
-
   --positive: #4ADE80;
   --positive-soft: rgba(16, 185, 129, 0.16);
   --positive-ink: #BBF7D0;
@@ -168,6 +173,17 @@
 
 .vp-row-hover:hover {
   background: var(--bg-surface-subtle);
+}
+
+.vp-btn-primary {
+  background: var(--accent-blue-solid);
+  color: var(--on-accent-blue);
+  border: 1px solid transparent;
+  transition: background-color 150ms ease;
+}
+
+.vp-btn-primary:hover:not(:disabled) {
+  background: var(--accent-blue-solid-hover);
 }
 
 * {

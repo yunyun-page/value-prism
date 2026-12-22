@@ -122,8 +122,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onExport}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold text-white cursor-pointer transition-opacity hover:opacity-90"
-          style={{ background: 'var(--brand-cobalt)' }}
+          className="vp-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           {t('screener.export')}
