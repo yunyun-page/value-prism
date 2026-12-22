@@ -240,4 +240,91 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.getByText('Last sync').first()).toBeVisible();
     await expect(page.getByText('Recent Sync Runs')).toBeVisible();
   });
+
+  test('exposes accessible filter groups, sortable column headers, watchlist toggle states, and polite live regions on /screener', async ({ page }) => {
+    await page.goto('/screener');
+    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await expect(page.locator('tbody tr').first()).toBeVisible();
+
+    // 1. Zero orphaned <label> elements on the page.
+    const orphanedLabels = await page.evaluate(() => {
+      return Array.from(document.querySelectorAll('label')).filter(
+        (el) => !el.htmlFor && !el.querySelector('input, select, textarea'),
+      ).length;
+    });
+    expect(orphanedLabels).toBe(0);
+
+    // 2. Currency toggle group + 7 filter chip groups expose role="group" with accessible names.
+    await expect(page.getByRole('group', { name: 'Display currency' })).toBeVisible();
+    const filterGroupNames = [
+      'Piotroski F-Score Guard',
+      'Min ETF Overlap',
+      'Regions',
+      'GICS Sectors',
+      'Developed Markets',
+      'Anchor ETF Membership',
+      'Value Prism Style',
+    ];
+    for (const groupName of filterGroupNames) {
+      const group = page.getByRole('group', { name: groupName });
+      await expect(group).toBeVisible();
+      const buttons = group.getByRole('button');
+      const count = await buttons.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const pressed = await buttons.nth(i).getAttribute('aria-pressed');
+        expect(['true', 'false']).toContain(pressed);
+      }
+    }
+
+    // Toggling a multi-select filter chip updates aria-pressed without stealing focus.
+    const energyChip = page.getByRole('group', { name: 'GICS Sectors' }).getByRole('button', { name: 'Energy', exact: true });
+    await expect(energyChip).toHaveAttribute('aria-pressed', 'false');
+    await energyChip.click();
+    await expect(energyChip).toHaveAttribute('aria-pressed', 'true');
+    await expect(energyChip).toBeFocused();
+    await expect(page.locator('[role="status"][aria-live="polite"]').filter({ hasText: /Showing/ })).toBeVisible();
+    await energyChip.click();
+    await expect(energyChip).toHaveAttribute('aria-pressed', 'false');
+
+    // 3. All 10 <th> cells have scope="col" and 6 sortable headers manage aria-sort.
+    const thCount = await page.locator('thead th').count();
+    expect(thCount).toBe(10);
+    const scopedThCount = await page.locator('thead th[scope="col"]').count();
+    expect(scopedThCount).toBe(10);
+    expect(await page.locator('thead th[aria-sort]').count()).toBe(6);
+
+    const fwdPeButton = page.getByRole('button', { name: 'Fwd P/E' });
+    const fwdPeHeader = page.locator('thead th', { hasText: 'Fwd P/E' });
+    await expect(fwdPeHeader).toHaveAttribute('aria-sort', 'none');
+    await fwdPeButton.click();
+    await expect(fwdPeHeader).toHaveAttribute('aria-sort', 'descending');
+    await expect(fwdPeButton).toBeFocused();
+    await expect(page.locator('[role="status"][aria-live="polite"]').filter({ hasText: 'Sorted by Fwd P/E, descending' })).toHaveCount(1);
+    await fwdPeButton.click();
+    await expect(fwdPeHeader).toHaveAttribute('aria-sort', 'ascending');
+    await expect(page.locator('[role="status"][aria-live="polite"]').filter({ hasText: 'Sorted by Fwd P/E, ascending' })).toHaveCount(1);
+
+    // 4. Watchlist star button exposes aria-pressed and toggles cleanly.
+    const firstStar = page.locator('tbody tr').first().locator('button[aria-label^="Watchlist:"]');
+    const initialPressed = await firstStar.getAttribute('aria-pressed');
+    expect(['true', 'false']).toContain(initialPressed);
+    await firstStar.click();
+    await expect(firstStar).toHaveAttribute('aria-pressed', initialPressed === 'true' ? 'false' : 'true');
+
+    // 5. Compare bar live region is mounted before first selection, updates on select, and announces on Clear.
+    const compareLiveRegions = page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
+    expect(await compareLiveRegions.count()).toBeGreaterThanOrEqual(4);
+    const checkboxes = page.locator('tbody input[type="checkbox"]');
+    await checkboxes.nth(0).check();
+    await expect(compareLiveRegions.filter({ hasText: '1 / 4 selected for Side-by-Side Comparison (select at least 2)' })).toHaveCount(1);
+    await checkboxes.nth(1).check();
+    await expect(compareLiveRegions.filter({ hasText: '2 / 4 selected for Side-by-Side Comparison' })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await expect(compareLiveRegions.filter({ hasText: 'Comparison selection cleared. 0 / 4 selected.' })).toHaveCount(1);
+
+    // 6. Copy Filter Link announces confirmation politely.
+    await page.getByRole('button', { name: 'Copy Filter Link' }).click();
+    await expect(compareLiveRegions.filter({ hasText: 'Link Copied' })).toHaveCount(1);
+  });
 });
