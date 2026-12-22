@@ -6,6 +6,29 @@ export interface CacheStore {
   deleteByPrefix(prefix: string): Promise<void>;
 }
 
+const KV_DELETE_FALLBACK_CONCURRENCY = 8;
+
+type KvNamespaceWithBulkDelete = KVNamespace & {
+  deleteBulk?: (keys: string[]) => Promise<void>;
+};
+
+async function deleteKeysWithConcurrencyLimit(
+  kv: KVNamespace,
+  keys: string[],
+  maxConcurrency: number,
+): Promise<void> {
+  const workerCount = Math.min(maxConcurrency, keys.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < keys.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      await kv.delete(keys[currentIndex]);
+    }
+  });
+  await Promise.all(workers);
+}
+
 export class KvCacheStore implements CacheStore {
   constructor(private readonly kv: KVNamespace) {}
 
@@ -25,11 +48,18 @@ export class KvCacheStore implements CacheStore {
   }
 
   async deleteByPrefix(prefix: string): Promise<void> {
+    const bulkKv = this.kv as KvNamespaceWithBulkDelete;
+    const hasBulkDelete = typeof bulkKv.deleteBulk === 'function';
     let cursor: string | undefined;
     do {
       const page = await this.kv.list({ prefix, cursor });
       if (page.keys.length > 0) {
-        await Promise.all(page.keys.map((k) => this.kv.delete(k.name)));
+        const names = page.keys.map((k) => k.name);
+        if (hasBulkDelete) {
+          await bulkKv.deleteBulk!(names);
+        } else {
+          await deleteKeysWithConcurrencyLimit(this.kv, names, KV_DELETE_FALLBACK_CONCURRENCY);
+        }
       }
       cursor = page.list_complete ? undefined : page.cursor;
     } while (cursor);

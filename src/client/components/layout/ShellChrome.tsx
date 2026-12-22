@@ -31,7 +31,7 @@ export interface ShellChromeState {
   readonly onToggleTheme: () => void;
 }
 
-/** Faceted prism brand mark, blue facets. */
+/** Value Prism refracted-ray brand mark (emerald, blue, and theme ink). */
 export function PrismMarkBlue({
   className,
   attrSize = 32,
@@ -41,6 +41,7 @@ export function PrismMarkBlue({
 }) {
   return (
     <svg
+      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
@@ -48,16 +49,14 @@ export function PrismMarkBlue({
       height={attrSize}
       className={className}
     >
-      <path d="M16 3L28 14L16 29L4 14L16 3Z" fill="#1E3A8A" />
-      <path d="M16 3L28 14H16V3Z" fill="#60A5FA" />
-      <path d="M16 3L4 14H16V3Z" fill="#3B82F6" />
-      <path d="M16 14H28L16 29V14Z" fill="#2563EB" />
-      <path d="M16 14H4L16 29V14Z" fill="#1D4ED8" />
+      <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke="#10B981" strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke="#2563EB" strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
 
-/** Faceted prism brand mark, monochrome zinc facets. */
+/** Value Prism refracted-ray brand mark, monochrome zinc strokes. */
 export function PrismMarkMono({
   className,
   onDark = false,
@@ -65,16 +64,12 @@ export function PrismMarkMono({
   readonly className: string;
   readonly onDark?: boolean;
 }) {
-  const fills = onDark
-    ? ['#52525B', '#E4E4E7', '#A1A1AA', '#71717A', '#3F3F46']
-    : ['#18181B', '#71717A', '#52525B', '#3F3F46', '#27272A'];
+  const strokes = onDark ? ['#A1A1AA', '#D4D4D8', '#F4F4F5'] : ['#52525B', '#3F3F46', '#18181B'];
   return (
-    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
-      <path d="M16 3L28 14L16 29L4 14L16 3Z" fill={fills[0]} />
-      <path d="M16 3L28 14H16V3Z" fill={fills[1]} />
-      <path d="M16 3L4 14H16V3Z" fill={fills[2]} />
-      <path d="M16 14H28L16 29V14Z" fill={fills[3]} />
-      <path d="M16 14H4L16 29V14Z" fill={fills[4]} />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
+      <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke={strokes[0]} strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke={strokes[1]} strokeWidth="4.4" strokeLinecap="round" />
+      <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke={strokes[2]} strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -129,10 +124,14 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
         draggable={false}
         className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 select-none [-webkit-user-drag:none]"
       >
-        <PrismMarkBlue className="block w-7 h-7 sm:w-8 sm:h-8 shrink-0 select-none [-webkit-user-drag:none]" />
+        <PrismMarkBlue
+          className={`block w-7 h-7 sm:w-8 sm:h-8 shrink-0 select-none [-webkit-user-drag:none] ${
+            theme === 'dark' ? 'text-slate-50' : 'text-slate-900'
+          }`}
+        />
         <span
-          className="text-[15px] sm:text-[17px] font-bold tracking-tight whitespace-nowrap"
-          style={{ color: 'var(--ink-primary)' }}
+          className="font-display text-[15px] sm:text-[17px] font-extrabold tracking-tight whitespace-nowrap"
+          style={{ color: 'var(--accent-blue-ink)' }}
         >
           Value Prism
         </span>
@@ -173,7 +172,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         aria-haspopup="dialog"
         onClick={onOpenSearch}
-        className="inline-flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-hover)]"
+        className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           background: 'var(--bg-surface-subtle)',
           borderColor: 'var(--border-default)',
@@ -181,10 +180,10 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         }}
         aria-label="Open quick equity search"
       >
-        <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
         <span className="hidden sm:inline whitespace-nowrap">{searchLabel}</span>
         <kbd
-          className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded border whitespace-nowrap leading-none"
+          className="hidden xl:inline px-1.5 py-0.5 text-[11px] font-mono-num rounded-full border whitespace-nowrap leading-none"
           style={{
             background: 'var(--bg-surface)',
             borderColor: 'var(--border-default)',
@@ -197,12 +196,12 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onCycleTier}
-        className="inline-flex items-center gap-1 sm:gap-1.5 h-8 px-2 sm:px-2.5 rounded-md border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:bg-[var(--bg-surface-subtle)]"
+        className="inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           ...boxStyle,
-          color: tierActive ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+          color: tierActive ? 'var(--accent-blue-ink)' : 'var(--ink-secondary)',
           borderColor: tierActive ? 'var(--accent-blue-border)' : 'var(--border-default)',
-          background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
+          background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
         }}
         title={tierTitle}
       >
@@ -213,8 +212,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleLocale}
         aria-label="Toggle UI language between English and Korean"
-        className="inline-flex items-center justify-center h-8 px-2 sm:px-2.5 rounded-md border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
-        style={boxStyle}
+        className="inline-flex items-center justify-center h-9 px-2.5 sm:px-3 rounded-full border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         <span>{locale === 'en' ? 'EN' : 'KO'}</span>
       </button>
@@ -222,8 +221,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleTheme}
         aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-md border cursor-pointer transition-colors hover:bg-[var(--bg-surface-subtle)]"
-        style={boxStyle}
+        className="inline-flex items-center justify-center w-9 h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </button>
@@ -232,14 +231,14 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
 }
 
 const navLinkClassName =
-  'inline-flex items-center gap-1.5 px-2.5 h-8 rounded-md border text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors hover:bg-[var(--bg-surface-subtle)]';
+  'inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full border text-[13px] font-medium whitespace-nowrap shrink-0 transition-colors';
 
 const getNavLinkStyle = ({ isActive }: { isActive: boolean }) =>
   isActive
     ? {
-        background: 'var(--accent-blue-soft)',
-        color: 'var(--accent-blue-ink)',
-        borderColor: 'var(--accent-blue-border)',
+        background: 'var(--brand-cobalt)',
+        color: '#FFFFFF',
+        borderColor: 'var(--brand-cobalt)',
       }
     : {
         color: 'var(--ink-secondary)',
@@ -262,14 +261,14 @@ export function TopNav({ chrome }: TopNavProps) {
       className="lg:hidden border-t"
       style={{ borderColor: 'var(--border-subtle)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-10 flex items-center gap-1 overflow-x-auto overflow-y-hidden scrollbar-none">
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-11 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-none">
         {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             title={label}
-            className={navLinkClassName}
+            className={`${navLinkClassName} hover:bg-[var(--bg-surface-subtle)]`}
             style={getNavLinkStyle}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -296,12 +295,14 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
       className="sticky top-0 z-40 border-b"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+      <div className="vp-brand-bar" aria-hidden="true" />
+      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-4 xl:gap-6 min-w-0">
           <BrandLockup theme={chrome.theme} />
           <nav
             aria-label="Main navigation"
-            className="hidden lg:flex items-center gap-1 min-w-0"
+            className="hidden lg:flex items-center gap-1 min-w-0 rounded-full p-1 border"
+            style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
           >
             {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
               <NavLink
@@ -309,7 +310,7 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
                 to={to}
                 end={end}
                 title={label}
-                className={navLinkClassName}
+                className={`${navLinkClassName} hover:bg-[var(--bg-surface)]`}
                 style={getNavLinkStyle}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

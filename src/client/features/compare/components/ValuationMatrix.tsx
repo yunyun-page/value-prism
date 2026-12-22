@@ -15,11 +15,11 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
 
   return (
     <section
-      className="rounded-xl border overflow-hidden"
+      className="vp-card rounded-2xl overflow-hidden"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-        <h2 className="text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
+        <h2 className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
           {t('compare.valuationMatrix')}
         </h2>
       </div>
