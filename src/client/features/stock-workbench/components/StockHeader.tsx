@@ -1,5 +1,6 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, GitCompareArrows, Layers, Star } from 'lucide-react';
+import { Award, Check, GitCompareArrows, Layers, Star } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { MarketDelayBadge } from '@/client/components/compliance/MarketDelayBadge';
 import { formatCurrencyValue, formatPct, normalizeLondonPence } from '@/shared/currency';
@@ -27,6 +28,7 @@ export function StockHeader({
   onSelectListing,
 }: StockHeaderProps) {
   const { t } = useI18n();
+  const venuesLabelId = useId();
   const gbpNorm = normalizeLondonPence(activeListing.lastPrice, activeListing.currency);
   const pos = activeListing.dayChangePct >= 0;
 
@@ -113,25 +115,32 @@ export function StockHeader({
 
       {/* Multi-Exchange Listing Switcher + ETF Membership Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold mr-1" style={{ color: 'var(--ink-muted)' }}>
+        <div role="group" aria-labelledby={venuesLabelId} className="flex flex-wrap items-center gap-1.5">
+          <span id={venuesLabelId} className="text-xs font-semibold mr-1" style={{ color: 'var(--ink-muted)' }}>
             {t('stock.venues')}
           </span>
-          {listings.map((l) => (
-            <button
-              key={l.id}
-              type="button"
-              onClick={() => onSelectListing(l.id)}
-              className="px-2.5 py-1 rounded-md border text-xs font-mono-num font-semibold cursor-pointer"
-              style={{
-                background: l.id === activeListing.id ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-                borderColor: l.id === activeListing.id ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-                color: l.id === activeListing.id ? 'var(--accent-blue)' : 'var(--ink-secondary)',
-              }}
-            >
-              {l.localTicker} ({l.mic} · {l.currency}){l.isPrimary ? ' ★' : ''}
-            </button>
-          ))}
+          {listings.map((l) => {
+            const isActive = l.id === activeListing.id;
+            return (
+              <button
+                key={l.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => onSelectListing(l.id)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono-num cursor-pointer ${
+                  isActive ? 'border-2 font-bold' : 'border font-semibold'
+                }`}
+                style={{
+                  background: isActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
+                  borderColor: isActive ? 'var(--accent-blue)' : 'var(--border-subtle)',
+                  color: isActive ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+                }}
+              >
+                {isActive && <Check className="w-3 h-3 shrink-0" aria-hidden="true" />}
+                {l.localTicker} ({l.mic} · {l.currency}){l.isPrimary ? ' ★' : ''}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">

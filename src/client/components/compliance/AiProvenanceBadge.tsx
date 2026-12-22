@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FocusEvent } from 'react';
 import { Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
 import type { AiProvenance } from '@/shared/types';
 import { PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
+import { useI18n } from '@/client/lib/i18n';
 
 interface AiProvenanceBadgeProps {
   provenance: AiProvenance;
@@ -9,7 +10,9 @@ interface AiProvenanceBadgeProps {
 
 export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   const panelId = useId();
+  const descId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const utcLabel = provenance.generatedAt.replace('T', ' ').slice(0, 16) + ' UTC';
@@ -77,13 +80,18 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
         }}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label="AI provenance and EU AI Act Art. 50 disclosure"
+        aria-describedby={descId}
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>AI-Generated</span>
-        <span className="opacity-60">·</span>
+        <span className="opacity-60" aria-hidden="true">
+          ·
+        </span>
         <span className="font-mono-num">{provenance.modelId}</span>
       </button>
+      <span id={descId} className="sr-only">
+        {t('ai.provenanceDesc')}
+      </span>
 
       {open && (
         <div
