@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type ConsoleMessage } from '@playwright/test';
 
 /**
@@ -363,6 +364,43 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.getByText('Google Gemini')).toBeVisible();
     await expect(page.getByText('Last sync').first()).toBeVisible();
     await expect(page.getByText('Recent Sync Runs')).toBeVisible();
+  });
+
+  test('meets WCAG 2.2 AA target-size, color-contrast, and 320px reflow on Pulse in light and dark themes', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+    await expect(page.locator('a[href="/etfs/IWVL"]').first()).toBeVisible();
+    await expect(page.getByText('ECB FX Reference Rates (Base USD)')).toBeVisible();
+
+    // Settle CSS transitions/animations so axe samples final colors instead of mid-transition blends.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }',
+    });
+
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      }
+
+      for (const metricLabel of ['1D %', 'Fwd P/E', 'F-Score'] as const) {
+        await page.getByRole('button', { name: metricLabel, exact: true }).click();
+        const axeResults = await new AxeBuilder({ page })
+          .withRules(['target-size', 'color-contrast'])
+          .analyze();
+        expect(
+          axeResults.violations,
+          `Unexpected WCAG violations in ${theme} theme (${metricLabel}): ${JSON.stringify(axeResults.violations, null, 2)}`,
+        ).toEqual([]);
+      }
+    }
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+    await expect(page.getByText('ECB FX Reference Rates (Base USD)')).toBeVisible();
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, `Pulse overflows 320px viewport (scrollWidth=${scrollWidth}px)`).toBeLessThanOrEqual(320);
   });
 
   test('exposes visible-label accessible names, unique aria-describedby targets, and 320px mobile search label', async ({ page }) => {
