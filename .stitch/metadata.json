@@ -1,9 +1,9 @@
 {
-  "projectId": "7216192704299864876",
-  "title": "Value Prism",
-  "Last Sync Time": "2026-12-15T02:17:24Z",
-  "projectUrl": "https://stitch.withgoogle.com/projects/7216192704299864876",
-  "projectType": "PROJECT_DESIGN",
+  "projectId": "10499632730329761062",
+  "title": "Value Prism — Halftone Cyan Redesign",
+  "Last Sync Time": "2026-12-21T09:18:58Z",
+  "projectUrl": "https://stitch.google.com/projects/10499632730329761062",
+  "projectType": "DESIGN_V2",
   "source": {
     "repo": "value-prism",
     "framework": "React 19 + Vite 6 + Tailwind CSS v4",
@@ -94,6 +94,7 @@
     "2026-12-15 (sync 2026-12-15T02:09:55Z): second manual run ingested 10 articles yet the gate still rejected 10/10 (live scores below threshold / noise choice) — explicit catalyst keywords (buyback/dividend/insider/activist/guidance/...) and a live 'high' choice now pass the gate regardless of the noul score; only keyword-free noise headlines are rejected.",
     "2026-12-15 (sync 2026-12-15T02:17:24Z): gate widened further (medium choice with prob>=0.35 passes) and verified end-to-end in production — manual news_gemini run clustered its first live item (IsoEnergy upsized financing, 2026-12-14, news-sync-*) ahead of the seed clusters on Pulse/Wire (9 total). Live volume is bounded by the free-tier budget (5 requests/run, rotated symbols, 48h window), so clusters accumulate gradually on weekday runs; persistent 429/daily-cap now surfaces as a stage error instead of a false ok."
     "2026-12-15 (sync 2026-12-15T01:49:45Z): full QA sweep of the global-header shell (8 routes × 1440/1280/1024/768/390/320px, sticky/lockup/console checks). Only failures were 320px horizontal overflows in the Pulse FX strip title row and the stock header title row (nowrap rows exceeding the card width); both now wrap. All viewports clean afterwards, dark-mode global header verified readable.",
-    "2026-12-20: Unified design system applied from Stitch V2 project 16859254871827374791 (Option B Precision Research Workstation Light node_2010369531222247742 + Option C Obsidian Quantitative Terminal Dark node_8404629225397731424). Removed fragmented [data-shell] route palette overrides, upgraded global header to single-row 56px on lg+ (scrollable sub-row on <lg), removed backdrop-blur, unified 36px anchor-ETF ribbon across sub-routes, combined Pulse SessionClocks + FxStrip into one Command Status Bar, added focal blue-top framing to ValueTreemap + dark-mode fwdPe/F-Score bands, unified AI Indigo framing across BriefingCard and ValueTrapCard, and aligned FactorRadarCard + ExposureBreakdowns to Prism Blue."
+    "2026-12-20: Unified design system applied from Stitch V2 project 16859254871827374791 (Option B Precision Research Workstation Light node_2010369531222247742 + Option C Obsidian Quantitative Terminal Dark node_8404629225397731424). Removed fragmented [data-shell] route palette overrides, upgraded global header to single-row 56px on lg+ (scrollable sub-row on <lg), removed backdrop-blur, unified 36px anchor-ETF ribbon across sub-routes, combined Pulse SessionClocks + FxStrip into one Command Status Bar, added focal blue-top framing to ValueTreemap + dark-mode fwdPe/F-Score bands, unified AI Indigo framing across BriefingCard and ValueTrapCard, and aligned FactorRadarCard + ExposureBreakdowns to Prism Blue.",
+    "2026-12-21: Halftone Cyan redesign generated in Stitch V2 project 10499632730329761062 (nodes: DESIGN.md node_13532966559935972566, Pulse Light node_14553903613930288946, Screener Light node_16963388289777962534, Equity Workbench Light node_7069828172354389688, Pulse Dark node_13944352536906506738). Applied Halftone Cyan palette (#FFFFFF, #EEF6FF, #FF5CAE, #00A3D9, #0B3D91), Plus Jakarta Sans display typography, rounded-2xl editorial cards, pill navigation/controls, halftone cyan dot-matrix textures, and Halftone Pink (#FF5CAE) AI framing across all 8 routes in Light and Deep Cobalt Dark modes."
   ]
 }

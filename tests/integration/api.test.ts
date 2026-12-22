@@ -772,3 +772,210 @@ describe('Malformed session cookie resilience', () => {
     expect(meBody.user?.email).toBe('sibling@valueprism.app');
   });
 });
+
+describe('CSRF Protection Middleware (Origin, Sec-Fetch-Site, and JSON Content-Type)', () => {
+  const app = createApp();
+  const prodEnv: Env = {
+    ENVIRONMENT: 'production',
+    SESSION_SECRET: 'production-session-secret',
+  };
+
+  it('blocks cross-site login CSRF on POST /api/auth/session with text/plain without setting vp_session', async () => {
+    const res = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/auth/session', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://cross-site.example',
+          'Sec-Fetch-Site': 'cross-site',
+          'Content-Type': 'text/plain',
+        },
+        body: JSON.stringify({ email: 'csrf-marker@example.com', displayName: 'csrf-marker', tier: 'free' }),
+      }),
+      prodEnv,
+    );
+    expect(res.status).toBe(403);
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe('CSRF_FORBIDDEN');
+  });
+
+  it('blocks same-site cross-origin watchlist mutations from sibling *.yunyun.page subdomains', async () => {
+    // Establish a legitimate same-origin session first.
+    const loginRes = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/auth/session', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://valueprism.yunyun.page',
+          'Sec-Fetch-Site': 'same-origin',
+          'Content-Type': 'application/json; charset=utf-8',
+        },
+        body: JSON.stringify({ email: 'csrf-wl@valueprism.app', displayName: 'Watchlist User', tier: 'free' }),
+      }),
+      prodEnv,
+    );
+    expect(loginRes.status).toBe(200);
+    const setCookie = loginRes.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).toContain('; Secure');
+    const cookiePair = setCookie.split(';')[0];
+
+    // Forged POST from sibling subdomain must return 403 and leave watchlist empty.
+    const forgedPost = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://sibling.yunyun.page',
+          'Sec-Fetch-Site': 'same-site',
+          'Content-Type': 'text/plain',
+          Cookie: cookiePair,
+        },
+      }),
+      prodEnv,
+    );
+    expect(forgedPost.status).toBe(403);
+
+    const wlAfterForged = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/watchlist', {
+        headers: { Cookie: cookiePair },
+      }),
+      prodEnv,
+    );
+    expect(wlAfterForged.status).toBe(200);
+    const wlBody = (await wlAfterForged.json()) as { figis: string[] };
+    expect(wlBody.figis).toEqual([]);
+
+    // Legitimate same-origin watchlist POST without Content-Type (empty body) succeeds.
+    const okPost = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://valueprism.yunyun.page',
+          'Sec-Fetch-Site': 'same-origin',
+          Cookie: cookiePair,
+        },
+      }),
+      prodEnv,
+    );
+    expect(okPost.status).toBe(200);
+    const okPostBody = (await okPost.json()) as { saved: boolean; figis: string[] };
+    expect(okPostBody.saved).toBe(true);
+    expect(okPostBody.figis).toContain('BBG001S5V8V9');
+
+    // Forged DELETE from sibling subdomain is rejected and keeps the item saved.
+    const forgedDelete = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+        method: 'DELETE',
+        headers: {
+          Origin: 'https://sibling.yunyun.page',
+          'Sec-Fetch-Site': 'same-site',
+          Cookie: cookiePair,
+        },
+      }),
+      prodEnv,
+    );
+    expect(forgedDelete.status).toBe(403);
+
+    // Legitimate same-origin DELETE succeeds.
+    const okDelete = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/watchlist/BBG001S5V8V9', {
+        method: 'DELETE',
+        headers: {
+          Origin: 'https://valueprism.yunyun.page',
+          'Sec-Fetch-Site': 'same-origin',
+          Cookie: cookiePair,
+        },
+      }),
+      prodEnv,
+    );
+    expect(okDelete.status).toBe(200);
+    const okDeleteBody = (await okDelete.json()) as { removed: boolean; figis: string[] };
+    expect(okDeleteBody.removed).toBe(true);
+    expect(okDeleteBody.figis).toEqual([]);
+  });
+
+  it('returns 415 for text/plain, form-encoded, or missing Content-Type on JSON mutation endpoints', async () => {
+    for (const contentType of ['text/plain', 'application/x-www-form-urlencoded', undefined]) {
+      const headers: Record<string, string> = {
+        Origin: 'https://valueprism.yunyun.page',
+        'Sec-Fetch-Site': 'same-origin',
+      };
+      if (contentType) headers['Content-Type'] = contentType;
+
+      const authRes = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/auth/session', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ email: 'ct-test@valueprism.app', displayName: 'CT', tier: 'free' }),
+        }),
+        prodEnv,
+      );
+      expect(authRes.status, `auth ${contentType ?? 'missing'}`).toBe(415);
+      expect(authRes.headers.get('set-cookie')).toBeNull();
+      expect(authRes.headers.get('x-content-type-options')).toBe('nosniff');
+
+      const xrayRes = await app.fetch(
+        new Request('https://valueprism.yunyun.page/api/etfs/xray', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ allocations: [{ ticker: 'IWVL', weightPct: 100 }] }),
+        }),
+        prodEnv,
+      );
+      expect(xrayRes.status, `xray ${contentType ?? 'missing'}`).toBe(415);
+    }
+
+    // Same-origin application/json with charset succeeds on POST /api/etfs/xray.
+    const validXray = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/etfs/xray', {
+        method: 'POST',
+        headers: {
+          Origin: 'https://valueprism.yunyun.page',
+          'Sec-Fetch-Site': 'same-origin',
+          'Content-Type': 'application/json; charset=utf-8',
+        },
+        body: JSON.stringify({ allocations: [{ ticker: 'IWVL', weightPct: 100 }] }),
+      }),
+      prodEnv,
+    );
+    expect(validXray.status).toBe(200);
+  });
+
+  it('rejects mismatched Referer when Origin is absent and keeps GET reads unaffected', async () => {
+    const badReferer = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/auth/session', {
+        method: 'DELETE',
+        headers: { Referer: 'https://sibling.yunyun.page/logout' },
+      }),
+      prodEnv,
+    );
+    expect(badReferer.status).toBe(403);
+    expect(badReferer.headers.get('set-cookie')).toBeNull();
+
+    const sameOriginReferer = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/auth/session', {
+        method: 'DELETE',
+        headers: { Referer: 'https://valueprism.yunyun.page/screener' },
+      }),
+      prodEnv,
+    );
+    expect(sameOriginReferer.status).toBe(200);
+
+    // Safe GET requests remain unaffected by cross-site headers.
+    const getRes = await app.fetch(
+      new Request('https://valueprism.yunyun.page/api/health', {
+        method: 'GET',
+        headers: {
+          Origin: 'https://cross-site.example',
+          'Sec-Fetch-Site': 'cross-site',
+        },
+      }),
+      prodEnv,
+    );
+    expect(getRes.status).toBe(200);
+    // Ensure no permissive CORS header is emitted.
+    expect(getRes.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
