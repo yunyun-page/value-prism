@@ -38,11 +38,8 @@ export function ScreenerTable({
   const { t } = useI18n();
 
   return (
-    <section
-      className="rounded-xl border overflow-hidden"
-      style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
-    >
-      <div className="px-4 py-3 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}>
+    <section className="vp-card rounded-2xl overflow-hidden">
+      <div className="vp-halftone-cyan px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}>
         <span>
           {t('screener.showing')} <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{rows.length}</strong> {t('screener.ofCount')}{' '}
           <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{totalCount}</strong> {t('screener.developedEquitiesNote')}
@@ -121,8 +118,8 @@ export function ScreenerTable({
               return (
                 <tr
                   key={row.shareClassFigi}
-                  className="transition-colors hover:opacity-95"
-                  style={{ height: 38 }}
+                  className="vp-row-hover transition-colors"
+                  style={{ height: 46 }}
                 >
                   <td className="py-1.5 px-4">
                     <div className="flex items-start gap-2.5">
