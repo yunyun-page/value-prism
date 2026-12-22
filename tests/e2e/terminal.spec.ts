@@ -372,6 +372,11 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.locator('a[href="/etfs/IWVL"]').first()).toBeVisible();
     await expect(page.getByText('ECB FX Reference Rates (Base USD)')).toBeVisible();
 
+    // Settle CSS transitions/animations so axe samples final colors instead of mid-transition blends.
+    await page.addStyleTag({
+      content: '*, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }',
+    });
+
     for (const theme of ['light', 'dark'] as const) {
       if (theme === 'dark') {
         await page.getByRole('button', { name: 'Switch to dark theme' }).click();
