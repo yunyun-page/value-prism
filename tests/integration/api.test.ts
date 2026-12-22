@@ -988,10 +988,36 @@ describe('Production Security Hardening (fail-closed guards)', () => {
     expect(overlapRes.status).toBe(200);
     const overlapBody = (await overlapRes.json()) as {
       etfTickers: string[];
-      matrix: Record<string, Record<string, { weightOverlapPct: number; countOverlapPct: number }>>;
+      matrix: Record<
+        string,
+        Record<
+          string,
+          {
+            weightOverlapPct: number;
+            countOverlapPct: number;
+            sharedCount: number;
+            sharedHoldings: Array<{ securityId: string; weightA: number; weightB: number }>;
+          }
+        >
+      >;
     };
     expect(overlapBody.etfTickers).toHaveLength(7);
     expect(overlapBody.matrix.IWVL.IWVL.weightOverlapPct).toBe(100);
+    for (const a of overlapBody.etfTickers) {
+      for (const b of overlapBody.etfTickers) {
+        const ab = overlapBody.matrix[a][b];
+        const ba = overlapBody.matrix[b][a];
+        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(15);
+        expect(ab.sharedCount).toBe(ba.sharedCount);
+        expect(ab.sharedHoldings.map((h) => h.securityId)).toEqual(
+          ba.sharedHoldings.map((h) => h.securityId),
+        );
+        for (let k = 0; k < ab.sharedHoldings.length; k += 1) {
+          expect(ab.sharedHoldings[k].weightA).toBe(ba.sharedHoldings[k].weightB);
+          expect(ab.sharedHoldings[k].weightB).toBe(ba.sharedHoldings[k].weightA);
+        }
+      }
+    }
 
     const xrayRes = await app.request('/api/etfs/xray', {
       method: 'POST',
