@@ -20,7 +20,7 @@ export function MarketDelayBadge({ delayType, ianaTimezone, mic }: MarketDelayBa
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border"
+      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border"
       style={{
         background: 'var(--bg-surface-subtle)',
         borderColor: 'var(--border-subtle)',

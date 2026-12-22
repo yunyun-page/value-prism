@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ValuePrismRepository } from '@/worker/db/repository';
+import { SEED_HOLDINGS, SEED_LISTINGS, SEED_SECURITIES } from '@/worker/db/seedData';
 import { InMemoryCacheStore } from '@/worker/lib/cache';
 import { runDailyUniverseSync } from '@/worker/services/sync/pipeline';
+import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 
 describe('6-Stage Daily Batch Sync Orchestrator', () => {
   it('runs all 6 stages end-to-end: ECB FX, quotes, EDINET filings, Gemini gate/triage/clustering, Value-Trap & briefing', async () => {
@@ -356,5 +359,507 @@ describe('6-Stage Daily Batch Sync Orchestrator', () => {
     expect(record.stepSummary[0].status).toBe('ok');
     expect(record.stepSummary[0].count).toBeGreaterThanOrEqual(2);
     expect(record.stepSummary[0].detail).toContain('SEC N-PORT');
+  });
+});
+
+interface MockSecurityRow {
+  id: string;
+  share_class_figi: string;
+  isin: string;
+  name: string;
+  country_code: string;
+  region: string;
+  gics_sector: string;
+  gics_industry: string;
+  etf_overlap_count: number;
+  value_style_tags_json: string;
+  piotroski_f_score: number;
+  piotroski_signals_json: string;
+  fwd_pe: number;
+  pb_ratio: number;
+  ev_to_cfo: number;
+  fcf_yield_pct: number;
+  dividend_yield_pct: number;
+  buyback_yield_pct: number;
+  shareholder_yield_pct: number;
+  market_cap_usd_billions: number;
+  day_change_pct: number;
+  updated_at: string;
+}
+
+interface MockListingRow {
+  id: string;
+  security_id: string;
+  mic: string;
+  exchange_name: string;
+  local_ticker: string;
+  currency: string;
+  iana_timezone: string;
+  is_primary: number;
+  delay_type: string;
+  last_price: number;
+  day_change_pct: number;
+}
+
+interface MockHoldingRow {
+  id: string;
+  etf_ticker: string;
+  security_id: string;
+  as_of_date: string;
+  weight_pct: number;
+  market_value_usd_millions: number;
+  shares_held: number;
+}
+
+interface MockFtsRow {
+  security_id: string;
+  share_class_figi: string;
+  isin: string;
+  name: string;
+  tickers: string;
+  country_code: string;
+  gics_sector: string;
+  gics_industry: string;
+}
+
+function createHoldingsMockD1(options?: { failAnchorEtfUpdateFor?: string }) {
+  const securities = new Map<string, MockSecurityRow>();
+  for (const s of SEED_SECURITIES) {
+    const etfs = Array.from(
+      new Set(SEED_HOLDINGS.filter((h) => h.securityId === s.id).map((h) => h.etfTicker)),
+    );
+    securities.set(s.id, {
+      id: s.id,
+      share_class_figi: s.shareClassFigi,
+      isin: s.isin,
+      name: s.name,
+      country_code: s.countryCode,
+      region: s.region,
+      gics_sector: s.gicsSector,
+      gics_industry: s.gicsIndustry,
+      etf_overlap_count: etfs.length > 0 ? etfs.length : s.etfOverlapCount,
+      value_style_tags_json: JSON.stringify(
+        etfs.length > 0 ? classifyValueStyleTags(etfs) : s.valueStyleTags,
+      ),
+      piotroski_f_score: s.piotroskiFScore,
+      piotroski_signals_json: JSON.stringify(s.piotroskiSignals),
+      fwd_pe: s.fwdPe,
+      pb_ratio: s.pbRatio,
+      ev_to_cfo: s.evToCfo,
+      fcf_yield_pct: s.fcfYieldPct,
+      dividend_yield_pct: s.dividendYieldPct,
+      buyback_yield_pct: s.buybackYieldPct,
+      shareholder_yield_pct: s.shareholderYieldPct,
+      market_cap_usd_billions: s.marketCapUsdBillions,
+      day_change_pct: s.dayChangePct,
+      updated_at: s.updatedAt,
+    });
+  }
+
+  const listings = new Map<string, MockListingRow>();
+  for (const l of SEED_LISTINGS) {
+    listings.set(l.id, {
+      id: l.id,
+      security_id: l.securityId,
+      mic: l.mic,
+      exchange_name: l.exchangeName,
+      local_ticker: l.localTicker,
+      currency: l.currency,
+      iana_timezone: l.ianaTimezone,
+      is_primary: l.isPrimary ? 1 : 0,
+      delay_type: l.delayType,
+      last_price: l.lastPrice,
+      day_change_pct: l.dayChangePct,
+    });
+  }
+
+  const holdings = new Map<string, MockHoldingRow>();
+  for (const h of SEED_HOLDINGS) {
+    holdings.set(h.id, {
+      id: h.id,
+      etf_ticker: h.etfTicker,
+      security_id: h.securityId,
+      as_of_date: h.asOfDate,
+      weight_pct: h.weightPct,
+      market_value_usd_millions: h.marketValueUsdMillions,
+      shares_held: h.sharesHeld,
+    });
+  }
+
+  const ftsRows: MockFtsRow[] = Array.from(securities.values()).map((s) => ({
+    security_id: s.id,
+    share_class_figi: s.share_class_figi,
+    isin: s.isin,
+    name: s.name,
+    tickers: Array.from(listings.values())
+      .filter((l) => l.security_id === s.id)
+      .map((l) => `${l.local_ticker} ${l.mic}`)
+      .join(' '),
+    country_code: s.country_code,
+    gics_sector: s.gics_sector,
+    gics_industry: s.gics_industry,
+  }));
+
+  const anchorLastSynced = new Map<string, string>();
+  let totalBatchCalls = 0;
+  let overlapQueryCount = 0;
+  let overlapUpdateStmtCount = 0;
+  let ftsRebuildCount = 0;
+
+  interface MockStmt {
+    sql: string;
+    args: unknown[];
+    bind: (...args: unknown[]) => MockStmt;
+    all: <T>() => Promise<{ results: T[] }>;
+    first: <T>() => Promise<T | null>;
+    run: () => Promise<{ success: boolean }>;
+  }
+
+  const applyWrite = (sql: string, args: unknown[]) => {
+    const normalized = sql.trim().replace(/\s+/g, ' ');
+    if (normalized.startsWith('INSERT OR IGNORE INTO securities')) {
+      const id = String(args[0]);
+      if (!securities.has(id)) {
+        securities.set(id, {
+          id,
+          share_class_figi: String(args[1]),
+          isin: String(args[2]),
+          name: String(args[3]),
+          country_code: String(args[4]),
+          region: String(args[5]),
+          gics_sector: String(args[6]),
+          gics_industry: String(args[7]),
+          etf_overlap_count: Number(args[8]),
+          value_style_tags_json: String(args[9]),
+          piotroski_f_score: Number(args[10]),
+          piotroski_signals_json: String(args[11]),
+          fwd_pe: Number(args[12]),
+          pb_ratio: Number(args[13]),
+          ev_to_cfo: Number(args[14]),
+          fcf_yield_pct: Number(args[15]),
+          dividend_yield_pct: Number(args[16]),
+          buyback_yield_pct: Number(args[17]),
+          shareholder_yield_pct: Number(args[18]),
+          market_cap_usd_billions: Number(args[19]),
+          day_change_pct: Number(args[20]),
+          updated_at: String(args[21]),
+        });
+      }
+    } else if (normalized.startsWith('INSERT OR IGNORE INTO exchange_listings')) {
+      const id = String(args[0]);
+      if (!listings.has(id)) {
+        listings.set(id, {
+          id,
+          security_id: String(args[1]),
+          mic: String(args[2]),
+          exchange_name: String(args[3]),
+          local_ticker: String(args[4]),
+          currency: String(args[5]),
+          iana_timezone: String(args[6]),
+          is_primary: Number(args[7]),
+          delay_type: String(args[8]),
+          last_price: Number(args[9]),
+          day_change_pct: Number(args[10]),
+        });
+      }
+    } else if (normalized.startsWith('INSERT OR REPLACE INTO etf_holding_snapshots')) {
+      const id = String(args[0]);
+      holdings.set(id, {
+        id,
+        etf_ticker: String(args[1]),
+        security_id: String(args[2]),
+        as_of_date: String(args[3]),
+        weight_pct: Number(args[4]),
+        market_value_usd_millions: Number(args[5]),
+        shares_held: Number(args[6]),
+      });
+    } else if (normalized.startsWith('UPDATE securities SET etf_overlap_count = ?, value_style_tags_json = ? WHERE id = ?')) {
+      const [count, tagsJson, id] = args as [number, string, string];
+      const row = securities.get(id);
+      if (row) {
+        row.etf_overlap_count = count;
+        row.value_style_tags_json = tagsJson;
+      }
+      overlapUpdateStmtCount += 1;
+    } else if (normalized.startsWith('UPDATE anchor_etfs SET last_synced_at = ? WHERE ticker = ?')) {
+      const [ts, ticker] = args as [string, string];
+      if (options?.failAnchorEtfUpdateFor && ticker === options.failAnchorEtfUpdateFor) {
+        throw new Error(`Simulated D1 failure while finalizing ${ticker}`);
+      }
+      anchorLastSynced.set(ticker, ts);
+    } else if (normalized.startsWith('DELETE FROM securities_fts')) {
+      ftsRows.length = 0;
+      ftsRebuildCount += 1;
+    } else if (normalized.startsWith('INSERT INTO securities_fts')) {
+      ftsRows.push({
+        security_id: String(args[0]),
+        share_class_figi: String(args[1]),
+        isin: String(args[2]),
+        name: String(args[3]),
+        tickers: String(args[4]),
+        country_code: String(args[5]),
+        gics_sector: String(args[6]),
+        gics_industry: String(args[7]),
+      });
+    }
+  };
+
+  const makeStmt = (sql: string, args: unknown[] = []): MockStmt => ({
+    sql,
+    args,
+    bind(...nextArgs: unknown[]) {
+      return makeStmt(sql, nextArgs);
+    },
+    async first<T>() {
+      const normalized = sql.trim().replace(/\s+/g, ' ');
+      if (normalized.includes('AS sec_cnt')) {
+        return { sec_cnt: securities.size, fts_cnt: ftsRows.length } as unknown as T;
+      }
+      return null;
+    },
+    async all<T>() {
+      const normalized = sql.trim().replace(/\s+/g, ' ');
+      if (normalized.startsWith('SELECT DISTINCT security_id, etf_ticker FROM etf_holding_snapshots')) {
+        overlapQueryCount += 1;
+        const seen = new Set<string>();
+        const out: Array<{ security_id: string; etf_ticker: string }> = [];
+        for (const h of holdings.values()) {
+          const key = `${h.security_id}|${h.etf_ticker}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            out.push({ security_id: h.security_id, etf_ticker: h.etf_ticker });
+          }
+        }
+        return { results: out as unknown as T[] };
+      }
+      if (normalized.startsWith('SELECT id, etf_overlap_count, value_style_tags_json FROM securities')) {
+        return {
+          results: Array.from(securities.values()).map((s) => ({
+            id: s.id,
+            etf_overlap_count: s.etf_overlap_count,
+            value_style_tags_json: s.value_style_tags_json,
+          })) as unknown as T[],
+        };
+      }
+      if (normalized.startsWith('SELECT id, share_class_figi, isin, name, country_code, gics_sector, gics_industry FROM securities')) {
+        return { results: Array.from(securities.values()) as unknown as T[] };
+      }
+      if (normalized.startsWith('SELECT * FROM securities')) {
+        return { results: Array.from(securities.values()) as unknown as T[] };
+      }
+      if (
+        normalized.startsWith('SELECT security_id, local_ticker, mic FROM exchange_listings') ||
+        normalized.startsWith('SELECT * FROM exchange_listings')
+      ) {
+        return { results: Array.from(listings.values()) as unknown as T[] };
+      }
+      if (normalized.startsWith('SELECT * FROM etf_holding_snapshots')) {
+        return { results: Array.from(holdings.values()) as unknown as T[] };
+      }
+      return { results: [] as T[] };
+    },
+    async run() {
+      applyWrite(sql, args);
+      return { success: true };
+    },
+  });
+
+  const db = {
+    prepare(sql: string) {
+      return makeStmt(sql);
+    },
+    async batch(stmts: MockStmt[]) {
+      totalBatchCalls += 1;
+      for (const s of stmts) {
+        applyWrite(s.sql, s.args);
+      }
+      return stmts.map(() => ({ success: true, results: [] }));
+    },
+  } as unknown as D1Database;
+
+  return {
+    db,
+    securities,
+    listings,
+    holdings,
+    ftsRows,
+    anchorLastSynced,
+    getStats: () => ({
+      totalBatchCalls,
+      overlapQueryCount,
+      overlapUpdateStmtCount,
+      ftsRebuildCount,
+    }),
+  };
+}
+
+describe('Deferred overlap and FTS rebuilds in etf_holdings stage', () => {
+  const csvHeader =
+    'Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Quantity,Price,Location,Exchange,Currency,ISIN';
+
+  it('runs overlap recalculation once and rebuildFtsSearchIndex zero times when syncing multiple ETFs with updateExistingOnly=true', async () => {
+    const mock = createHoldingsMockD1();
+    const targetSec = SEED_SECURITIES.find((s) => s.isin === 'NL0011821202')!;
+    const initialEtfs = new Set(
+      SEED_HOLDINGS.filter((h) => h.securityId === targetSec.id).map((h) => h.etfTicker),
+    );
+    // Add an ETF that did not previously hold INGA so exactly 1 security's overlap changes
+    const newEtf = ['AVDV', 'VTV', 'DFIV', 'EFV'].find((t) => !initialEtfs.has(t))!;
+
+    const csv = [
+      csvHeader,
+      'INGA,"ING GROEP NV",Financials,Equity,"85,000,000.00",1.85,"5,500,000",15.42,"Netherlands","Euronext Amsterdam",EUR,NL0011821202',
+    ].join('\n');
+
+    const record = await runDailyUniverseSync({
+      env: { DB: mock.db },
+      triggerSource: 'github_actions',
+      stages: ['etf_holdings'],
+      syntheticHoldingsCsvByEtf: {
+        IWVL: csv,
+        XDEV: csv,
+        [newEtf]: csv,
+      },
+      updateExistingOnly: true,
+      cacheOverride: new InMemoryCacheStore(),
+    });
+
+    const stats = mock.getStats();
+    expect(record.status).toBe('completed');
+    expect(record.stepSummary[0].status).toBe('ok');
+    expect(record.stepSummary[0].count).toBe(3);
+    // Overlap recalculation ran once at stage end and only emitted UPDATE for the 1 changed security
+    expect(stats.overlapQueryCount).toBe(1);
+    expect(stats.overlapUpdateStmtCount).toBe(1);
+    // Zero FTS rebuilds in existing-only mode
+    expect(stats.ftsRebuildCount).toBe(0);
+    // anchor_etfs.last_synced_at updated for each synced ETF
+    expect(mock.anchorLastSynced.has('IWVL')).toBe(true);
+    expect(mock.anchorLastSynced.has('XDEV')).toBe(true);
+    expect(mock.anchorLastSynced.has(newEtf)).toBe(true);
+    // Updated security reflects the new overlap count & style tags
+    const expectedEtfs = Array.from(new Set([...initialEtfs, 'IWVL', 'XDEV', newEtf]));
+    const updatedRow = mock.securities.get(targetSec.id)!;
+    expect(updatedRow.etf_overlap_count).toBe(expectedEtfs.length);
+    expect(JSON.parse(updatedRow.value_style_tags_json)).toEqual(classifyValueStyleTags(expectedEtfs));
+  });
+
+  it('runs rebuildFtsSearchIndex exactly once at stage end and indexes all newly inserted securities and listings', async () => {
+    const mock = createHoldingsMockD1();
+    const csvIwvl = [
+      csvHeader,
+      'ALPHA,"ALPHA VALUE CORP",Industrials,Equity,"25,000,000.00",1.20,"500,000",50.00,"United States","NYSE",USD,US0000000001',
+    ].join('\n');
+    const csvAvdv = [
+      csvHeader,
+      'ALPHA,"ALPHA VALUE CORP",Industrials,Equity,"18,000,000.00",0.90,"360,000",50.00,"United States","NYSE",USD,US0000000001',
+      'BETA,"BETA NORDIC AB",Financials,Equity,"14,000,000.00",0.70,"700,000",20.00,"Sweden","Nasdaq Stockholm",SEK,SE0000000002',
+    ].join('\n');
+
+    const record = await runDailyUniverseSync({
+      env: { DB: mock.db },
+      triggerSource: 'manual_api',
+      stages: ['etf_holdings'],
+      syntheticHoldingsCsvByEtf: {
+        IWVL: csvIwvl,
+        AVDV: csvAvdv,
+      },
+      updateExistingOnly: false,
+      cacheOverride: new InMemoryCacheStore(),
+    });
+
+    const stats = mock.getStats();
+    expect(record.status).toBe('completed');
+    expect(record.stepSummary[0].status).toBe('ok');
+    expect(stats.overlapQueryCount).toBe(1);
+    expect(stats.ftsRebuildCount).toBe(1);
+
+    const alphaSec = mock.securities.get('sec-ing-us-alpha')!;
+    const betaSec = mock.securities.get('sec-ing-se-beta')!;
+    expect(alphaSec).toBeDefined();
+    expect(betaSec).toBeDefined();
+    expect(alphaSec.etf_overlap_count).toBe(2);
+    expect(JSON.parse(alphaSec.value_style_tags_json)).toEqual(classifyValueStyleTags(['IWVL', 'AVDV']));
+    expect(betaSec.etf_overlap_count).toBe(1);
+    expect(JSON.parse(betaSec.value_style_tags_json)).toEqual(classifyValueStyleTags(['AVDV']));
+
+    const ftsBySecId = new Map(mock.ftsRows.map((r) => [r.security_id, r]));
+    expect(ftsBySecId.get('sec-ing-us-alpha')?.tickers).toContain('ALPHA');
+    expect(ftsBySecId.get('sec-ing-se-beta')?.tickers).toContain('BETA');
+    expect(mock.ftsRows.length).toBe(mock.securities.size);
+  });
+
+  it('still recalculates etf_overlap_count and value_style_tags_json in finally when a later ETF fails mid-stage', async () => {
+    const targetSec = SEED_SECURITIES.find((s) => s.isin === 'NL0011821202')!;
+    const initialEtfs = new Set(
+      SEED_HOLDINGS.filter((h) => h.securityId === targetSec.id).map((h) => h.etfTicker),
+    );
+    const addedEtf = ['AVDV', 'VTV', 'DFIV', 'EFV'].find((t) => !initialEtfs.has(t))!;
+    const failingEtf = ['AVDV', 'VTV', 'DFIV', 'EFV'].find((t) => t !== addedEtf)!;
+
+    const mock = createHoldingsMockD1({ failAnchorEtfUpdateFor: failingEtf });
+    const csv = [
+      csvHeader,
+      'INGA,"ING GROEP NV",Financials,Equity,"85,000,000.00",1.85,"5,500,000",15.42,"Netherlands","Euronext Amsterdam",EUR,NL0011821202',
+    ].join('\n');
+
+    const record = await runDailyUniverseSync({
+      env: { DB: mock.db },
+      triggerSource: 'github_actions',
+      stages: ['etf_holdings'],
+      syntheticHoldingsCsvByEtf: {
+        [addedEtf]: csv,
+        [failingEtf]: csv,
+      },
+      updateExistingOnly: true,
+      cacheOverride: new InMemoryCacheStore(),
+    });
+
+    const stats = mock.getStats();
+    // Stage records error from failingEtf, but finally still updated overlap & style tags for addedEtf
+    expect(record.stepSummary[0].status).toBe('error');
+    expect(stats.overlapQueryCount).toBe(1);
+    expect(stats.ftsRebuildCount).toBe(0);
+
+    const updatedRow = mock.securities.get(targetSec.id)!;
+    expect(updatedRow.etf_overlap_count).toBeGreaterThanOrEqual(initialEtfs.size + 1);
+    expect(JSON.parse(updatedRow.value_style_tags_json)).toEqual(
+      expect.arrayContaining(classifyValueStyleTags([addedEtf])),
+    );
+  });
+
+  it('keeps immediate overlap recalculation by default on direct upsertUniverseHoldingsSnapshot calls while skipping FTS when no new entities arrive', async () => {
+    const mock = createHoldingsMockD1();
+    const repo = new ValuePrismRepository(mock.db);
+    const targetSec = SEED_SECURITIES.find((s) => s.isin === 'NL0011821202')!;
+    const initialEtfs = new Set(
+      SEED_HOLDINGS.filter((h) => h.securityId === targetSec.id).map((h) => h.etfTicker),
+    );
+    const addedEtf = ['AVDV', 'VTV', 'DFIV', 'EFV'].find((t) => !initialEtfs.has(t))!;
+
+    await repo.upsertUniverseHoldingsSnapshot({
+      etfTicker: addedEtf,
+      asOfDate: '2026-12-21',
+      newSecurities: [],
+      newListings: [],
+      holdings: [
+        {
+          id: `hold-${addedEtf.toLowerCase()}-${targetSec.id}-2026-12-21`,
+          etfTicker: addedEtf,
+          securityId: targetSec.id,
+          asOfDate: '2026-12-21',
+          weightPct: 1.5,
+          marketValueUsdMillions: 50,
+          sharesHeld: 1_000_000,
+        },
+      ],
+      diffs: [],
+    });
+
+    const stats = mock.getStats();
+    expect(stats.overlapQueryCount).toBe(1);
+    expect(stats.overlapUpdateStmtCount).toBe(1);
+    expect(stats.ftsRebuildCount).toBe(0);
+    expect(mock.securities.get(targetSec.id)!.etf_overlap_count).toBe(initialEtfs.size + 1);
   });
 });

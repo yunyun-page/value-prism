@@ -173,7 +173,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     console.log(`[sync-direct] stage=${step.stage} status=${step.status} count=${step.count} — ${step.detail}`);
   }
 
-  return result.status === 'failed' ? 1 : 0;
+  const hasStageError = result.stepSummary.some((step) => step.status === 'error');
+  return result.status === 'failed' || result.status === 'partial' || hasStageError ? 1 : 0;
 }
 
 const isMain = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1];

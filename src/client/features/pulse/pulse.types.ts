@@ -1,11 +1,10 @@
 import type { ExchangeSessionStatus } from '@/shared/timezone';
-import type { DailyBriefing, NewsEventCluster, RegulatoryFiling } from '@/shared/types';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { DailyBriefing, NewsEventCluster, PulseTreemapSecurity, RegulatoryFiling } from '@/shared/types';
 
 export interface PulseResponse {
   exchangeSessions: ExchangeSessionStatus[];
   briefing: DailyBriefing;
-  treemapSecurities: ScreenerRow[];
+  treemapSecurities: PulseTreemapSecurity[];
   catalystWire: NewsEventCluster[];
   recentFilings: RegulatoryFiling[];
   fx?: {
