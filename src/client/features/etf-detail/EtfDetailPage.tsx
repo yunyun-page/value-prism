@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
+import { usePageTitle } from '@/client/lib/pageTitle';
 import { useApiResource } from '@/client/lib/useApiResource';
 import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
 import type { EtfDetailResponse } from './etfDetail.types';
@@ -20,6 +21,11 @@ export function EtfDetailPage() {
   const { ticker } = useParams<{ ticker: string }>();
   const url = ticker ? `/api/etfs/${encodeURIComponent(ticker)}` : null;
   const { data, error, refetch } = useApiResource<EtfDetailResponse>(url);
+
+  const etfTitle = data?.etf
+    ? `${data.etf.ticker} · ${data.etf.name} · ${t('nav.etfs')}`
+    : null;
+  usePageTitle(etfTitle);
 
   if (error) {
     return (

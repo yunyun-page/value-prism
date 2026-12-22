@@ -1,4 +1,6 @@
 import { useAuth } from '@/client/lib/auth';
+import { useI18n } from '@/client/lib/i18n';
+import { usePageTitle } from '@/client/lib/pageTitle';
 import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
 import { ValuePrismChart } from '@/client/components/charts/ValuePrismChart';
 import { useStockWorkbench } from './useStockWorkbench';
@@ -14,6 +16,7 @@ import { ValueTrapCard } from './components/ValueTrapCard';
  * each visual section is a feature-local component receiving plain props.
  */
 export function StockWorkbenchPage() {
+  const { t } = useI18n();
   const { watchlistFigis, toggleWatchlist } = useAuth();
   const workbench = useStockWorkbench();
   const {
@@ -37,6 +40,12 @@ export function StockWorkbenchPage() {
     activeTab,
     setActiveTab,
   } = workbench;
+
+  const stockTitle =
+    detail && activeListing
+      ? `${activeListing.localTicker} · ${detail.security.name} · ${t('route.workbench')}`
+      : null;
+  usePageTitle(stockTitle);
 
   if (!detail || !activeListing) {
     if (detailError) return <ErrorState message={detailError.message} onRetry={refetchDetail} />;

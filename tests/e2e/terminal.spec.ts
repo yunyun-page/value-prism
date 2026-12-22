@@ -312,24 +312,95 @@ test.describe('Value Prism Global Terminal E2E', () => {
       'href',
       'https://valueprism.yunyun.page/etfs/IWVL',
     );
-    await expect(page).toHaveTitle(/Value Prism — ETFs/);
+    await expect(page).toHaveTitle(/Value Prism — IWVL · .*ETFs/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /IWVL anchor ETF holdings/);
     // Social cards must follow the route, not the static home-page shell tags.
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
       'content',
       'https://valueprism.yunyun.page/etfs/IWVL',
     );
-    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Value Prism — ETFs/);
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /Value Prism — IWVL · .*ETFs/);
     await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', /IWVL anchor ETF/);
-    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', /Value Prism — ETFs/);
+    await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', /Value Prism — IWVL · .*ETFs/);
 
     await page.goto('/this-route-does-not-exist');
     await expect(page.getByRole('heading', { name: 'Page Not Found' })).toBeVisible();
-    await expect(page).toHaveTitle('Value Prism — Page Not Found');
+    await expect(page).toHaveTitle('Value Prism — Page not found');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://valueprism.yunyun.page/this-route-does-not-exist',
     );
+  });
+
+  test('supports skip link, named AnchorRibbon landmark, route focus reset, live announcer, and QuickSearch focus handoff', async ({ page }) => {
+    // 1. Skip link is first focusable element and moves focus to #main-content on Enter
+    await page.goto('/screener');
+    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await page.keyboard.press('Tab');
+    const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skipLink).toBeFocused();
+    await expect(skipLink).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#main-content')).toBeFocused();
+
+    // 2. AnchorRibbon is exposed as a named <nav> landmark in EN and KO
+    await expect(page.getByRole('navigation', { name: '7 Anchor ETFs' })).toBeVisible();
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '앵커 ETF 7종' })).toBeVisible();
+    await page.getByRole('button', { name: 'KO', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: '7 Anchor ETFs' })).toBeVisible();
+
+    // 3. Top navigation moves focus to #main-content and updates polite live announcer
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Compare' }).click();
+    await expect(page).toHaveURL(/\/compare$/);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page.locator('#route-announcer')).toHaveText('Value Prism — Compare');
+
+    // 4. AnchorRibbon navigation moves focus to #main-content and announces entity ETF title
+    await page.getByRole('navigation', { name: '7 Anchor ETFs' }).getByRole('link', { name: /VTV/ }).click();
+    await expect(page).toHaveURL(/\/etfs\/VTV$/);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+    await expect(page.locator('#route-announcer')).toHaveText(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+
+    // 5. QuickSearch Escape restores focus to search trigger; selecting a result moves focus to #main-content
+    const searchTrigger = page.getByRole('button', { name: /Search…/ });
+    await searchTrigger.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(searchTrigger).toBeFocused();
+
+    await searchTrigger.click();
+    const searchInput = page.getByPlaceholder('Search ticker, FIGI, or company…');
+    await searchInput.fill('toyota');
+    const hit = page.getByRole('option', { name: /7203Toyota Motor Corporation/ });
+    await expect(hit).toBeVisible();
+    await hit.click();
+    await expect(page).toHaveURL(/\/stocks\//);
+    await expect(page.locator('#main-content')).toBeFocused();
+    await expect(page).toHaveTitle(/Value Prism — 7203 · Toyota Motor Corporation · Value-Trap Workbench/);
+    await expect(page.locator('#route-announcer')).toHaveText(/Value Prism — 7203 · Toyota Motor Corporation · Value-Trap Workbench/);
+  });
+
+  test('sets distinct localized titles on detail and 404 routes in English and Korean', async ({ page }) => {
+    // /etfs/VTV
+    await page.goto('/etfs/VTV');
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETFs/);
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page).toHaveTitle(/Value Prism — VTV · Vanguard Value ETF · ETF$/);
+
+    // /stocks/BBG001S5SJG6 in Korean then English
+    await page.goto('/stocks/BBG001S5SJG6');
+    await expect(page).toHaveTitle(/Value Prism — .+ · .+ · 가치 함정 워크벤치/);
+    await page.getByRole('button', { name: 'KO', exact: true }).click();
+    await expect(page).toHaveTitle(/Value Prism — .+ · .+ · Value-Trap Workbench/);
+
+    // /nonexistent-route in English then Korean
+    await page.goto('/nonexistent-route');
+    await expect(page).toHaveTitle('Value Prism — Page not found');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page).toHaveTitle('Value Prism — 페이지를 찾을 수 없음');
   });
 
   test('renders all 7 anchor ETFs in the KPI strip from /api/pulse with zero /api/anchor-etfs requests', async ({ page }) => {
@@ -364,6 +435,84 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(page.getByText('Google Gemini')).toBeVisible();
     await expect(page.getByText('Last sync').first()).toBeVisible();
     await expect(page.getByText('Recent Sync Runs')).toBeVisible();
+  });
+
+  test('AI provenance popover supports aria-controls, Escape/Close/Tab/outside-click dismissal, focus restoration, and 24px targets', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByText('Global Developed Value Universe Map')).toBeVisible();
+
+    const trigger = page.getByRole('button', { name: /AI-Generated/ }).first();
+    await expect(trigger).toBeVisible();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    const panelId = await trigger.getAttribute('aria-controls');
+    expect(panelId).toBeTruthy();
+
+    // Open popover and verify aria-controls links to the rendered panel
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const panel = page.locator(`[id="${panelId}"]`);
+    await expect(panel).toBeVisible();
+
+    // Verify 24px minimum target sizes for Close button and Primary Sources links
+    const closeButton = panel.getByRole('button', { name: 'Close' });
+    await expect(closeButton).toBeVisible();
+    const closeBox = await closeButton.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(closeBox!.width).toBeGreaterThanOrEqual(24);
+    expect(closeBox!.height).toBeGreaterThanOrEqual(24);
+
+    const sourceLinks = panel.locator('ul a');
+    const sourceLinkCount = await sourceLinks.count();
+    expect(sourceLinkCount).toBeGreaterThan(0);
+    const linkBoxes = [];
+    for (let i = 0; i < sourceLinkCount; i++) {
+      const box = await sourceLinks.nth(i).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(24);
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+      linkBoxes.push(box!);
+    }
+    for (let i = 1; i < linkBoxes.length; i++) {
+      const prevCenterY = linkBoxes[i - 1].y + linkBoxes[i - 1].height / 2;
+      const currCenterY = linkBoxes[i].y + linkBoxes[i].height / 2;
+      expect(currCenterY - prevCenterY).toBeGreaterThanOrEqual(24);
+    }
+
+    // 1. Escape dismissal restores focus to trigger even when focus is inside the panel
+    await closeButton.focus();
+    await expect(closeButton).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+
+    // 2. Close button dismissal restores focus to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await closeButton.click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).toBeFocused();
+
+    // 3. Tab focus-out dismissal closes the panel without hijacking focus back to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    const lastFocusableInPanel = sourceLinks.nth(sourceLinkCount - 1);
+    await lastFocusableInPanel.focus();
+    await expect(lastFocusableInPanel).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).not.toBeFocused();
+
+    // 4. Outside-click dismissal closes the panel without hijacking focus back to trigger
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    await page.getByText('Global Developed Value Universe Map').click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(trigger).not.toBeFocused();
   });
 
   test('meets WCAG 2.2 AA target-size, color-contrast, and 320px reflow on Pulse in light and dark themes', async ({ page }) => {
