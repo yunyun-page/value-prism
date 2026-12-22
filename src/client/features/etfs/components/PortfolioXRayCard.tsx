@@ -145,7 +145,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                 max={100}
                 step={5}
                 value={val}
-                aria-label={`${etf.ticker} allocation weight`}
+                aria-label={t('etfs.allocationWeightLabel', { ticker: etf.ticker })}
                 onChange={(e) => setWeights((prev) => ({ ...prev, [etf.ticker]: Number(e.target.value) }))}
                 className="w-full accent-blue-600 cursor-pointer"
               />

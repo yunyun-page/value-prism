@@ -53,7 +53,7 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
       </div>
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
         <div className="md:col-span-4 flex justify-center">
-          <svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label="5-axis factor percentile radar">
+          <svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label={t('stock.radarAriaLabel')}>
             {[25, 50, 75, 100].map((ring) => (
               <polygon
                 key={ring}

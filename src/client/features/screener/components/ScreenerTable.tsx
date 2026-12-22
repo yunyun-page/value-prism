@@ -60,10 +60,10 @@ export function ScreenerTable({
     if (prev.sortBy !== sortBy || prev.sortDir !== sortDir) {
       prevSortRef.current = { sortBy, sortDir };
       const columnLabel = SORT_COLUMN_LABELS[sortBy] ?? sortBy;
-      const directionLabel = sortDir === 'asc' ? 'ascending' : 'descending';
-      setSortAnnouncement(`Sorted by ${columnLabel}, ${directionLabel}`);
+      const directionLabel = sortDir === 'asc' ? t('screener.sortAsc') : t('screener.sortDesc');
+      setSortAnnouncement(t('screener.sortedBy', { column: columnLabel, direction: directionLabel }));
     }
-  }, [sortBy, sortDir]);
+  }, [sortBy, sortDir, t]);
 
   return (
     <section className="vp-card rounded-2xl overflow-hidden">
@@ -133,7 +133,7 @@ export function ScreenerTable({
                         checked={compareFigis.includes(row.shareClassFigi)}
                         disabled={!compareFigis.includes(row.shareClassFigi) && compareFigis.length >= 4}
                         onChange={() => onToggleCompareFigi(row.shareClassFigi)}
-                        aria-label={`Select ${row.name} for comparison`}
+                        aria-label={t('screener.selectForComparison', { name: row.name })}
                         className="mt-1.5 rounded cursor-pointer accent-blue-600"
                         style={{ accentColor: 'var(--ink-primary)' }}
                       />

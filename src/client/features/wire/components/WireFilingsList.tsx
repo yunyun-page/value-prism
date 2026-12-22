@@ -37,7 +37,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
 
       <div className="space-y-3">
         {loading && data.filings.length === 0 && (
-          <div className="space-y-3 animate-pulse" role="status" aria-label="Loading regulatory filings">
+          <div className="space-y-3 animate-pulse" role="status" aria-label={t('wire.loadingFilings')}>
             {[0, 1, 2].map((idx) => (
               <div
                 key={idx}

@@ -18,15 +18,18 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
     const prev = prevCountRef.current;
     prevCountRef.current = compareFigis.length;
     if (prev > 0 && compareFigis.length === 0) {
-      setClearedAnnouncement('Comparison selection cleared. 0 / 4 selected.');
+      setClearedAnnouncement(t('screener.compareCleared'));
     } else if (compareFigis.length > 0 && clearedAnnouncement !== '') {
       setClearedAnnouncement('');
     }
-  }, [compareFigis.length, clearedAnnouncement]);
+  }, [compareFigis.length, clearedAnnouncement, t]);
 
   const selectionText =
     compareFigis.length > 0
-      ? `${compareFigis.length} / 4 selected for Side-by-Side Comparison${compareFigis.length < 2 ? ' (select at least 2)' : ''}`
+      ? t(
+          compareFigis.length < 2 ? 'screener.compareSelectionMin' : 'screener.compareSelection',
+          { count: compareFigis.length },
+        )
       : '';
 
   const liveMessage = selectionText || clearedAnnouncement;
@@ -54,7 +57,7 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
               className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
             >
-              Clear
+              {t('screener.compareClear')}
             </button>
             {compareFigis.length >= 2 && (
               <Link

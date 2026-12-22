@@ -83,9 +83,9 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
                   {item.label}
                 </span>
                 {pass ? (
-                  <StatusIcon icon={CheckCircle2} label="Pass" className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} />
+                  <StatusIcon icon={CheckCircle2} label={t('piotroski.pass')} className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} />
                 ) : (
-                  <StatusIcon icon={XCircle} label="Fail" className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} />
+                  <StatusIcon icon={XCircle} label={t('piotroski.fail')} className="w-4 h-4 shrink-0" style={{ color: 'var(--negative)' }} />
                 )}
               </div>
             );

@@ -9,6 +9,7 @@ import { ScreenerCompareBar } from '@/client/features/screener/components/Screen
 import { ScreenerFilterBar } from '@/client/features/screener/components/ScreenerFilterBar';
 import { ScreenerTable } from '@/client/features/screener/components/ScreenerTable';
 import { ScreenerToolbar } from '@/client/features/screener/components/ScreenerToolbar';
+import { I18nProvider } from '@/client/lib/i18n';
 import type { ScreenerFilterControls } from '@/client/features/screener/useScreenerFilters';
 import type { ScreenerRow } from '@/worker/db/repository';
 
@@ -314,26 +315,112 @@ describe('Screener accessibility wiring', () => {
   it('ScreenerCompareBar keeps a mounted polite live region even when compareFigis is empty', () => {
     const emptyHtml = renderToStaticMarkup(
       createElement(
-        MemoryRouter,
-        null,
-        createElement(ScreenerCompareBar, { compareFigis: [], onClear: () => {} }),
+        I18nProvider,
+        {
+          initialLocale: 'en',
+          children: createElement(
+            MemoryRouter,
+            null,
+            createElement(ScreenerCompareBar, { compareFigis: [], onClear: () => {} }),
+          ),
+        },
       ),
     );
     expect(emptyHtml).toBe('<div role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>');
 
     const populatedHtml = renderToStaticMarkup(
       createElement(
-        MemoryRouter,
-        null,
-        createElement(ScreenerCompareBar, {
-          compareFigis: ['BBG001S5V8V9', 'BBG000B9XRY4'],
-          onClear: () => {},
-        }),
+        I18nProvider,
+        {
+          initialLocale: 'en',
+          children: createElement(
+            MemoryRouter,
+            null,
+            createElement(ScreenerCompareBar, {
+              compareFigis: ['BBG001S5V8V9', 'BBG000B9XRY4'],
+              onClear: () => {},
+            }),
+          ),
+        },
       ),
     );
     expect(populatedHtml).toContain(
       '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only">2 / 4 selected for Side-by-Side Comparison</div>',
     );
+  });
+
+  it('ScreenerTable and ScreenerCompareBar emit Korean checkbox labels, live announcements, and clear button under ko locale', () => {
+    const rows = [
+      createMockRow('BBG001S5V8V9', 'Shell plc'),
+      createMockRow('BBG000B9XRY4', 'Toyota Motor'),
+    ];
+    const tableHtml = renderToStaticMarkup(
+      createElement(I18nProvider, {
+        initialLocale: 'ko',
+        children: createElement(
+          MemoryRouter,
+          null,
+          createElement(ScreenerTable, {
+            rows,
+            totalCount: 2,
+            page: 0,
+            onPageChange: () => {},
+            currency: 'NATIVE',
+            loading: false,
+            error: null,
+            sortBy: 'fwdPe',
+            sortDir: 'asc',
+            onSort: () => {},
+            watchlistFigis: new Set(['BBG001S5V8V9']),
+            onToggleWatchlist: () => {},
+            compareFigis: ['BBG001S5V8V9'],
+            onToggleCompareFigi: () => {},
+          }),
+        ),
+      }),
+    );
+
+    expect(tableHtml).toContain('aria-label="비교 대상으로 Shell plc 선택"');
+    expect(tableHtml).toContain('aria-label="비교 대상으로 Toyota Motor 선택"');
+    expect(tableHtml).toContain('aria-label="관심 목록: Shell plc"');
+    expect(tableHtml).not.toContain('Select Shell plc for comparison');
+
+    const compareOneHtml = renderToStaticMarkup(
+      createElement(I18nProvider, {
+        initialLocale: 'ko',
+        children: createElement(
+          MemoryRouter,
+          null,
+          createElement(ScreenerCompareBar, {
+            compareFigis: ['BBG001S5V8V9'],
+            onClear: () => {},
+          }),
+        ),
+      }),
+    );
+    expect(compareOneHtml).toContain(
+      '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only">종목 비교 1 / 4 선택됨 (최소 2개 선택)</div>',
+    );
+    expect(compareOneHtml).toContain('>선택 해제</button>');
+
+    const compareTwoHtml = renderToStaticMarkup(
+      createElement(I18nProvider, {
+        initialLocale: 'ko',
+        children: createElement(
+          MemoryRouter,
+          null,
+          createElement(ScreenerCompareBar, {
+            compareFigis: ['BBG001S5V8V9', 'BBG000B9XRY4'],
+            onClear: () => {},
+          }),
+        ),
+      }),
+    );
+    expect(compareTwoHtml).toContain(
+      '<div role="status" aria-live="polite" aria-atomic="true" class="sr-only">종목 비교 2 / 4 선택됨</div>',
+    );
+    expect(compareTwoHtml).toContain('선택 종목 비교 (2)');
+    expect(compareTwoHtml).not.toContain('selected for Side-by-Side Comparison');
   });
 
   it('ScreenerToolbar wraps currency toggle in role="group", hides decorative icons, and mounts copy-link StatusAnnouncer', () => {

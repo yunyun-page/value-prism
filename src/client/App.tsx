@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ThemeProvider } from './lib/theme';
-import { I18nProvider } from './lib/i18n';
+import { I18nProvider, useI18n } from './lib/i18n';
 import { AuthProvider } from './lib/auth';
 import { AppShell } from './components/layout/AppShell';
 import { LocalizedRouteErrorBoundary } from './components/ErrorBoundary';
@@ -33,8 +33,9 @@ const SyncStatusPage = lazy(() =>
 );
 
 function RouteFallback() {
+  const { t } = useI18n();
   return (
-    <div className="space-y-4 animate-pulse" role="status" aria-label="Loading view">
+    <div className="space-y-4 animate-pulse" role="status" aria-label={t('common.loadingView')}>
       <div className="h-14 rounded-xl" style={{ background: 'var(--bg-surface-subtle)' }} />
       <div className="h-72 rounded-xl" style={{ background: 'var(--bg-surface-subtle)' }} />
     </div>

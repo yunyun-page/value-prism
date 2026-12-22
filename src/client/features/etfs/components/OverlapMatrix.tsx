@@ -124,7 +124,12 @@ export function OverlapMatrix({
                     <button
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`${rowTicker} and ${colTicker}, ${overlapModeLabel}: ${pct.toFixed(1)}%`}
+                      aria-label={t('etfs.overlapCellLabel', {
+                        row: rowTicker,
+                        col: colTicker,
+                        mode: overlapModeLabel,
+                        pct: pct.toFixed(1),
+                      })}
                       onClick={() => onSelectedPairChange({ a: rowTicker, b: colTicker })}
                       className={`w-full py-2 px-1.5 rounded-md font-mono-num cursor-pointer transition-opacity hover:opacity-85 ${
                         isSelected ? 'border-2 font-bold underline decoration-2 underline-offset-2' : 'border font-semibold'
