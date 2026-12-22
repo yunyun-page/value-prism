@@ -7,11 +7,12 @@
  * adapters that talk directly to Cloudflare storage:
  *   POST /accounts/{id}/d1/database/{db}/query        ({sql, params} | {batch})
  *   GET|PUT|DELETE /accounts/{id}/storage/kv/namespaces/{ns}/values/{key}
+ *   POST /accounts/{id}/storage/kv/namespaces/{ns}/bulk/delete
  *   GET  /accounts/{id}/storage/kv/namespaces/{ns}/keys
  * Equivalent to driving `wrangler d1 execute` / `wrangler kv key put` per
  * statement, without spawning a CLI process per query. Only the binding
  * surface the repository/cache layers actually use is implemented
- * (prepare/bind/all/first/run/batch for D1; get/put/delete/list for KV).
+ * (prepare/bind/all/first/run/batch for D1; get/put/delete/deleteBulk/list for KV).
  */
 
 export interface CfRestConfig {
@@ -24,6 +25,11 @@ export interface CfRestConfig {
 }
 
 const API_BASE = 'https://api.cloudflare.com/client/v4';
+const KV_BULK_DELETE_MAX_KEYS = 10_000;
+
+export type KvRestNamespace = KVNamespace & {
+  deleteBulk(keys: string[]): Promise<void>;
+};
 
 type D1Param = string | number | null;
 
@@ -164,7 +170,7 @@ export function createD1RestAdapter(config: CfRestConfig): D1Database {
   return db as unknown as D1Database;
 }
 
-export function createKvRestAdapter(config: CfRestConfig): KVNamespace {
+export function createKvRestAdapter(config: CfRestConfig): KvRestNamespace {
   const fetchImpl = config.fetchImpl ?? fetch;
   const base = `${API_BASE}/accounts/${config.accountId}/storage/kv/namespaces/${config.kvNamespaceId}`;
   const auth = { Authorization: `Bearer ${config.apiToken}` };
@@ -204,6 +210,39 @@ export function createKvRestAdapter(config: CfRestConfig): KVNamespace {
       if (!res.ok && res.status !== 404) throw new Error(`Cloudflare KV delete failed with HTTP ${res.status}`);
     },
 
+    async deleteBulk(keys: string[]): Promise<void> {
+      if (keys.length === 0) return;
+      const headers = { ...auth, 'Content-Type': 'application/json' };
+      for (let i = 0; i < keys.length; i += KV_BULK_DELETE_MAX_KEYS) {
+        const chunk = keys.slice(i, i + KV_BULK_DELETE_MAX_KEYS);
+        const res = await cfFetch(
+          fetchImpl,
+          `${base}/bulk/delete`,
+          { method: 'POST', headers, body: JSON.stringify(chunk) },
+          'KV bulk delete',
+        );
+        let envelope: CfEnvelope<{ successful_key_count?: number; unsuccessful_keys?: string[] }> | undefined;
+        try {
+          envelope = (await res.json()) as CfEnvelope<{
+            successful_key_count?: number;
+            unsuccessful_keys?: string[];
+          }>;
+        } catch {
+          envelope = undefined;
+        }
+        if (!res.ok || !envelope?.success) {
+          const detail = envelope?.errors?.[0]?.message ?? `HTTP ${res.status}`;
+          throw new Error(`Cloudflare KV bulk delete failed: ${detail}`);
+        }
+        const unsuccessful = envelope.result?.unsuccessful_keys;
+        if (Array.isArray(unsuccessful) && unsuccessful.length > 0) {
+          throw new Error(
+            `Cloudflare KV bulk delete failed for ${unsuccessful.length} key(s): ${unsuccessful.slice(0, 5).join(', ')}`,
+          );
+        }
+      }
+    },
+
     async list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<{
       keys: Array<{ name: string }>;
       list_complete: boolean;
@@ -228,5 +267,5 @@ export function createKvRestAdapter(config: CfRestConfig): KVNamespace {
     },
   };
 
-  return kv as unknown as KVNamespace;
+  return kv as unknown as KvRestNamespace;
 }
