@@ -20,11 +20,11 @@ import {
  * tokens forged with the local development fallback secret.
  */
 export async function getAuthenticatedUser(c: Context<{ Bindings: Env }>): Promise<SessionUser | null> {
-  const token = extractSessionCookie(c.req.header('cookie'));
   try {
+    const token = extractSessionCookie(c.req.header('cookie'));
     return await verifySessionToken(token, resolveSessionSecret(c.env));
   } catch (error) {
-    if (error instanceof ProductionSecretError) return null;
+    if (error instanceof ProductionSecretError || error instanceof URIError) return null;
     throw error;
   }
 }
