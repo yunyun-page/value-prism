@@ -2,8 +2,8 @@ import { getAllExchangeSessionStatuses } from '@/shared/timezone';
 import { PUBLISHER_EXCLUSION_DISCLAIMER, UNIVERSE_ATTRIBUTION_NOTICE } from '@/shared/compliance';
 import { ALLOWED_GEMINI_MODELS } from '@/shared/model-policy';
 import { fetchEcbFxRates } from '../services/fx/frankfurter';
-import { DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP, readMarketDataQuota } from '../services/market-data';
-import { isGeminiEnabled, readModelUsageSummary } from '../services/gemini/client';
+import { DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP, readMarketDataQuota } from '../services/market-data/quota';
+import { isGeminiEnabled, readModelUsageSummary } from '../services/gemini/runtime';
 import {
   MARKETAUX_DAILY_REQUEST_CAP,
   readMarketauxDailyUsage,
@@ -57,9 +57,9 @@ export function registerSystemRoutes(app: ApiApp): void {
     const cache = cacheOf(c);
     const [etfs, rows, briefing, news, filings, fx] = await Promise.all([
       repo.getAnchorEtfs(),
-      repo.getScreenerRows({ currency: 'USD', sortBy: 'marketCapUsdBillions', sortDir: 'desc' }),
+      repo.getPulseTreemapSecurities(),
       repo.getGlobalBriefing(),
-      repo.getNewsClusters(),
+      repo.getNewsClusters({ limit: 24 }),
       repo.getFilings(undefined, 6),
       fetchEcbFxRates(cache),
     ]);
