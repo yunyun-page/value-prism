@@ -10,7 +10,7 @@ export function WireHeader() {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight" style={{ color: 'var(--ink-primary)' }}>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight" style={{ color: 'var(--ink-primary)' }}>
           {t('wire.title')}
         </h1>
         <p className="text-sm mt-0.5" style={{ color: 'var(--ink-muted)' }}>

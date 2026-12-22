@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '@/client/lib/i18n';
-import { useApiResource } from '@/client/lib/useApiResource';
 import { formatPct } from '@/shared/currency';
-import type { AnchorEtf } from '@/shared/types';
-import type { ScreenerRow } from '@/worker/db/repository';
+import type { AnchorEtf, PulseTreemapSecurity } from '@/shared/types';
 
 interface KpiStatStripProps {
-  topGainer?: ScreenerRow;
-  topDecliner?: ScreenerRow;
-  topYielder?: ScreenerRow;
+  etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
+  topGainer?: PulseTreemapSecurity;
+  topDecliner?: PulseTreemapSecurity;
+  topYielder?: PulseTreemapSecurity;
 }
 
 const labelStyle = { color: 'var(--ink-muted)' } as const;
@@ -17,12 +16,8 @@ const labelStyle = { color: 'var(--ink-muted)' } as const;
  * Compact 4-column KPI stat strip (Option B Precision Research Workstation):
  * anchor-ETF breadth + top 1D gainer / decliner + highest shareholder yield.
  */
-export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStripProps) {
+export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: KpiStatStripProps) {
   const { t } = useI18n();
-  const { data: ribbonData } = useApiResource<{
-    etfs?: Array<Pick<AnchorEtf, 'ticker' | 'priceUsd' | 'dayChangePct' | 'weightedPe'>>;
-  }>('/api/anchor-etfs');
-  const etfs = ribbonData?.etfs ?? [];
   const upCount = etfs.filter((etf) => etf.dayChangePct >= 0).length;
 
   const leaders = [
@@ -47,15 +42,15 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
   ];
 
   return (
-    <section aria-label={t('pulse.kpiSectionLabel')} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+    <section aria-label={t('pulse.kpiSectionLabel')} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {/* KPI 1: Anchor ETF Breadth */}
-      <div className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between gap-2">
+      <div className="vp-card rounded-2xl px-5 py-4 flex flex-col justify-between gap-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider min-w-0 leading-tight" style={labelStyle}>
             {t('pulse.kpiBreadth')}
           </span>
           <span
-            className="text-[11px] font-mono-num font-bold px-2 py-0.5 rounded shrink-0 whitespace-nowrap"
+            className="text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap"
             style={{ background: 'var(--positive-soft)', color: 'var(--positive-ink)' }}
           >
             {etfs.length > 0 ? `${upCount}/7 ${t('pulse.kpiUp')}` : '—'}
@@ -92,14 +87,14 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
           <Link
             key={leader.label}
             to={`/stocks/${leader.row.shareClassFigi}`}
-            className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between gap-2 transition-colors hover:border-[var(--accent-blue-border)]"
+            className="vp-card rounded-2xl px-5 py-4 flex flex-col justify-between gap-3 transition-colors hover:border-[var(--brand-cyan)]"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider min-w-0 leading-tight" style={labelStyle}>
                 {leader.label}
               </span>
               <span
-                className="font-mono-num text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap"
+                className="font-mono-num text-[11px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap"
                 style={{
                   background: 'var(--accent-blue-soft)',
                   borderColor: 'var(--accent-blue-border)',
@@ -110,7 +105,7 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
               </span>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-bold truncate min-w-0" style={{ color: 'var(--ink-primary)' }}>
+              <span className="font-display text-sm font-bold truncate min-w-0" style={{ color: 'var(--ink-primary)' }}>
                 {leader.row.name}
               </span>
               <span
@@ -135,7 +130,7 @@ export function KpiStatStrip({ topGainer, topDecliner, topYielder }: KpiStatStri
             </div>
           </Link>
         ) : (
-          <div key={leader.label} className="vp-card rounded-lg px-4 py-3 flex flex-col justify-between">
+          <div key={leader.label} className="vp-card rounded-2xl px-5 py-4 flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider" style={labelStyle}>
               {leader.label}
             </span>

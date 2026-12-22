@@ -14,7 +14,15 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
+    },
+  },
+  environments: {
+    value_prism: {
+      build: {
+        minify: true,
+        sourcemap: false,
+      },
     },
   },
   build: {

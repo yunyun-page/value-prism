@@ -16,18 +16,18 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
   const { t } = useI18n();
 
   return (
-    <section className="lg:col-span-8 vp-card rounded-lg overflow-hidden">
+    <section className="lg:col-span-8 vp-card rounded-2xl overflow-hidden">
       <div
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b"
-        style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}
+        className="vp-halftone-cyan flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b"
+        style={{ borderColor: 'var(--border-default)' }}
       >
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--ink-muted)' }}>
+          <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--accent-blue)' }}>
             {t('pulse.catalystEyebrow')}
           </div>
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
-            <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+            <h2 className="font-display text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
               {t('pulse.catalysts')}
             </h2>
           </div>
@@ -39,11 +39,11 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
               type="button"
               aria-pressed={catalystFilter === f.id}
               onClick={() => onCatalystFilterChange(f.id)}
-              className="px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer border transition-colors"
+              className="px-3 py-1 rounded-full text-xs font-semibold cursor-pointer border transition-colors"
               style={{
-                background: catalystFilter === f.id ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
-                borderColor: catalystFilter === f.id ? 'var(--accent-blue-border)' : 'var(--border-default)',
-                color: catalystFilter === f.id ? 'var(--accent-blue-ink)' : 'var(--ink-secondary)',
+                background: catalystFilter === f.id ? 'var(--brand-cobalt)' : 'var(--bg-surface)',
+                borderColor: catalystFilter === f.id ? 'var(--brand-cobalt)' : 'var(--border-default)',
+                color: catalystFilter === f.id ? '#FFFFFF' : 'var(--ink-secondary)',
               }}
             >
               {f.label}
@@ -64,7 +64,7 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
               <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to={`/stocks/${cluster.shareClassFigi}`}
-                  className="font-mono-num text-xs font-bold px-2 py-0.5 rounded border hover:underline"
+                  className="font-mono-num text-xs font-bold px-2.5 py-0.5 rounded-full border hover:underline"
                   style={{
                     background: 'var(--accent-blue-soft)',
                     borderColor: 'var(--accent-blue-border)',
@@ -74,7 +74,7 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
                   {cluster.primaryTicker} · {cluster.countryCode}
                 </Link>
                 <span
-                  className="text-xs font-semibold px-2 py-0.5 rounded uppercase"
+                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
                   style={{
                     background: cluster.fundamentalImpact === 'negative' ? 'var(--negative-soft)' : 'var(--positive-soft)',
                     color: cluster.fundamentalImpact === 'negative' ? 'var(--negative-ink)' : 'var(--positive-ink)',

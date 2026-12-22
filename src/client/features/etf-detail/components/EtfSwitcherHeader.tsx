@@ -29,11 +29,11 @@ export function EtfSwitcherHeader({ activeTicker, peerEtfs }: EtfSwitcherHeaderP
             <Link
               key={p.ticker}
               to={`/etfs/${p.ticker}`}
-              className="px-2.5 py-1 rounded-md border text-xs font-mono-num font-bold transition-colors"
+              className="px-3 py-1 rounded-full border text-xs font-mono-num font-bold transition-colors"
               style={{
-                background: active ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
-                borderColor: active ? 'var(--accent-blue-border)' : 'var(--border-default)',
-                color: active ? 'var(--accent-blue)' : 'var(--ink-secondary)',
+                background: active ? 'var(--brand-cobalt)' : 'var(--bg-surface)',
+                borderColor: active ? 'var(--brand-cobalt)' : 'var(--border-default)',
+                color: active ? '#FFFFFF' : 'var(--ink-secondary)',
               }}
             >
               {p.ticker}
