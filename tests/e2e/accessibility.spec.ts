@@ -162,6 +162,117 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
       .analyze();
     expect(etfDetailAxe.violations, JSON.stringify(etfDetailAxe.violations, null, 2)).toEqual([]);
   });
+
+  test('Sync Status page provides keyboard-accessible Pause/Resume auto-refresh control with zero background ticks while paused', async ({ page }) => {
+    await page.addInitScript(() => {
+      const refresh60s = new Set<number>();
+      const tick30s = new Set<number>();
+      const origSetInterval = window.setInterval.bind(window);
+      const origClearInterval = window.clearInterval.bind(window);
+
+      (window as unknown as Record<string, unknown>).__syncIntervalDebug = {
+        getCounts: () => ({ refresh60s: refresh60s.size, tick30s: tick30s.size }),
+      };
+
+      window.setInterval = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+        const id = origSetInterval(handler, timeout, ...args);
+        if (timeout === 60_000) refresh60s.add(id);
+        if (timeout === 30_000) tick30s.add(id);
+        return id;
+      }) as typeof window.setInterval;
+
+      window.clearInterval = ((id?: number) => {
+        if (typeof id === 'number') {
+          refresh60s.delete(id);
+          tick30s.delete(id);
+        }
+        return origClearInterval(id);
+      }) as typeof window.clearInterval;
+    });
+
+    let syncHealthRequests = 0;
+    await page.route('**/api/sync/health', async (route) => {
+      syncHealthRequests += 1;
+      await route.continue();
+    });
+
+    await page.goto('/sync');
+    await expect(page.getByRole('heading', { name: 'API Sync & Health Status' })).toBeVisible();
+    expect(syncHealthRequests).toBe(1);
+
+    const pauseBtn = page.getByRole('button', { name: 'Pause auto-refresh' });
+    await expect(pauseBtn).toBeVisible();
+    await expect(pauseBtn).not.toHaveAttribute('aria-pressed');
+    await expect(page.getByText('Auto-refresh: 60s')).toBeVisible();
+
+    // Polite live region stays mounted and empty on initial load
+    const liveStatus = page.locator('main [role="status"][aria-live="polite"]:not(#route-announcer)');
+    await expect(liveStatus).toHaveCount(1);
+    await expect(liveStatus).toHaveText('');
+
+    const beforePause = await page.evaluate(
+      () =>
+        (
+          window as unknown as { __syncIntervalDebug: { getCounts: () => { refresh60s: number; tick30s: number } } }
+        ).__syncIntervalDebug.getCounts(),
+    );
+    expect(beforePause.refresh60s).toBe(1);
+    expect(beforePause.tick30s).toBeGreaterThanOrEqual(1);
+
+    // Activate pause via keyboard (Enter)
+    await pauseBtn.focus();
+    await page.keyboard.press('Enter');
+
+    const resumeBtn = page.getByRole('button', { name: 'Resume auto-refresh' });
+    await expect(resumeBtn).toBeVisible();
+    await expect(resumeBtn).not.toHaveAttribute('aria-pressed');
+    await expect(page.getByText('Auto-refresh paused', { exact: true })).toBeVisible();
+    await expect(liveStatus).toHaveText('Auto-refresh paused. Use Refresh for manual updates.');
+
+    // Preference persisted and both sync intervals cleared immediately
+    const pausedMetrics = await page.evaluate(() => ({
+      stored: localStorage.getItem('value-prism-sync-auto-refresh-paused'),
+      counts: (
+        window as unknown as { __syncIntervalDebug: { getCounts: () => { refresh60s: number; tick30s: number } } }
+      ).__syncIntervalDebug.getCounts(),
+    }));
+    expect(pausedMetrics.stored).toBe('true');
+    expect(pausedMetrics.counts.refresh60s).toBe(0);
+    expect(pausedMetrics.counts.tick30s).toBe(beforePause.tick30s - 1);
+
+    // Manual Refresh still works while paused and does not mark the full page aria-busy
+    const refreshBtn = page.getByRole('button', { name: /^Refresh$/ });
+    const manualRefreshResponse = page.waitForResponse('**/api/sync/health');
+    await refreshBtn.click();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+    await manualRefreshResponse;
+    await expect(refreshBtn).toBeEnabled();
+    expect(syncHealthRequests).toBe(2);
+
+    // Resume via keyboard (Space)
+    await resumeBtn.focus();
+    await page.keyboard.press('Space');
+
+    await expect(page.getByRole('button', { name: 'Pause auto-refresh' })).toBeVisible();
+    await expect(page.getByText('Auto-refresh: 60s')).toBeVisible();
+    await expect(liveStatus).toHaveText('Auto-refresh resumed every 60 seconds.');
+    await expect.poll(() => syncHealthRequests).toBe(3);
+
+    const afterResume = await page.evaluate(
+      () =>
+        (
+          window as unknown as { __syncIntervalDebug: { getCounts: () => { refresh60s: number; tick30s: number } } }
+        ).__syncIntervalDebug.getCounts(),
+    );
+    expect(afterResume.refresh60s).toBe(1);
+    expect(afterResume.tick30s).toBe(beforePause.tick30s);
+
+    // Axe-core scan on /sync
+    const syncAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(syncAxe.violations, JSON.stringify(syncAxe.violations, null, 2)).toEqual([]);
+  });
 });
 
 test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () => {
