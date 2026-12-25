@@ -94,7 +94,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('screener.searchPlaceholder')}
             className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
 
@@ -120,7 +120,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             onChange={(e) => setMaxFwdPe(e.target.value)}
             placeholder={t('screener.pePlaceholder')}
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
 
@@ -133,7 +133,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             value={thesisStatus}
             onChange={(e) => setThesisStatus(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           >
             <option value="">{t('screener.allThesisStates')}</option>
             <option value="strengthening">{t('thesis.strengthening')}</option>
@@ -159,7 +159,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             onChange={(e) => setMaxPb(e.target.value)}
             placeholder="e.g., 1.5"
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
 
@@ -176,7 +176,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             onChange={(e) => setMinFcfYield(e.target.value)}
             placeholder="e.g., 5.0"
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
 
@@ -193,7 +193,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             onChange={(e) => setMinShareholderYield(e.target.value)}
             placeholder="e.g., 6.0"
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
 

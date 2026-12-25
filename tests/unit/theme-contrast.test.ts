@@ -6,6 +6,11 @@ import {
   COMPARE_SERIES_COLORS_DARK,
   getCompareSeriesColors,
 } from '@/client/components/charts/CompareReturnChart';
+import {
+  CHART_PALETTE_DARK,
+  CHART_PALETTE_LIGHT,
+  getChartPalette,
+} from '@/client/components/charts/chartPalette';
 
 function relativeLuminance(hex: string): number {
   const clean = hex.replace('#', '');
@@ -61,5 +66,113 @@ describe('theme contrast tokens and comparison chart palette', () => {
     expect(contrastRatio('#FFFFFF', '#2563EB')).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio('#2563EB', '#0A1529')).toBeGreaterThanOrEqual(3);
     expect(contrastRatio('#2563EB', '#060D1C')).toBeGreaterThanOrEqual(3);
+  });
+
+  it('defines WCAG 2.2 SC 1.4.11 --focus-ring and --border-control tokens and updates :focus-visible in index.css', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/client/index.css'), 'utf8');
+
+    // Light and dark semantic tokens
+    expect(css).toContain('--focus-ring: #0077A8;');
+    expect(css).toContain('--focus-ring: #2EC4F1;');
+    expect(css).toContain('--border-control: #647EA3;');
+    expect(css).toContain('--border-control: #5C7DB0;');
+
+    // Decorative card borders remain unchanged
+    expect(css).toContain('--border-default: #D0E2F5;');
+    expect(css).toContain('--border-default: #1D3766;');
+    expect(css).toMatch(/\.vp-card\s*\{[^}]*border:\s*1px solid var\(--border-default\);/s);
+
+    // Global :focus-visible uses var(--focus-ring) with 2px solid and 2px offset
+    expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus-ring\);[^}]*outline-offset:\s*2px;/s);
+
+    // Focus ring >= 3:1 against all four surfaces in both themes
+    const lightSurfaces = ['#FFFFFF', '#F6FAFF', '#EEF6FF', '#E4EFFB'];
+    const darkSurfaces = ['#0A1529', '#060D1C', '#0F1E3A', '#14274A'];
+
+    for (const surface of lightSurfaces) {
+      expect(contrastRatio('#0077A8', surface)).toBeGreaterThanOrEqual(3);
+    }
+    for (const surface of darkSurfaces) {
+      expect(contrastRatio('#2EC4F1', surface)).toBeGreaterThanOrEqual(3);
+    }
+
+    // Control border >= 3:1 against adjacent form/card surfaces in both themes
+    for (const surface of ['#FFFFFF', '#F6FAFF', '#EEF6FF']) {
+      expect(contrastRatio('#647EA3', surface)).toBeGreaterThanOrEqual(3);
+    }
+    for (const surface of ['#060D1C', '#0A1529', '#0F1E3A']) {
+      expect(contrastRatio('#5C7DB0', surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('returns WCAG 2.2 SC 1.4.11 compliant theme chart palettes for ValuePrismChart and FactorRadarCard', () => {
+    const light = getChartPalette('light');
+    const dark = getChartPalette('dark');
+
+    expect(light).toEqual(CHART_PALETTE_LIGHT);
+    expect(dark).toEqual(CHART_PALETTE_DARK);
+
+    expect(light.areaLine).toBe('#0077A8');
+    expect(light.benchmarkLine).toBe('#B01763');
+    expect(light.sma50Line).toBe('#B01763');
+    expect(light.radarStroke).toBe('#0077A8');
+    expect([light.legendFilings, light.legendCatalysts, light.legendEtfRebal]).toEqual([
+      '#0B3D91',
+      '#B01763',
+      '#0077A8',
+    ]);
+
+    expect(dark.areaLine).toBe('#2EC4F1');
+    expect(dark.benchmarkLine).toBe('#FF75BC');
+    expect(dark.sma50Line).toBe('#FF75BC');
+    expect(dark.radarStroke).toBe('#2EC4F1');
+    expect([dark.legendFilings, dark.legendCatalysts, dark.legendEtfRebal]).toEqual([
+      '#60A5FA',
+      '#FF75BC',
+      '#2EC4F1',
+    ]);
+
+    // Light chart strokes on #FFFFFF and legend dots on #EEF6FF / #FFFFFF
+    for (const stroke of [light.stockLine, light.areaLine, light.benchmarkLine, light.sma20Line, light.sma50Line, light.radarStroke]) {
+      expect(contrastRatio(stroke, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    }
+    for (const dot of [light.legendFilings, light.legendCatalysts, light.legendEtfRebal]) {
+      expect(contrastRatio(dot, '#EEF6FF')).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(dot, '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    }
+
+    // Dark chart strokes on #0A1529 and legend dots on #0F1E3A / #0A1529
+    for (const stroke of [dark.stockLine, dark.areaLine, dark.benchmarkLine, dark.sma20Line, dark.sma50Line, dark.radarStroke]) {
+      expect(contrastRatio(stroke, '#0A1529')).toBeGreaterThanOrEqual(3);
+    }
+    for (const dot of [dark.legendFilings, dark.legendCatalysts, dark.legendEtfRebal]) {
+      expect(contrastRatio(dot, '#0F1E3A')).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(dot, '#0A1529')).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('applies --border-control to form controls and preserves attributionLogo in ValuePrismChart', () => {
+    const screenerSrc = readFileSync(
+      resolve(process.cwd(), 'src/client/features/screener/components/ScreenerFilterBar.tsx'),
+      'utf8',
+    );
+    const wireSrc = readFileSync(
+      resolve(process.cwd(), 'src/client/features/wire/components/WireFilters.tsx'),
+      'utf8',
+    );
+    const comboboxSrc = readFileSync(
+      resolve(process.cwd(), 'src/client/components/ui/SearchCombobox.tsx'),
+      'utf8',
+    );
+    const chartSrc = readFileSync(
+      resolve(process.cwd(), 'src/client/components/charts/ValuePrismChart.tsx'),
+      'utf8',
+    );
+
+    expect(screenerSrc.match(/var\(--border-control\)/g)?.length).toBe(6);
+    expect(wireSrc.match(/var\(--border-control\)/g)?.length).toBe(3);
+    expect(comboboxSrc).toContain("borderColor: 'var(--border-control)'");
+    expect(chartSrc).toContain("selectedBenchmarkEtf ? 'var(--accent-blue-border)' : 'var(--border-control)'");
+    expect(chartSrc).toContain('attributionLogo: true');
   });
 });

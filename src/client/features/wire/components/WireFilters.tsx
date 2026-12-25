@@ -32,7 +32,7 @@ export function WireFilters({
         aria-label={t('wire.filterLabel')}
         placeholder={t('wire.filterPlaceholder')}
         className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border text-sm outline-none"
-        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
       />
 
       <select
@@ -40,7 +40,7 @@ export function WireFilters({
         onChange={(e) => onCatalystTypeChange(e.target.value)}
         aria-label={t('wire.catalystLabel')}
         className="px-3 py-2 rounded-lg border text-sm outline-none"
-        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
       >
         <option value="">{t('wire.allCatalysts')}</option>
         <option value="buyback">{t('catalyst.buyback')}</option>
@@ -57,7 +57,7 @@ export function WireFilters({
         onChange={(e) => onRegimeChange(e.target.value as '' | FilingRegime)}
         aria-label={t('wire.regimeLabel')}
         className="px-3 py-2 rounded-lg border text-sm outline-none"
-        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
+        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
       >
         <option value="">{t('wire.allRegimes')}</option>
         <option value="SEC_EDGAR">US SEC EDGAR</option>

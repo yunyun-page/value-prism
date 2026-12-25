@@ -127,7 +127,7 @@ export function SearchCombobox<T>({
       </label>
       <div
         className="flex items-center gap-2 px-3 py-2 rounded-lg border"
-        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)' }}
+        style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)' }}
       >
         <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
         <input

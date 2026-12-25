@@ -96,7 +96,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={t('nav.search')}
-          className="flex-1 bg-transparent text-sm rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-cyan)]"
+          className="flex-1 bg-transparent text-sm rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           style={{ color: 'var(--ink-primary)' }}
         />
         <button
