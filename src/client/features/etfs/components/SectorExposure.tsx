@@ -1,3 +1,4 @@
+import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { useI18n } from '@/client/lib/i18n';
 import type { EtfsResponse } from '../etf.types';
 
@@ -24,9 +25,9 @@ export function SectorExposure({ sectorBreakdownByEtf }: SectorExposureProps) {
           const sectors = sectorBreakdownByEtf[ticker] ?? [];
           return (
             <div key={ticker} className="rounded-lg border p-4 space-y-2.5" style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}>
-              <div className="font-mono-num font-bold text-sm" style={{ color: 'var(--accent-blue)' }}>
+              <SectionHeading as="h3" variant="mono" style={{ color: 'var(--accent-blue)' }}>
                 {ticker} Top Sectors
-              </div>
+              </SectionHeading>
               {sectors.slice(0, 4).map((s) => (
                 <div key={s.sector} className="space-y-1">
                   <div className="flex justify-between text-xs">

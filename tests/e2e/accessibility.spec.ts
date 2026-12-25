@@ -425,3 +425,218 @@ test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () 
   });
 });
 
+test.describe('Document Heading Outline & WCAG 2.2 SC 1.3.1', () => {
+  interface HeadingEntry {
+    level: number;
+    text: string;
+  }
+
+  async function collectMainHeadings(page: import('@playwright/test').Page): Promise<HeadingEntry[]> {
+    return page.evaluate(() =>
+      Array.from(document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')).map((el) => ({
+        level: Number(el.tagName.slice(1)),
+        text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      })),
+    );
+  }
+
+  function assertValidHeadingHierarchy(headings: HeadingEntry[], route: string): void {
+    expect(headings.length, `Expected headings on ${route}`).toBeGreaterThan(0);
+    expect(headings[0]?.level, `First heading on ${route} should be h1`).toBe(1);
+
+    const skipped: Array<{ from: HeadingEntry; to: HeadingEntry }> = [];
+    for (let i = 1; i < headings.length; i++) {
+      const prev = headings[i - 1]!;
+      const curr = headings[i]!;
+      if (curr.level > prev.level + 1) {
+        skipped.push({ from: prev, to: curr });
+      }
+    }
+    expect(skipped, `Skipped heading levels on ${route}: ${JSON.stringify(skipped)}`).toEqual([]);
+  }
+
+  async function assertNoZeroHeadingCardSections(
+    page: import('@playwright/test').Page,
+    route: string,
+  ): Promise<void> {
+    const zeroHeadingSections = await page.evaluate(() => {
+      const cardSections = Array.from(
+        document.querySelectorAll<HTMLElement>('main section.vp-card, main section.vp-card-ai, main section.vp-halftone-cyan'),
+      );
+      return cardSections
+        .filter((section) => {
+          // Exclude pure table, tablist, or filter-bar containers that are labeled by caption/ARIA role
+          if (section.querySelector(':scope > div > table > caption, :scope > table > caption')) return false;
+          if (section.querySelector('[role="tablist"]')) return false;
+          if (section.querySelector(':scope > input[type="text"]')) return false;
+          return section.querySelector('h1, h2, h3, h4') === null;
+        })
+        .map((section) => ({
+          className: section.className,
+          snippet: (section.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
+        }));
+    });
+    expect(
+      zeroHeadingSections,
+      `Found zero-heading <section> cards on ${route}: ${JSON.stringify(zeroHeadingSections)}`,
+    ).toEqual([]);
+  }
+
+  test('Pulse (/) exposes complete heading outline in both region and GICS sector treemap modes', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 2, name: 'Global Developed Value Universe Map' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Market Movers & Value Leaders' })).toBeVisible();
+
+    const regionHeadings = await collectMainHeadings(page);
+    assertValidHeadingHierarchy(regionHeadings, '/ (region mode)');
+    await assertNoZeroHeadingCardSections(page, '/');
+
+    const h1Texts = regionHeadings.filter((h) => h.level === 1).map((h) => h.text);
+    const h2Texts = regionHeadings.filter((h) => h.level === 2).map((h) => h.text);
+    const regionH3Texts = regionHeadings.filter((h) => h.level === 3).map((h) => h.text);
+
+    expect(h1Texts).toEqual(['Global Value Pulse']);
+    expect(h2Texts).toEqual(
+      expect.arrayContaining([
+        'Global Developed Value Universe Map',
+        expect.stringMatching(/Value Rotation Brief/i),
+        'Market Movers & Value Leaders',
+        'High-Signal Catalyst Wire',
+        'Primary Filings Feed',
+      ]),
+    );
+    expect(regionH3Texts).toEqual(
+      expect.arrayContaining([
+        'North America',
+        'Western Europe',
+        'Asia-Pacific',
+        '1D Top Gainers',
+        '1D Decliners',
+        'Highest Shareholder Yield',
+        'Deepest Value (F-Score ≥ 7)',
+      ]),
+    );
+
+    // Switch treemap to GICS sector mode and verify sector group headers are h3 elements
+    await page.getByRole('button', { name: 'By Sector' }).click();
+    await expect(page.getByRole('heading', { level: 3, name: 'Financials' })).toBeVisible();
+
+    const sectorHeadings = await collectMainHeadings(page);
+    assertValidHeadingHierarchy(sectorHeadings, '/ (sector mode)');
+    const sectorH3Texts = sectorHeadings.filter((h) => h.level === 3).map((h) => h.text);
+    expect(sectorH3Texts).toEqual(expect.arrayContaining(['Financials', 'Energy', 'Health Care']));
+
+    const pulseAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(pulseAxe.violations, JSON.stringify(pulseAxe.violations, null, 2)).toEqual([]);
+  });
+
+  test('Stock Workbench (/stocks/BBG001S5SJG6) exposes ValueTrapCard h2 and four h3 subsections linked via aria-labelledby', async ({ page }) => {
+    await page.goto('/stocks/BBG001S5SJG6');
+    const trapHeading = page.getByRole('heading', { level: 2, name: 'Value Thesis vs. Value Trap' });
+    await expect(trapHeading).toBeVisible();
+
+    const headings = await collectMainHeadings(page);
+    assertValidHeadingHierarchy(headings, '/stocks/BBG001S5SJG6');
+    await assertNoZeroHeadingCardSections(page, '/stocks/BBG001S5SJG6');
+
+    const trapSection = page.locator('aside section.vp-card-ai');
+    await expect(trapSection).toBeVisible();
+    const headingId = await trapHeading.getAttribute('id');
+    expect(headingId).toBeTruthy();
+    await expect(trapSection).toHaveAttribute('aria-labelledby', headingId!);
+
+    const trapH2s = trapSection.locator('h2');
+    await expect(trapH2s).toHaveCount(1);
+    await expect(trapH2s.first()).toHaveText('Value Thesis vs. Value Trap');
+
+    const trapH3s = trapSection.locator('h3');
+    await expect(trapH3s).toHaveCount(4);
+    await expect(trapH3s).toHaveText([
+      'Bull Case & Value Drivers',
+      'Bear Case & Value-Trap Risks',
+      '12-Month Catalysts',
+      'Explicit Missing Context Flags (Anti-Hallucination)',
+    ]);
+
+    const workbenchAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(workbenchAxe.violations, JSON.stringify(workbenchAxe.violations, null, 2)).toEqual([]);
+  });
+
+  test('ETFs (/etfs) exposes look-through breakdown h3s and per-ETF sector exposure h3s', async ({ page }) => {
+    await page.goto('/etfs');
+    await expect(page.getByRole('heading', { level: 3, name: 'Look-Through Top Holdings' })).toBeVisible();
+
+    const headings = await collectMainHeadings(page);
+    assertValidHeadingHierarchy(headings, '/etfs');
+    await assertNoZeroHeadingCardSections(page, '/etfs');
+
+    const h1Texts = headings.filter((h) => h.level === 1).map((h) => h.text);
+    const h2Texts = headings.filter((h) => h.level === 2).map((h) => h.text);
+    const h3Texts = headings.filter((h) => h.level === 3).map((h) => h.text);
+
+    expect(h1Texts).toEqual(['Anchor Global Value ETFs & Rebalancing Tracker']);
+    expect(h2Texts).toEqual(
+      expect.arrayContaining([
+        'Interactive Portfolio X-Ray (Look-Through)',
+        '7×7 Anchor ETF Pairwise Overlap Matrix',
+        'Methodology Exposure Split: Sector-Relative Enhanced Value vs. Deep Absolute Value',
+        'Consensus Global Value Holdings (Overlap ≥ 3 Anchor ETFs)',
+        'May / Nov Rebalancing Diff Tracker',
+      ]),
+    );
+    expect(h3Texts).toEqual(
+      expect.arrayContaining([
+        'Look-Through Top Holdings',
+        'Look-Through Sectors',
+        'Look-Through Countries',
+        'IWVL Top Sectors',
+        'VLUE Top Sectors',
+        'DFIV Top Sectors',
+        'EFV Top Sectors',
+      ]),
+    );
+  });
+
+  test('Wire (/wire) exposes PipelineStatusStrip h2 linked via aria-labelledby and valid heading outline', async ({ page }) => {
+    await page.goto('/wire');
+    const pipelineHeading = page.getByRole('heading', {
+      level: 2,
+      name: 'Daily Ingestion & Gemini Batch Pipeline',
+    });
+    await expect(pipelineHeading).toBeVisible();
+
+    const headings = await collectMainHeadings(page);
+    assertValidHeadingHierarchy(headings, '/wire');
+    await assertNoZeroHeadingCardSections(page, '/wire');
+
+    const pipelineSection = page.locator('main section.vp-halftone-cyan');
+    await expect(pipelineSection).toBeVisible();
+    const headingId = await pipelineHeading.getAttribute('id');
+    expect(headingId).toBeTruthy();
+    await expect(pipelineSection).toHaveAttribute('aria-labelledby', headingId!);
+    await expect(pipelineSection.locator('h2')).toHaveCount(1);
+
+    const h1Texts = headings.filter((h) => h.level === 1).map((h) => h.text);
+    const h2Texts = headings.filter((h) => h.level === 2).map((h) => h.text);
+
+    expect(h1Texts).toEqual(['Global Catalyst News & Primary Regulatory Filings']);
+    expect(h2Texts).toEqual(
+      expect.arrayContaining([
+        'Daily Ingestion & Gemini Batch Pipeline',
+        expect.stringMatching(/^Deduplicated Catalyst News Clusters/),
+        expect.stringMatching(/^Official Regulatory Filings/),
+      ]),
+    );
+
+    const wireAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(wireAxe.violations, JSON.stringify(wireAxe.violations, null, 2)).toEqual([]);
+  });
+});
+
+

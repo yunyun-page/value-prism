@@ -1,5 +1,7 @@
+import { useId } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
+import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import type { ValueTrapReport } from '@/shared/types';
 
 interface ValueTrapCardProps {
@@ -11,10 +13,11 @@ interface ValueTrapCardProps {
  * framing (`.vp-card-ai` + `.vp-ai-header`) as the Pulse Daily Gemini Brief.
  */
 export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
+  const headingId = useId();
   if (!valueTrapReport) return null;
 
   return (
-    <section className="vp-card-ai rounded-2xl overflow-hidden">
+    <section aria-labelledby={headingId} className="vp-card-ai rounded-2xl overflow-hidden">
       <div className="vp-ai-header px-5 py-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AiProvenanceBadge provenance={valueTrapReport.aiProvenance} />
@@ -24,9 +27,14 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent-ai)' }}>
+            <SectionHeading
+              as="h2"
+              id={headingId}
+              variant="eyebrow"
+              style={{ color: 'var(--accent-ai)' }}
+            >
               Value Thesis vs. Value Trap
-            </div>
+            </SectionHeading>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span
                 className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase"
@@ -61,18 +69,18 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
 
       <div className="p-4 space-y-4">
         <div className="space-y-1">
-          <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--positive)' }}>
+          <SectionHeading as="h3" variant="eyebrow" style={{ color: 'var(--positive)' }}>
             Bull Case & Value Drivers
-          </div>
+          </SectionHeading>
           <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
             {valueTrapReport.bullCaseSummary}
           </p>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--negative)' }}>
+          <SectionHeading as="h3" variant="eyebrow" style={{ color: 'var(--negative)' }}>
             Bear Case & Value-Trap Risks
-          </div>
+          </SectionHeading>
           <ul className="list-disc pl-5 text-xs space-y-1 leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
             {valueTrapReport.bearCaseAndTrapRisks.map((risk) => (
               <li key={risk}>{risk}</li>
@@ -81,9 +89,9 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+          <SectionHeading as="h3" variant="eyebrow" style={{ color: 'var(--ink-muted)' }}>
             12-Month Catalysts
-          </div>
+          </SectionHeading>
           <div className="flex flex-wrap gap-1.5">
             {valueTrapReport.keyCatalystsNext12m.map((cat) => (
               <span
@@ -106,10 +114,10 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
             className="rounded-md border p-3 text-xs space-y-1"
             style={{ background: 'var(--warning-soft)', borderColor: 'var(--warning)', color: 'var(--warning-ink)' }}
           >
-            <div className="font-bold inline-flex items-center gap-1.5">
+            <SectionHeading as="h3" className="font-bold inline-flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
               Explicit Missing Context Flags (Anti-Hallucination)
-            </div>
+            </SectionHeading>
             <ul className="list-disc pl-4 space-y-0.5">
               {valueTrapReport.missingContextFlags.map((flag) => (
                 <li key={flag}>{flag}</li>

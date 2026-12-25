@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PulseTreemapSecurity } from '@/shared/types';
+import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import { formatPct } from '@/shared/currency';
@@ -172,9 +173,9 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
           return (
             <div key={groupName}>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+                <SectionHeading as="h3" variant="eyebrow" style={{ color: 'var(--ink-secondary)' }}>
                   {displayGroupName}
-                </span>
+                </SectionHeading>
                 <span className="text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
                   {items.length} {t('pulse.stocksUnit')} · ${totalCap.toFixed(0)}B
                 </span>
