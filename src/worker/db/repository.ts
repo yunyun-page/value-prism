@@ -2235,72 +2235,69 @@ export class ValuePrismRepository {
 
     await this.init();
     const db = this.db;
-    const scalar = async (sql: string): Promise<string | null> => {
-      const row = await db.prepare(sql).first<{ v: string | number | null }>();
-      return row?.v === null || row?.v === undefined ? null : String(row.v);
-    };
+    const toNullableString = (value: unknown): string | null =>
+      value === null || value === undefined ? null : String(value);
+    const toCount = (value: unknown): number => Number(value) || 0;
 
     const [
-      fxAsOfDate,
-      latestNewsAt,
-      latestHoldingAsOf,
-      latestEtfSyncedAt,
-      latestSecurityUpdatedAt,
-      latestBriefingAsOf,
-      latestValueTrapAt,
+      fxRes,
+      newsRes,
+      holdingsRes,
+      etfsRes,
+      securitiesRes,
+      briefingsRes,
+      valueTrapRes,
       filingsGrouped,
-      securitiesCount,
-      listingsCount,
-      holdingsCount,
-      filingsCount,
-      newsCount,
-      fxCount,
-      valueTrapCount,
-    ] = await Promise.all([
-      scalar('SELECT MAX(as_of_date) AS v FROM fx_rates'),
-      scalar('SELECT MAX(last_updated_at) AS v FROM news_event_clusters'),
-      scalar('SELECT MAX(as_of_date) AS v FROM etf_holding_snapshots'),
-      scalar('SELECT MAX(last_synced_at) AS v FROM anchor_etfs'),
-      scalar('SELECT MAX(updated_at) AS v FROM securities'),
-      scalar('SELECT MAX(as_of_date) AS v FROM daily_briefings'),
-      scalar('SELECT MAX(generated_at) AS v FROM value_trap_reports'),
-      db
-        .prepare('SELECT regime, MAX(filed_at) AS v, COUNT(*) AS c FROM regulatory_filings GROUP BY regime')
-        .all<{ regime: string; v: string | null; c: number }>(),
-      scalar('SELECT COUNT(*) AS v FROM securities'),
-      scalar('SELECT COUNT(*) AS v FROM exchange_listings'),
-      scalar('SELECT COUNT(*) AS v FROM etf_holding_snapshots'),
-      scalar('SELECT COUNT(*) AS v FROM regulatory_filings'),
-      scalar('SELECT COUNT(*) AS v FROM news_event_clusters'),
-      scalar('SELECT COUNT(*) AS v FROM fx_rates'),
-      scalar('SELECT COUNT(*) AS v FROM value_trap_reports'),
+      listingsRes,
+    ] = await db.batch<Record<string, unknown>>([
+      db.prepare('SELECT MAX(as_of_date) AS v, COUNT(*) AS c FROM fx_rates'),
+      db.prepare('SELECT MAX(last_updated_at) AS v, COUNT(*) AS c FROM news_event_clusters'),
+      db.prepare('SELECT MAX(as_of_date) AS v, COUNT(*) AS c FROM etf_holding_snapshots'),
+      db.prepare('SELECT MAX(last_synced_at) AS v FROM anchor_etfs'),
+      db.prepare('SELECT MAX(updated_at) AS v, COUNT(*) AS c FROM securities'),
+      db.prepare('SELECT MAX(as_of_date) AS v FROM daily_briefings'),
+      db.prepare('SELECT MAX(generated_at) AS v, COUNT(*) AS c FROM value_trap_reports'),
+      db.prepare('SELECT regime, MAX(filed_at) AS v, COUNT(*) AS c FROM regulatory_filings GROUP BY regime'),
+      db.prepare('SELECT COUNT(*) AS c FROM exchange_listings'),
     ]);
+
+    const fxRow = fxRes?.results?.[0];
+    const newsRow = newsRes?.results?.[0];
+    const holdingsRow = holdingsRes?.results?.[0];
+    const etfsRow = etfsRes?.results?.[0];
+    const securitiesRow = securitiesRes?.results?.[0];
+    const briefingsRow = briefingsRes?.results?.[0];
+    const valueTrapRow = valueTrapRes?.results?.[0];
+    const listingsRow = listingsRes?.results?.[0];
 
     const latestFilingAtByRegime: Record<string, string | null> = {};
     const filingCountByRegime: Record<string, number> = {};
-    for (const row of filingsGrouped.results) {
-      latestFilingAtByRegime[String(row.regime)] = row.v === null || row.v === undefined ? null : String(row.v);
-      filingCountByRegime[String(row.regime)] = Number(row.c) || 0;
+    let filingsCount = 0;
+    for (const row of filingsGrouped?.results ?? []) {
+      const count = toCount(row.c);
+      latestFilingAtByRegime[String(row.regime)] = toNullableString(row.v);
+      filingCountByRegime[String(row.regime)] = count;
+      filingsCount += count;
     }
 
     return {
-      fxAsOfDate,
+      fxAsOfDate: toNullableString(fxRow?.v),
       latestFilingAtByRegime,
       filingCountByRegime,
-      latestNewsAt,
-      latestHoldingAsOf,
-      latestEtfSyncedAt,
-      latestSecurityUpdatedAt,
-      latestBriefingAsOf,
-      latestValueTrapAt,
+      latestNewsAt: toNullableString(newsRow?.v),
+      latestHoldingAsOf: toNullableString(holdingsRow?.v),
+      latestEtfSyncedAt: toNullableString(etfsRow?.v),
+      latestSecurityUpdatedAt: toNullableString(securitiesRow?.v),
+      latestBriefingAsOf: toNullableString(briefingsRow?.v),
+      latestValueTrapAt: toNullableString(valueTrapRow?.v),
       counts: {
-        securities: Number(securitiesCount) || 0,
-        listings: Number(listingsCount) || 0,
-        holdings: Number(holdingsCount) || 0,
-        filings: Number(filingsCount) || 0,
-        newsClusters: Number(newsCount) || 0,
-        fxRates: Number(fxCount) || 0,
-        valueTrapReports: Number(valueTrapCount) || 0,
+        securities: toCount(securitiesRow?.c),
+        listings: toCount(listingsRow?.c),
+        holdings: toCount(holdingsRow?.c),
+        filings: filingsCount,
+        newsClusters: toCount(newsRow?.c),
+        fxRates: toCount(fxRow?.c),
+        valueTrapReports: toCount(valueTrapRow?.c),
       },
     };
   }
