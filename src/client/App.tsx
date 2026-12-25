@@ -6,10 +6,8 @@ import { I18nProvider, useI18n } from './lib/i18n';
 import { AuthProvider } from './lib/auth';
 import { AppShell } from './components/layout/AppShell';
 import { LocalizedRouteErrorBoundary } from './components/ErrorBoundary';
+import { PulsePage } from './features/pulse/PulsePage';
 
-const PulsePage = lazy(() =>
-  import('./features/pulse/PulsePage').then((m) => ({ default: m.PulsePage })),
-);
 const ScreenerPage = lazy(() =>
   import('./features/screener/ScreenerPage').then((m) => ({ default: m.ScreenerPage })),
 );
