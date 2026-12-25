@@ -261,38 +261,49 @@ describe('Screener accessibility wiring', () => {
     expect(pressedButtons.length).toBe(56);
   });
 
-  it('ScreenerTable applies scope="col" to all 10 <th> cells, aria-sort to 6 sortable headers, aria-pressed to watchlist stars, and polite live regions', () => {
+  it('ScreenerTable renders sr-only caption, 10 scope="col" headers, scope="row" security headers, aria-sort, aria-pressed, and polite live regions', () => {
     const rows = [
       createMockRow('BBG001S5V8V9', 'Shell plc'),
       createMockRow('BBG000B9XRY4', 'Toyota Motor'),
     ];
     const html = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement(ScreenerTable, {
-          rows,
-          totalCount: 2,
-          page: 0,
-          onPageChange: () => {},
-          currency: 'NATIVE',
-          loading: false,
-          error: null,
-          sortBy: 'fwdPe',
-          sortDir: 'asc',
-          onSort: () => {},
-          watchlistFigis: new Set(['BBG001S5V8V9']),
-          onToggleWatchlist: () => {},
-          compareFigis: [],
-          onToggleCompareFigi: () => {},
-        }),
-      ),
+      createElement(I18nProvider, {
+        initialLocale: 'en',
+        children: createElement(
+          MemoryRouter,
+          null,
+          createElement(ScreenerTable, {
+            rows,
+            totalCount: 2,
+            page: 0,
+            onPageChange: () => {},
+            currency: 'NATIVE',
+            loading: false,
+            error: null,
+            sortBy: 'fwdPe',
+            sortDir: 'asc',
+            onSort: () => {},
+            watchlistFigis: new Set(['BBG001S5V8V9']),
+            onToggleWatchlist: () => {},
+            compareFigis: [],
+            onToggleCompareFigi: () => {},
+          }),
+        ),
+      }),
     );
 
+    expect(html).toMatch(/<caption id="[^"]+" class="sr-only">Multi-Exchange Developed Value Screener<\/caption>/);
+    expect(html).toContain('class="overflow-x-auto focus-visible:-outline-offset-2"');
+
     const thTags = [...html.matchAll(/<th\b([^>]*)>/g)];
-    expect(thTags.length).toBe(10);
-    for (const [, attrs] of thTags) {
-      expect(attrs).toContain('scope="col"');
+    const colHeaders = thTags.filter(([, attrs]) => attrs.includes('scope="col"'));
+    const rowHeaders = thTags.filter(([, attrs]) => attrs.includes('scope="row"'));
+    expect(colHeaders).toHaveLength(10);
+    expect(rowHeaders).toHaveLength(2);
+    expect(thTags).toHaveLength(12);
+    for (const [, attrs] of rowHeaders) {
+      expect(attrs).toContain('font-normal');
+      expect(attrs).toContain('text-left');
     }
 
     const sortAttrs = [...html.matchAll(/aria-sort="(ascending|descending|none)"/g)].map((m) => m[1]);
