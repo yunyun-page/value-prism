@@ -1329,24 +1329,53 @@ export class ValuePrismRepository {
   }
 
   async auditAllowlistCompliance(): Promise<{ totalSecurities: number; nonAllowlistedCount: number; countriesCovered: number; ftsIndexedCount: number }> {
-    const [securities, listings] = await Promise.all([this.getAllSecurities(), this.getAllListings()]);
+    const micsBySecurity = new Map<string, string[]>();
+    let securities: Array<{ id: string; countryCode: string }>;
+    let ftsIndexedCount: number;
+
+    if (this.db) {
+      await this.init();
+      const [secRes, lstRes, ftsRow] = await Promise.all([
+        this.db.prepare('SELECT id, country_code FROM securities').all<{ id: string; country_code: string }>(),
+        this.db.prepare('SELECT security_id, mic FROM exchange_listings').all<{ security_id: string; mic: string }>(),
+        this.db.prepare('SELECT COUNT(*) as cnt FROM securities_fts').first<{ cnt: number }>(),
+      ]);
+      for (const row of lstRes.results) {
+        const securityId = String(row.security_id);
+        const mic = String(row.mic);
+        const existing = micsBySecurity.get(securityId);
+        if (existing) existing.push(mic);
+        else micsBySecurity.set(securityId, [mic]);
+      }
+      securities = secRes.results.map((r) => ({
+        id: String(r.id),
+        countryCode: String(r.country_code),
+      }));
+      ftsIndexedCount = ftsRow?.cnt ?? 0;
+    } else {
+      const { SEED_SECURITIES, SEED_LISTINGS } = await loadSeedData();
+      for (const listing of SEED_LISTINGS) {
+        const existing = micsBySecurity.get(listing.securityId);
+        if (existing) existing.push(listing.mic);
+        else micsBySecurity.set(listing.securityId, [listing.mic]);
+      }
+      securities = SEED_SECURITIES;
+      ftsIndexedCount = SEED_SECURITIES.length;
+    }
+
     let nonAllowlistedCount = 0;
     const countries = new Set<string>();
     for (const sec of securities) {
       countries.add(sec.countryCode);
-      const secListings = listings.filter((l) => l.securityId === sec.id);
-      for (const l of secListings) {
-        if (!validateDevelopedEquity({ countryCode: sec.countryCode, mic: l.mic, assetClass: 'EQUITY' }).allowed) {
+      const mics = micsBySecurity.get(sec.id);
+      if (!mics) continue;
+      for (const mic of mics) {
+        if (!validateDevelopedEquity({ countryCode: sec.countryCode, mic, assetClass: 'EQUITY' }).allowed) {
           nonAllowlistedCount += 1;
         }
       }
     }
-    let ftsIndexedCount = securities.length;
-    if (this.db) {
-      await this.init();
-      const row = await this.db.prepare('SELECT COUNT(*) as cnt FROM securities_fts').first<{ cnt: number }>();
-      ftsIndexedCount = row?.cnt ?? 0;
-    }
+
     return {
       totalSecurities: securities.length,
       nonAllowlistedCount,
