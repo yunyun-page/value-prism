@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createApp, type Env } from '@/worker/index';
 import { InMemoryCacheStore, KvCacheStore } from '@/worker/lib/cache';
 import {
   buildCanonicalCacheKey,
@@ -7,7 +8,12 @@ import {
   isCacheableReadPath,
   shouldBypassL2Cache,
 } from '@/worker/middleware/cache';
-import { ScreenerParamsSchema } from '@/worker/schemas';
+import {
+  BarsParamsSchema,
+  CompareParamsSchema,
+  ScreenerParamsSchema,
+  WireParamsSchema,
+} from '@/worker/schemas';
 
 describe('HTTP cache eligibility (fail-closed for personalized reads)', () => {
   const check = (raw: string) => {
@@ -81,27 +87,224 @@ describe('Canonical cache key builder', () => {
       `${HTTP_CACHE_KEY_PREFIX}/api/search?limit=10`,
     );
   });
+
+  it('normalizes path parameter casing for case-insensitive /api/etfs/:ticker routes while preserving /api/etfs/overlap', () => {
+    expect(keyOf('/api/etfs/iwvl')).toBe(`${HTTP_CACHE_KEY_PREFIX}/api/etfs/IWVL`);
+    expect(keyOf('/api/etfs/IwVl?utm_source=x')).toBe(`${HTTP_CACHE_KEY_PREFIX}/api/etfs/IWVL`);
+    expect(keyOf('/api/etfs/IWVL')).toBe(`${HTTP_CACHE_KEY_PREFIX}/api/etfs/IWVL`);
+    expect(keyOf('/api/etfs/overlap')).toBe(`${HTTP_CACHE_KEY_PREFIX}/api/etfs/overlap`);
+    expect(keyOf('/api/stocks/BBG001S5V8V9')).toBe(`${HTTP_CACHE_KEY_PREFIX}/api/stocks/BBG001S5V8V9`);
+  });
 });
 
-describe('Free-text L2 KV cache bypass', () => {
+describe('Explicit L2 KV cache allowlist (shouldBypassL2Cache)', () => {
   const bypass = (raw: string) => {
     const url = new URL(raw, 'http://localhost');
     return shouldBypassL2Cache(url.pathname, url);
   };
 
-  it('bypasses L2 KV when q is non-empty on /api/search, /api/wire, and /api/screener', () => {
-    expect(bypass('/api/search?q=toyota')).toBe(true);
-    expect(bypass('/api/wire?q=buyback')).toBe(true);
-    expect(bypass('/api/screener?q=shell&countries=GB')).toBe(true);
+  it('allows L2 KV for parameterless public routes even with unknown tracking params', () => {
+    for (const raw of [
+      '/api/pulse',
+      '/api/pulse?q=anything&utm_source=x',
+      '/api/anchor-etfs',
+      '/api/etfs',
+      '/api/etfs/overlap',
+      '/api/etfs/IWVL',
+      '/api/etfs/iwvl?foo=bar',
+      '/api/stocks/BBG001S5V8V9',
+    ]) {
+      expect(bypass(raw), raw).toBe(false);
+    }
   });
 
-  it('does not bypass L2 KV when q is absent, empty, whitespace-only, or on other routes', () => {
-    expect(bypass('/api/search')).toBe(false);
-    expect(bypass('/api/search?q=')).toBe(false);
-    expect(bypass('/api/search?q=%20%20')).toBe(false);
-    expect(bypass('/api/wire?regime=JP_EDINET')).toBe(false);
-    expect(bypass('/api/screener?countries=GB')).toBe(false);
-    expect(bypass('/api/pulse?q=anything')).toBe(false);
+  it('allows L2 KV for default and bounded-enum query views', () => {
+    for (const raw of [
+      '/api/screener',
+      '/api/screener?currency=USD',
+      '/api/screener?currency=NATIVE&sortBy=fwdPe&sortDir=asc',
+      '/api/screener?sortDir=%20asc%20&utm_source=ads',
+      '/api/wire',
+      '/api/wire?regime=JP_EDINET',
+      '/api/wire?sentiment=positive',
+      '/api/wire?regime=UK_RNS&sentiment=negative',
+      '/api/stocks/BBG001S5V8V9/bars',
+      '/api/stocks/BBG001S5V8V9/bars?range=6M',
+      '/api/stocks/BBG001S5V8V9/bars?range=1Y&utm_medium=cpc',
+      '/api/search',
+      '/api/search?q=',
+      '/api/search?q=%20%20',
+    ]) {
+      expect(bypass(raw), raw).toBe(false);
+    }
+  });
+
+  it('bypasses L2 KV for all high-cardinality and non-allowlisted query parameters across routes', () => {
+    for (const raw of [
+      // /api/screener high-cardinality / filtered params
+      '/api/screener?q=shell',
+      '/api/screener?q=shell&countries=GB',
+      '/api/screener?countries=GB',
+      '/api/screener?countries=CANARY_1',
+      '/api/screener?sectors=Energy',
+      '/api/screener?regions=Western%20Europe',
+      '/api/screener?etfs=IWVL',
+      '/api/screener?styles=deep_absolute_value',
+      '/api/screener?minOverlap=3',
+      '/api/screener?minFScore=6',
+      '/api/screener?maxFwdPe=12.34561',
+      '/api/screener?maxPb=1.5',
+      '/api/screener?minFcfYield=5',
+      '/api/screener?minShareholderYield=4',
+      '/api/screener?thesisStatus=strengthening',
+      '/api/screener?offset=90001',
+      '/api/screener?limit=50',
+      '/api/screener?sortDir=INVALID',
+      // /api/wire high-cardinality / filtered params
+      '/api/wire?q=buyback',
+      '/api/wire?country=JP',
+      '/api/wire?country=CANARY_1',
+      '/api/wire?catalystType=buyback',
+      '/api/wire?catalystType=CANARY_2',
+      '/api/wire?limit=50',
+      '/api/wire?regime=INVALID',
+      // /api/search high-cardinality params
+      '/api/search?q=toyota',
+      '/api/search?limit=12',
+      // /api/stocks/:figi/bars high-cardinality params
+      '/api/stocks/BBG001S5V8V9/bars?listingId=CANARY_1',
+      '/api/stocks/BBG001S5V8V9/bars?benchmarkEtf=IWVL',
+      '/api/stocks/BBG001S5V8V9/bars?benchmarkEtf=CANARY_2',
+      '/api/stocks/BBG001S5V8V9/bars?range=6M&listingId=lst-1',
+      '/api/stocks/BBG001S5V8V9/bars?range=INVALID',
+      // /api/compare always bypasses L2
+      '/api/compare?figis=BBG001S5V8V9,BBG001S5K8S5',
+      '/api/compare?figis=BBG001S5V8V9,BBG001S5K8S5,CANARY_1&range=6M',
+      // Unknown routes fail-closed (bypass L2)
+      '/api/unknown',
+    ]) {
+      expect(bypass(raw), raw).toBe(true);
+    }
+  });
+});
+
+describe('Query parameter schema tightening', () => {
+  it('validates developed-market ISO codes for screener countries and wire country (case-insensitive)', () => {
+    expect(ScreenerParamsSchema.safeParse({ countries: 'GB,jp, US' }).success).toBe(true);
+    expect(ScreenerParamsSchema.safeParse({ countries: 'CANARY_1' }).success).toBe(false);
+    expect(ScreenerParamsSchema.safeParse({ countries: 'GB,ZZ' }).success).toBe(false);
+
+    expect(WireParamsSchema.safeParse({ country: 'gb' }).success).toBe(true);
+    expect(WireParamsSchema.safeParse({ country: 'JP' }).success).toBe(true);
+    expect(WireParamsSchema.safeParse({ country: 'CANARY_1' }).success).toBe(false);
+  });
+
+  it('constrains wire catalystType to known CatalystType values and caps string lengths', () => {
+    expect(WireParamsSchema.safeParse({ catalystType: 'buyback' }).success).toBe(true);
+    expect(WireParamsSchema.safeParse({ catalystType: 'CANARY_2' }).success).toBe(false);
+    expect(BarsParamsSchema.safeParse({ listingId: 'x'.repeat(65) }).success).toBe(false);
+    expect(CompareParamsSchema.safeParse({ figis: 'A'.repeat(161) }).success).toBe(false);
+  });
+});
+
+describe('L2 KV write protection against high-cardinality probes (createApp().fetch)', () => {
+  function createSpyKv() {
+    const store = new Map<string, string>();
+    const puts: string[] = [];
+    const kv = {
+      get: vi.fn(async (key: string) => store.get(key) ?? null),
+      put: vi.fn(async (key: string, value: string) => {
+        puts.push(key);
+        store.set(key, value);
+      }),
+      delete: vi.fn(async (key: string) => {
+        store.delete(key);
+      }),
+      list: vi.fn(async ({ prefix }: { prefix?: string }) => ({
+        keys: [...store.keys()].filter((k) => !prefix || k.startsWith(prefix)).map((name) => ({ name })),
+        list_complete: true,
+        cursor: '',
+      })),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+    return { kv, store, puts };
+  }
+
+  it('triggers 0 http-cache:* KV writes across all high-cardinality non-q probes while preserving L1 caching', async () => {
+    const { kv, puts } = createSpyKv();
+    const env = { VALUE_PRISM_KV: kv } as Env;
+    const app = createApp();
+
+    const probes = [
+      '/api/screener?countries=CANARY_1',
+      '/api/screener?maxFwdPe=12.34561',
+      '/api/screener?offset=90001',
+      '/api/wire?country=CANARY_1',
+      '/api/wire?catalystType=CANARY_2',
+      '/api/stocks/BBG001S5V8V9/bars?listingId=CANARY_1',
+      '/api/stocks/BBG001S5V8V9/bars?benchmarkEtf=CANARY_2',
+      '/api/compare?figis=BBG001S5V8V9,BBG001S5K8S5,CANARY_1',
+      '/api/screener?countries=GB&sectors=Energy',
+      '/api/wire?country=JP&limit=25',
+      '/api/compare?figis=BBG001S5V8V9,BBG001S5K8S5&range=3M',
+    ];
+
+    for (const path of probes) {
+      const res = await app.fetch(new Request(`http://localhost${path}`), env);
+      expect([200, 400, 404]).toContain(res.status);
+    }
+
+    const httpCachePuts = puts.filter((k) => k.startsWith(HTTP_CACHE_KEY_PREFIX));
+    expect(httpCachePuts).toEqual([]);
+
+    // Unknown FIGI in /api/compare is rejected with 404.
+    const badCompare = await app.fetch(
+      new Request('http://localhost/api/compare?figis=BBG001S5V8V9,BBG001S5K8S5,CANARY_1'),
+      env,
+    );
+    expect(badCompare.status).toBe(404);
+
+    // Valid filtered query still hits L1 LRU without writing to L2 KV.
+    const l1Hit = await app.fetch(new Request('http://localhost/api/screener?maxFwdPe=12.34561'), env);
+    expect(l1Hit.status).toBe(200);
+    expect(l1Hit.headers.get('x-cache')).toBe('HIT');
+    expect(puts.filter((k) => k.startsWith(HTTP_CACHE_KEY_PREFIX))).toEqual([]);
+  });
+
+  it('continues to write and hit L2 KV for default parameterless and bounded-enum views', async () => {
+    const { kv, puts } = createSpyKv();
+    const env = { VALUE_PRISM_KV: kv } as Env;
+    const warmApp = createApp();
+
+    const defaultViews = [
+      '/api/pulse',
+      '/api/screener',
+      '/api/wire?regime=JP_EDINET',
+      '/api/stocks/BBG001S5V8V9/bars?range=6M',
+      '/api/etfs/iwvl',
+    ];
+
+    for (const path of defaultViews) {
+      const res = await warmApp.fetch(new Request(`http://localhost${path}`), env);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('x-cache'), path).toBe('MISS');
+    }
+
+    const httpCachePuts = puts.filter((k) => k.startsWith(HTTP_CACHE_KEY_PREFIX));
+    expect(httpCachePuts).toEqual([
+      `${HTTP_CACHE_KEY_PREFIX}/api/pulse`,
+      `${HTTP_CACHE_KEY_PREFIX}/api/screener`,
+      `${HTTP_CACHE_KEY_PREFIX}/api/wire?regime=JP_EDINET`,
+      `${HTTP_CACHE_KEY_PREFIX}/api/stocks/BBG001S5V8V9/bars?range=6M`,
+      `${HTTP_CACHE_KEY_PREFIX}/api/etfs/IWVL`,
+    ]);
+
+    // A fresh isolate (empty L1) serves all default views + uppercase ETF variant from L2 KV.
+    const coldApp = createApp();
+    for (const path of [...defaultViews, '/api/etfs/IWVL']) {
+      const res = await coldApp.fetch(new Request(`http://localhost${path}`), env);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get('x-cache'), path).toBe('HIT');
+    }
   });
 });
 
