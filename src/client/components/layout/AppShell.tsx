@@ -7,8 +7,8 @@ import {
   Layers,
   Newspaper,
   RefreshCw,
-  ExternalLink,
 } from 'lucide-react';
+import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { useTheme } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { useAuth } from '@/client/lib/auth';
@@ -62,16 +62,13 @@ function ComplianceFooter() {
             Value Prism · Halftone Cyan · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
           </span>
           <div className="flex flex-wrap items-center gap-3">
-            <a
+            <ExternalSourceLink
               href={TRADINGVIEW_ATTRIBUTION_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+              label="Charts powered by TradingView Lightweight Charts™ v5"
+              iconPosition="end"
               className="inline-flex items-center gap-1 rounded-full border px-3 py-1 hover:border-[var(--brand-cyan)] transition-colors"
               style={{ color: 'var(--accent-blue-ink)', borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
-            >
-              Charts powered by TradingView Lightweight Charts™ v5
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </a>
+            />
             <span>FX Reference: Frankfurter API v2 (ECB)</span>
             <span>Filings: SEC EDGAR · Japan FSA EDINET v2</span>
           </div>

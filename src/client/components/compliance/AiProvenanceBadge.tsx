@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FocusEvent } from 'react';
-import { Sparkles, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Sparkles, ShieldCheck } from 'lucide-react';
+import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import type { AiProvenance } from '@/shared/types';
 import { PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
 import { useI18n } from '@/client/lib/i18n';
@@ -133,16 +134,12 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
               <ul className="space-y-1">
                 {provenance.sourceUrls.slice(0, 4).map((url) => (
                   <li key={url}>
-                    <a
+                    <ExternalSourceLink
                       href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      label={url.replace(/^https?:\/\//, '').slice(0, 44)}
                       className="inline-flex items-center gap-1 min-h-[24px] min-w-[24px] py-0.5 text-xs hover:underline break-all"
                       style={{ color: 'var(--accent-blue)' }}
-                    >
-                      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>{url.replace(/^https?:\/\//, '').slice(0, 44)}</span>
-                    </a>
+                    />
                   </li>
                 ))}
               </ul>

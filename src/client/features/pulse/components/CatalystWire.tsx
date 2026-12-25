@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink, Filter } from 'lucide-react';
+import { Filter } from 'lucide-react';
+import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
@@ -100,17 +101,12 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
 
             <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
               {cluster.sources.map((src) => (
-                <a
+                <ExternalSourceLink
                   key={src.id}
                   href={src.canonicalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 hover:underline font-medium"
-                  style={{ color: 'var(--accent-blue)' }}
-                >
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  {src.sourceDomain} ({src.language.toUpperCase()})
-                </a>
+                  label={`${src.sourceDomain} (${src.language.toUpperCase()})`}
+                  context={formatNewsSourceContext(cluster.primaryTicker, cluster.englishHeadline)}
+                />
               ))}
               <span className="font-mono-num">{cluster.lastUpdatedAt.slice(0, 16).replace('T', ' ')} UTC</span>
             </div>

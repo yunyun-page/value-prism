@@ -12,11 +12,12 @@ import {
   DataTableRow,
   DataTableRowHeader,
 } from '@/client/components/DataTable';
-import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
+import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
 import { ProgressMeter } from '@/client/components/ProgressMeter';
 import { StatusIcon } from '@/client/components/StatusIcon';
-import { I18nProvider } from '@/client/lib/i18n';
+import { I18nProvider, type Locale } from '@/client/lib/i18n';
 import { PeersTable } from '@/client/features/stock-workbench/components/PeersTable';
+import { StockDetailTabs } from '@/client/features/stock-workbench/components/StockDetailTabs';
 import { ValueScorecards } from '@/client/features/stock-workbench/components/ValueScorecards';
 import { ValuationMatrix } from '@/client/features/compare/components/ValuationMatrix';
 import { SignalAndEtfMatrices } from '@/client/features/compare/components/SignalAndEtfMatrices';
@@ -25,12 +26,15 @@ import { OverlapMatrix } from '@/client/features/etfs/components/OverlapMatrix';
 import { HoldingsTable } from '@/client/features/etf-detail/components/HoldingsTable';
 import { SyncRunHistory } from '@/client/features/sync/components/SyncRunHistory';
 import { SyncQuotaPanel } from '@/client/features/sync/components/SyncQuotaPanel';
+import { CatalystWire } from '@/client/features/pulse/components/CatalystWire';
 import { RecentFilings } from '@/client/features/pulse/components/RecentFilings';
 import { WireFilingsList } from '@/client/features/wire/components/WireFilingsList';
+import { WireNewsList } from '@/client/features/wire/components/WireNewsList';
 import type {
   AiProvenance,
   CompareSecurityItem,
   ExchangeListing,
+  NewsEventCluster,
   RegulatoryFiling,
   Security,
   SyncHealthReport,
@@ -40,9 +44,9 @@ import type { EtfsResponse, OverlapResponse } from '@/client/features/etfs/etf.t
 import type { EtfDetailResponse } from '@/client/features/etf-detail/etfDetail.types';
 import type { WireResponse } from '@/client/features/wire/wire.types';
 
-function renderWithProviders(node: ReactNode): string {
+function renderWithProviders(node: ReactNode, initialLocale: Locale = 'en'): string {
   return renderToStaticMarkup(
-    createElement(MemoryRouter, null, createElement(I18nProvider, null, node)),
+    createElement(MemoryRouter, null, createElement(I18nProvider, { initialLocale, children: node })),
   );
 }
 
@@ -231,8 +235,8 @@ describe('Shared accessibility primitives', () => {
     expect(zeroMaxHtml).toContain('width:0%');
   });
 
-  it('ExternalSourceLink preserves visible label and appends sr-only issuer, regime, and docCode context', () => {
-    const html = renderToStaticMarkup(
+  it('ExternalSourceLink preserves visible label and appends sr-only issuer, regime, docCode, and localized new-tab notice', () => {
+    const html = renderWithProviders(
       createElement(ExternalSourceLink, {
         href: 'https://www.sec.gov/example',
         label: 'Official Source',
@@ -247,6 +251,57 @@ describe('Shared accessibility primitives', () => {
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('<span>Official Source</span>');
     expect(html).toContain('<span class="sr-only"> — XOM (SEC EDGAR 10-K)</span>');
+    expect(html).toContain('<span class="sr-only"> (opens in a new tab)</span>');
+    expect(html.indexOf('<span>Official Source</span>')).toBeLessThan(
+      html.indexOf('<span class="sr-only"> — XOM (SEC EDGAR 10-K)</span>'),
+    );
+  });
+
+  it('ExternalSourceLink supports general news context, headline trimming, Korean localization, and non-blank targets', () => {
+    const longHeadline =
+      'Exxon Mobil expands global share repurchase authorization and raises quarterly dividend guidance across developed markets';
+    const formatted = formatNewsSourceContext('XOM', longHeadline, 60);
+    expect(formatted.startsWith('XOM: ')).toBe(true);
+    expect(formatted.endsWith('…')).toBe(true);
+    expect(formatted.length).toBeLessThanOrEqual('XOM: '.length + 60);
+
+    const enNewsHtml = renderWithProviders(
+      createElement(ExternalSourceLink, {
+        href: 'https://www.reuters.com/markets/xom',
+        label: 'reuters.com (EN)',
+        context: formatNewsSourceContext('XOM', 'Exxon expands buyback'),
+      }),
+      'en',
+    );
+    expect(enNewsHtml).toContain(
+      '<span>reuters.com (EN)</span><span class="sr-only"> — XOM: Exxon expands buyback</span><span class="sr-only"> (opens in a new tab)</span>',
+    );
+
+    const koFilingHtml = renderWithProviders(
+      createElement(ExternalSourceLink, {
+        href: 'https://www.sec.gov/example',
+        label: '공식 출처',
+        ticker: 'XOM',
+        regime: '미국 SEC EDGAR',
+        docCode: '10-K',
+      }),
+      'ko',
+    );
+    expect(koFilingHtml).toContain(
+      '<span>공식 출처</span><span class="sr-only"> — XOM (미국 SEC EDGAR 10-K)</span><span class="sr-only"> (새 탭에서 열림)</span>',
+    );
+
+    const sameTabHtml = renderWithProviders(
+      createElement(ExternalSourceLink, {
+        href: 'https://www.tradingview.com/',
+        label: 'Charts powered by TradingView',
+        target: '_self',
+        iconPosition: 'end',
+      }),
+      'en',
+    );
+    expect(sameTabHtml).toContain('<span>Charts powered by TradingView</span>');
+    expect(sameTabHtml).not.toContain('opens in a new tab');
   });
 });
 
@@ -493,8 +548,14 @@ describe('Migrated tables and widgets accessibility semantics', () => {
     ];
 
     const pulseHtml = renderWithProviders(createElement(RecentFilings, { filings }));
+    expect(pulseHtml).toContain('View all<span class="sr-only"> Primary Filings Feed</span>');
     expect(pulseHtml).toContain('<span>Official Source</span><span class="sr-only"> — XOM (SEC EDGAR 10-K)</span>');
     expect(pulseHtml).toContain('<span>Official Source</span><span class="sr-only"> — 7203.T (JP EDINET S100TEST)</span>');
+    expect(pulseHtml).toContain('<span class="sr-only"> (opens in a new tab)</span>');
+
+    const pulseKoHtml = renderWithProviders(createElement(RecentFilings, { filings }), 'ko');
+    expect(pulseKoHtml).toContain('전체 보기<span class="sr-only"> 주요 규제 공시</span>');
+    expect(pulseKoHtml).toContain('<span class="sr-only"> (새 탭에서 열림)</span>');
 
     const wireData: WireResponse = {
       news: [],
@@ -504,5 +565,105 @@ describe('Migrated tables and widgets accessibility semantics', () => {
     const wireHtml = renderWithProviders(createElement(WireFilingsList, { data: wireData }));
     expect(wireHtml).toContain('<span>Official Source</span><span class="sr-only"> — XOM (US SEC EDGAR 10-K)</span>');
     expect(wireHtml).toContain('<span>Official Source</span><span class="sr-only"> — 7203.T (JP EDINET S100TEST)</span>');
+  });
+
+  it('StockDetailTabs, CatalystWire, and WireNewsList render disambiguated outbound links with localized new-tab notices', () => {
+    const news: NewsEventCluster[] = [
+      {
+        id: 'news-1',
+        primarySecurityId: 'sec-1',
+        shareClassFigi: 'BBG001TEST01',
+        primaryTicker: 'XOM',
+        securityName: 'Exxon Mobil',
+        countryCode: 'US',
+        catalystType: 'buyback',
+        sentimentScore: 0.8,
+        fundamentalImpact: 'positive',
+        valueFactorAffected: 'shareholder_yield',
+        englishHeadline: 'Exxon Mobil expands share buyback',
+        aiSummaryBullets: ['Authorized additional buyback'],
+        aiProvenance: SAMPLE_PROVENANCE,
+        sources: [
+          {
+            id: 'src-1',
+            clusterId: 'news-1',
+            title: 'Exxon Mobil expands share buyback',
+            shortSnippet: 'Authorized additional buyback',
+            canonicalUrl: 'https://www.reuters.com/markets/xom',
+            sourceDomain: 'reuters.com',
+            language: 'en',
+            publishedAt: '2026-12-19T10:00:00Z',
+          },
+        ],
+        firstSeenAt: '2026-12-19T10:00:00Z',
+        lastUpdatedAt: '2026-12-19T12:00:00Z',
+      },
+    ];
+
+    const filings: RegulatoryFiling[] = [
+      {
+        id: 'fil-1',
+        securityId: 'sec-1',
+        shareClassFigi: 'BBG001TEST01',
+        primaryTicker: 'XOM',
+        securityName: 'Exxon Mobil',
+        countryCode: 'US',
+        regime: 'SEC_EDGAR',
+        docCode: '10-K',
+        title: 'Annual Report',
+        sourceUrl: 'https://www.sec.gov/xom-10k',
+        filedAt: '2026-12-19T12:00:00Z',
+        catalystTag: 'buyback',
+        aiSummary: 'Summary 1',
+        aiProvenance: SAMPLE_PROVENANCE,
+      },
+    ];
+
+    const stockNewsHtml = renderWithProviders(
+      createElement(StockDetailTabs, {
+        news,
+        filings,
+        etfHoldings: [],
+        activeTab: 'news',
+        onTabChange: () => {},
+      }),
+    );
+    expect(stockNewsHtml).toContain(
+      '<span>reuters.com</span><span class="sr-only"> — XOM: Exxon Mobil expands share buyback</span><span class="sr-only"> (opens in a new tab)</span>',
+    );
+
+    const stockFilingsHtml = renderWithProviders(
+      createElement(StockDetailTabs, {
+        news,
+        filings,
+        etfHoldings: [],
+        activeTab: 'filings',
+        onTabChange: () => {},
+      }),
+      'ko',
+    );
+    expect(stockFilingsHtml).toContain(
+      '<span>공식 규제 공시 열기</span><span class="sr-only"> — XOM (미국 SEC EDGAR 10-K)</span><span class="sr-only"> (새 탭에서 열림)</span>',
+    );
+
+    const catalystHtml = renderWithProviders(
+      createElement(CatalystWire, {
+        filteredWire: news,
+        catalystFilter: 'all',
+        onCatalystFilterChange: () => {},
+      }),
+    );
+    expect(catalystHtml).toContain(
+      '<span>reuters.com (EN)</span><span class="sr-only"> — XOM: Exxon Mobil expands share buyback</span><span class="sr-only"> (opens in a new tab)</span>',
+    );
+
+    const wireNewsHtml = renderWithProviders(
+      createElement(WireNewsList, {
+        data: { news, filings: [], newsTotal: news.length },
+      }),
+    );
+    expect(wireNewsHtml).toContain(
+      '<span>reuters.com (EN)</span><span class="sr-only"> — XOM: Exxon Mobil expands share buyback</span><span class="sr-only"> (opens in a new tab)</span>',
+    );
   });
 });

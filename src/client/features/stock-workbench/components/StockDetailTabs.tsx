@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
@@ -49,17 +49,12 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
               </ul>
               <div className="flex flex-wrap gap-3 pt-1">
                 {n.sources.map((s) => (
-                  <a
+                  <ExternalSourceLink
                     key={s.id}
                     href={s.canonicalUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                    style={{ color: 'var(--accent-blue)' }}
-                  >
-                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                    {s.sourceDomain}
-                  </a>
+                    label={s.sourceDomain}
+                    context={formatNewsSourceContext(n.primaryTicker, n.englishHeadline)}
+                  />
                 ))}
               </div>
             </div>
@@ -85,16 +80,13 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
               </div>
               <div className="text-sm font-semibold">{f.title}</div>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>{f.aiSummary}</p>
-              <a
+              <ExternalSourceLink
                 href={f.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                style={{ color: 'var(--accent-blue)' }}
-              >
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                {t('stock.openFiling')}
-              </a>
+                label={t('stock.openFiling')}
+                ticker={f.primaryTicker}
+                regime={formatRegime(f.regime)}
+                docCode={f.docCode}
+              />
             </div>
           ))}
           {filings.length === 0 && <EmptyState message={t('common.empty')} compact />}
