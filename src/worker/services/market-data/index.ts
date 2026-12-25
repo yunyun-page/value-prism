@@ -59,18 +59,59 @@ export interface MarketDataProvider {
   }): Promise<MarketSeriesSyncResult | null>;
 }
 
-export async function isExchangePlanRestricted(cache: CacheStore | undefined, mic: string | undefined): Promise<boolean> {
-  if (!cache || !mic) return false;
+export async function loadRestrictedExchanges(cache?: CacheStore): Promise<Set<string>> {
+  const set = new Set<string>();
+  if (!cache) return set;
+  const raw = await cache.get('twelvedata:restricted_list');
+  if (!raw) return set;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (Array.isArray(parsed)) {
+      for (const mic of parsed) {
+        if (typeof mic === 'string' && mic.trim().length > 0) {
+          set.add(mic.trim().toUpperCase());
+        }
+      }
+    }
+  } catch {
+    // ignore malformed JSON
+  }
+  return set;
+}
+
+export async function isExchangePlanRestricted(
+  cache: CacheStore | undefined,
+  mic: string | undefined,
+  restrictedExchanges?: ReadonlySet<string>,
+): Promise<boolean> {
+  if (!mic) return false;
   const upper = mic.toUpperCase();
   if (US_MICS.has(upper)) return false;
+  if (restrictedExchanges) return restrictedExchanges.has(upper);
+  if (!cache) return false;
   const flag = await cache.get(`twelvedata:restricted:${upper}`);
   return flag === '1';
 }
 
-export async function markExchangePlanRestricted(cache: CacheStore | undefined, mic: string | undefined): Promise<void> {
-  if (!cache || !mic) return;
+export async function markExchangePlanRestricted(
+  cache: CacheStore | undefined,
+  mic: string | undefined,
+  restrictedExchanges?: Set<string>,
+): Promise<void> {
+  if (!mic) return;
   const upper = mic.toUpperCase();
   if (US_MICS.has(upper)) return;
+  if (restrictedExchanges) {
+    restrictedExchanges.add(upper);
+  }
+  if (!cache) return;
+  if (restrictedExchanges) {
+    await Promise.all([
+      cache.put(`twelvedata:restricted:${upper}`, '1', 86_400),
+      cache.put('twelvedata:restricted_list', JSON.stringify(Array.from(restrictedExchanges).sort()), 86_400),
+    ]);
+    return;
+  }
   await cache.put(`twelvedata:restricted:${upper}`, '1', 86_400);
   const existingRaw = await cache.get('twelvedata:restricted_list');
   const set = new Set<string>();
@@ -99,6 +140,7 @@ export class TwelveDataAdapter implements MarketDataProvider {
     private readonly fetchImpl: typeof fetch = defaultFetch,
     private readonly dailyCap = DEFAULT_TWELVE_DATA_DAILY_CAP,
     private readonly minuteCap = DEFAULT_TWELVE_DATA_MINUTE_CAP,
+    private readonly restrictedExchanges?: Set<string>,
   ) {}
 
   private callFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -113,14 +155,14 @@ export class TwelveDataAdapter implements MarketDataProvider {
       if (hit) return JSON.parse(hit) as MarketQuote;
     }
 
-    if (await isExchangePlanRestricted(this.cache, mic)) return null;
+    if (await isExchangePlanRestricted(this.cache, mic, this.restrictedExchanges)) return null;
     if (!(await consumeMarketDataCredit(this.cache, this.dailyCap, this.minuteCap))) return null;
 
     const micParam = US_MICS.has(mic.toUpperCase()) ? '' : `&mic_code=${encodeURIComponent(mic)}`;
     const url = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(ticker)}${micParam}&apikey=${encodeURIComponent(this.apiKey)}`;
     const res = await this.callFetch(url);
     if (res.status === 403) {
-      await markExchangePlanRestricted(this.cache, mic);
+      await markExchangePlanRestricted(this.cache, mic, this.restrictedExchanges);
       return null;
     }
     if (!res.ok) return null;
@@ -136,7 +178,7 @@ export class TwelveDataAdapter implements MarketDataProvider {
     };
     if (data.status === 'error' || !data.close) {
       if (data.code === 403 || (data.message && PLAN_RESTRICTED_PATTERN.test(data.message))) {
-        await markExchangePlanRestricted(this.cache, mic);
+        await markExchangePlanRestricted(this.cache, mic, this.restrictedExchanges);
       }
       return null;
     }
@@ -169,7 +211,7 @@ export class TwelveDataAdapter implements MarketDataProvider {
     outputsize: number;
   }): Promise<MarketSeriesSyncResult | null> {
     const micUpper = params.mic?.toUpperCase() ?? 'XNYS';
-    if (await isExchangePlanRestricted(this.cache, micUpper)) {
+    if (await isExchangePlanRestricted(this.cache, micUpper, this.restrictedExchanges)) {
       return {
         mic: micUpper,
         ticker: params.symbol,
@@ -222,7 +264,7 @@ export class TwelveDataAdapter implements MarketDataProvider {
       payload.code === 403 ||
       (payload.message && PLAN_RESTRICTED_PATTERN.test(payload.message))
     ) {
-      await markExchangePlanRestricted(this.cache, micUpper);
+      await markExchangePlanRestricted(this.cache, micUpper, this.restrictedExchanges);
       return {
         mic: micUpper,
         ticker: params.symbol,
@@ -455,11 +497,12 @@ export function createMarketDataProvider(
   },
   cache?: CacheStore,
   fetchImpl: typeof fetch = defaultFetch,
+  restrictedExchanges?: Set<string>,
 ): MarketDataProvider {
   if (env.TWELVE_DATA_API_KEY) {
     const dailyCap = Number(env.TWELVE_DATA_DAILY_CAP ?? DEFAULT_TWELVE_DATA_DAILY_CAP);
     const minuteCap = Number(env.TWELVE_DATA_MINUTE_CAP ?? DEFAULT_TWELVE_DATA_MINUTE_CAP);
-    return new TwelveDataAdapter(env.TWELVE_DATA_API_KEY, cache, fetchImpl, dailyCap, minuteCap);
+    return new TwelveDataAdapter(env.TWELVE_DATA_API_KEY, cache, fetchImpl, dailyCap, minuteCap, restrictedExchanges);
   }
   if (env.EODHD_API_KEY && (env.ENVIRONMENT !== 'production' || env.ALLOW_EODHD_ENTERPRISE === 'true')) {
     return new EodhdAdapter(env.EODHD_API_KEY, env.ENVIRONMENT, env.ALLOW_EODHD_ENTERPRISE === 'true', fetchImpl);

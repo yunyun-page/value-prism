@@ -2022,6 +2022,30 @@ export class ValuePrismRepository {
     return bars.length;
   }
 
+  async persistDailyBarsBatch(bars: DailyBar[], replaceListingIds: string[] = []): Promise<number> {
+    if (bars.length === 0 && replaceListingIds.length === 0) return 0;
+    if (!this.db) return bars.length;
+    await this.init();
+    const uniqueReplaceIds = Array.from(new Set(replaceListingIds));
+    const stmts: D1PreparedStatement[] = [
+      ...uniqueReplaceIds.map((listingId) =>
+        this.db!.prepare('DELETE FROM daily_bars WHERE listing_id = ?').bind(listingId),
+      ),
+      ...bars.map((b) =>
+        this.db!
+          .prepare(
+            `INSERT OR REPLACE INTO daily_bars (listing_id, timestamp_sec, open, high, low, close, volume)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(b.listingId, b.timestampSec, b.open, b.high, b.low, b.close, b.volume),
+      ),
+    ];
+    for (let i = 0; i < stmts.length; i += 50) {
+      await this.db.batch(stmts.slice(i, i + 50));
+    }
+    return bars.length;
+  }
+
   async updateAnchorEtfQuotes(
     updates: Array<{ ticker: string; priceUsd: number; dayChangePct: number; lastSyncedAt: string }>,
   ): Promise<number> {

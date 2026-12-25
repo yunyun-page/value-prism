@@ -863,3 +863,320 @@ describe('Deferred overlap and FTS rebuilds in etf_holdings stage', () => {
     expect(mock.securities.get(targetSec.id)!.etf_overlap_count).toBe(initialEtfs.size + 1);
   });
 });
+
+function createQuotesMockD1(options?: {
+  listings?: typeof SEED_LISTINGS;
+  failDailyBarsBatch?: boolean;
+}) {
+  const listings = options?.listings ?? SEED_LISTINGS.slice(0, 3);
+  const standaloneRunSqls: string[] = [];
+  const batchCalls: Array<Array<{ sql: string; args: unknown[] }>> = [];
+
+  interface MockStmt {
+    sql: string;
+    args: unknown[];
+    bind: (...args: unknown[]) => MockStmt;
+    all: <T>() => Promise<{ results: T[] }>;
+    first: <T>() => Promise<T | null>;
+    run: () => Promise<{ success: boolean }>;
+  }
+
+  const makeStmt = (sql: string, args: unknown[] = []): MockStmt => ({
+    sql,
+    args,
+    bind(...nextArgs: unknown[]) {
+      return makeStmt(sql, nextArgs);
+    },
+    async first<T>() {
+      const normalized = sql.trim().replace(/\s+/g, ' ');
+      if (normalized.includes('AS sec_cnt')) {
+        return { sec_cnt: listings.length, fts_cnt: listings.length } as unknown as T;
+      }
+      return null as T | null;
+    },
+    async all<T>() {
+      const normalized = sql.trim().replace(/\s+/g, ' ');
+      if (normalized.startsWith('SELECT * FROM exchange_listings')) {
+        return {
+          results: listings.map((l) => ({
+            id: l.id,
+            security_id: l.securityId,
+            mic: l.mic,
+            exchange_name: l.exchangeName,
+            local_ticker: l.localTicker,
+            currency: l.currency,
+            iana_timezone: l.ianaTimezone,
+            is_primary: l.isPrimary ? 1 : 0,
+            delay_type: l.delayType,
+            last_price: l.lastPrice,
+            day_change_pct: l.dayChangePct,
+          })) as unknown as T[],
+        };
+      }
+      if (normalized.startsWith('SELECT * FROM anchor_etfs')) {
+        return { results: [] as T[] };
+      }
+      return { results: [] as T[] };
+    },
+    async run() {
+      standaloneRunSqls.push(sql.trim().replace(/\s+/g, ' '));
+      return { success: true };
+    },
+  });
+
+  const db = {
+    prepare(sql: string) {
+      return makeStmt(sql);
+    },
+    async batch(stmts: MockStmt[]) {
+      const normalizedStmts = stmts.map((s) => ({
+        sql: s.sql.trim().replace(/\s+/g, ' '),
+        args: s.args,
+      }));
+      if (
+        options?.failDailyBarsBatch &&
+        normalizedStmts.some(
+          (s) =>
+            s.sql.startsWith('DELETE FROM daily_bars') ||
+            s.sql.startsWith('INSERT OR REPLACE INTO daily_bars'),
+        )
+      ) {
+        throw new Error('Simulated D1 batch failure on daily_bars');
+      }
+      batchCalls.push(normalizedStmts);
+      return stmts.map(() => ({ success: true, results: [] }));
+    },
+  } as unknown as D1Database;
+
+  return { db, standaloneRunSqls, batchCalls };
+}
+
+describe('Stage 2 quotes KV/D1 batching and bounded fallback concurrency', () => {
+  it('issues at most 1 KV GET for restriction checks across multiple non-US listings and skips mid-run restricted MICs in memory', async () => {
+    const nonUsListings = [
+      ...SEED_LISTINGS.filter((l) => l.mic === 'XLON').slice(0, 2),
+      ...SEED_LISTINGS.filter((l) => l.mic === 'XTKS').slice(0, 2),
+      ...SEED_LISTINGS.filter((l) => l.mic === 'XETR').slice(0, 1),
+    ];
+    expect(nonUsListings.length).toBeGreaterThanOrEqual(4);
+
+    const mockD1 = createQuotesMockD1({ listings: nonUsListings });
+    const cache = new InMemoryCacheStore();
+    await cache.put('twelvedata:restricted_list', JSON.stringify(['XLON']));
+
+    const getSpy = vi.spyOn(cache, 'get');
+    const tdFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('mic_code=XTKS')) {
+        return new Response(
+          JSON.stringify({ status: 'error', code: 403, message: 'XTKS requires Grow plan' }),
+          { status: 403 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          meta: { currency: 'EUR' },
+          values: [
+            { datetime: '2026-12-04', open: '100.0', high: '102.0', low: '99.5', close: '101.50', volume: '1000000' },
+            { datetime: '2026-12-03', open: '99.0', high: '100.5', low: '98.5', close: '100.00', volume: '900000' },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+
+    const record = await runDailyUniverseSync({
+      env: {
+        DB: mockD1.db,
+        TWELVE_DATA_API_KEY: 'td-test-key',
+        TWELVE_DATA_DAILY_CAP: '700',
+        TWELVE_DATA_MINUTE_CAP: '20',
+      },
+      triggerSource: 'github_actions',
+      stages: ['quotes'],
+      maxQuoteCredits: 10,
+      fetchImpl: tdFetch as unknown as typeof fetch,
+      cacheOverride: cache,
+    });
+
+    expect(record.status).toBe('completed');
+    // Zero per-MIC twelvedata:restricted:<MIC> KV GETs
+    const perMicGets = getSpy.mock.calls.filter(([k]) => String(k).startsWith('twelvedata:restricted:'));
+    expect(perMicGets).toHaveLength(0);
+
+    // twelvedata:restricted_list is read once during Stage 2 preload (and once by readMarketDataQuota at stage summary)
+    const restrictedListGets = getSpy.mock.calls.filter(([k]) => String(k) === 'twelvedata:restricted_list');
+    expect(restrictedListGets.length).toBeLessThanOrEqual(2);
+
+    // XTKS was hit only once (403); the 2nd XTKS listing was skipped in memory without an HTTP call
+    const xtksHttpCalls = tdFetch.mock.calls.filter(([u]) => String(u).includes('mic_code=XTKS'));
+    expect(xtksHttpCalls).toHaveLength(1);
+    // XLON was preloaded restricted so 0 HTTP calls
+    const xlonHttpCalls = tdFetch.mock.calls.filter(([u]) => String(u).includes('mic_code=XLON'));
+    expect(xlonHttpCalls).toHaveLength(0);
+    // XETR succeeded
+    expect(record.quotesUpdated).toBe(1);
+  });
+
+  it('combines DELETE and INSERT OR REPLACE daily_bars statements into shared 50-statement db.batch chunks with 0 standalone DELETE runs', async () => {
+    const usListings = SEED_LISTINGS.filter((l) => l.mic === 'XNYS' || l.mic === 'XNAS').slice(0, 3);
+    expect(usListings).toHaveLength(3);
+
+    const mockD1 = createQuotesMockD1({ listings: usListings });
+    const cache = new InMemoryCacheStore();
+    // Mark the 3rd listing as already backfilled so only the first 2 need DELETE + replace
+    await cache.put(`sync:twelvedata:backfilled:lst:${usListings[2].id}`, '1', 30 * 86_400);
+
+    const makeBarsPayload = (count: number) =>
+      Array.from({ length: count }, (_, idx) => {
+        const day = String(idx + 1).padStart(2, '0');
+        return {
+          datetime: `2026-11-${day}`,
+          open: '100.0',
+          high: '102.0',
+          low: '99.5',
+          close: String(100 + idx * 0.1),
+          volume: '500000',
+        };
+      });
+
+    const tdFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const outputsize = Number(url.searchParams.get('outputsize') ?? '5');
+      // Return 30 bars for unbackfilled (outputsize=180) and 5 bars for already backfilled
+      const barCount = outputsize === 180 ? 30 : 5;
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          meta: { currency: 'USD' },
+          values: makeBarsPayload(barCount),
+        }),
+        { status: 200 },
+      );
+    });
+
+    const record = await runDailyUniverseSync({
+      env: {
+        DB: mockD1.db,
+        TWELVE_DATA_API_KEY: 'td-test-key',
+        TWELVE_DATA_DAILY_CAP: '700',
+        TWELVE_DATA_MINUTE_CAP: '20',
+      },
+      triggerSource: 'github_actions',
+      stages: ['quotes'],
+      maxQuoteCredits: 3,
+      fetchImpl: tdFetch as unknown as typeof fetch,
+      cacheOverride: cache,
+    });
+
+    expect(record.status).toBe('completed');
+    expect(record.quotesUpdated).toBe(3);
+    expect(record.stepSummary[0].detail).toContain('65 bars');
+
+    // Zero standalone DELETE FROM daily_bars .run() calls
+    const standaloneDeletes = mockD1.standaloneRunSqls.filter((s) => s.startsWith('DELETE FROM daily_bars'));
+    expect(standaloneDeletes).toHaveLength(0);
+
+    // Find the db.batch calls that touch daily_bars DML: 2 DELETEs + 65 INSERT OR REPLACE = 67 stmts -> 2 chunks (50 + 17)
+    const barBatches = mockD1.batchCalls.filter((batch) =>
+      batch.some(
+        (s) =>
+          s.sql.startsWith('DELETE FROM daily_bars') ||
+          s.sql.startsWith('INSERT OR REPLACE INTO daily_bars'),
+      ),
+    );
+    expect(barBatches).toHaveLength(2);
+    expect(barBatches[0]).toHaveLength(50);
+    expect(barBatches[1]).toHaveLength(17);
+
+    // First 2 statements of batch 0 are DELETEs for the 2 unbackfilled listings, followed by INSERT OR REPLACE
+    expect(barBatches[0][0].sql).toBe('DELETE FROM daily_bars WHERE listing_id = ?');
+    expect(barBatches[0][1].sql).toBe('DELETE FROM daily_bars WHERE listing_id = ?');
+    expect(barBatches[0][2].sql).toContain('INSERT OR REPLACE INTO daily_bars');
+    expect(barBatches[0].slice(0, 2).map((s) => s.args[0])).toEqual([usListings[0].id, usListings[1].id]);
+
+    // Backfill flags written after D1 persistence succeeded
+    for (const listing of usListings) {
+      expect(await cache.get(`sync:twelvedata:backfilled:lst:${listing.id}`)).toBe('1');
+    }
+  });
+
+  it('does not write backfill KV flags when persistDailyBarsBatch throws so the next run retries full backfill', async () => {
+    const usListings = SEED_LISTINGS.filter((l) => l.mic === 'XNYS' || l.mic === 'XNAS').slice(0, 2);
+    const mockD1 = createQuotesMockD1({ listings: usListings, failDailyBarsBatch: true });
+    const cache = new InMemoryCacheStore();
+
+    const tdFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          status: 'ok',
+          meta: { currency: 'USD' },
+          values: [
+            { datetime: '2026-12-04', open: '100.0', high: '102.0', low: '99.5', close: '101.50', volume: '1000000' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const record = await runDailyUniverseSync({
+      env: {
+        DB: mockD1.db,
+        TWELVE_DATA_API_KEY: 'td-test-key',
+        TWELVE_DATA_DAILY_CAP: '700',
+        TWELVE_DATA_MINUTE_CAP: '20',
+      },
+      triggerSource: 'github_actions',
+      stages: ['quotes'],
+      maxQuoteCredits: 2,
+      fetchImpl: tdFetch as unknown as typeof fetch,
+      cacheOverride: cache,
+    });
+
+    expect(record.stepSummary[0].status).toBe('error');
+    for (const listing of usListings) {
+      expect(await cache.get(`sync:twelvedata:backfilled:lst:${listing.id}`)).toBeNull();
+    }
+  });
+
+  it('runs fallback provider.getQuote with bounded concurrency capped at 8 and collects all non-null quotes', async () => {
+    const cache = new InMemoryCacheStore();
+    const skippedTicker = SEED_LISTINGS[0].localTicker;
+    let inFlight = 0;
+    let maxInFlight = 0;
+
+    const eodhdFetch = vi.fn(async (input: RequestInfo | URL) => {
+      inFlight += 1;
+      if (inFlight > maxInFlight) maxInFlight = inFlight;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+
+      const url = String(input);
+      if (url.includes(`/real-time/${encodeURIComponent(skippedTicker)}?`)) {
+        return new Response('Not found', { status: 404 });
+      }
+      return new Response(
+        JSON.stringify({ close: 42.5, change_p: 1.25, timestamp: 1764806400 }),
+        { status: 200 },
+      );
+    });
+
+    const record = await runDailyUniverseSync({
+      env: {
+        EODHD_API_KEY: 'eodhd-test-key',
+        ENVIRONMENT: 'development',
+      },
+      triggerSource: 'manual_api',
+      stages: ['quotes'],
+      fetchImpl: eodhdFetch as unknown as typeof fetch,
+      cacheOverride: cache,
+    });
+
+    expect(record.status).toBe('completed');
+    expect(eodhdFetch).toHaveBeenCalledTimes(SEED_LISTINGS.length);
+    expect(maxInFlight).toBeGreaterThan(1);
+    expect(maxInFlight).toBeLessThanOrEqual(8);
+    expect(record.quotesUpdated).toBe(SEED_LISTINGS.length - 1);
+  });
+});
