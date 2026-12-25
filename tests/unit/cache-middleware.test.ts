@@ -1,10 +1,15 @@
+import { Hono, type ExecutionContext } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
+import type { Env } from '@/worker/env';
 import { InMemoryCacheStore, KvCacheStore } from '@/worker/lib/cache';
 import {
   buildCanonicalCacheKey,
+  createHttpCacheMiddleware,
   HTTP_CACHE_KEY_PREFIX,
+  HTTP_CACHE_TTL_SECONDS,
   invalidateHttpCaches,
   isCacheableReadPath,
+  PUBLIC_CACHE_CONTROL,
   shouldBypassL2Cache,
 } from '@/worker/middleware/cache';
 import { ScreenerParamsSchema } from '@/worker/schemas';
@@ -281,5 +286,183 @@ describe('KvCacheStore.deleteByPrefix and invalidateHttpCaches', () => {
 
     await expect(invalidateHttpCaches(l1, failingKv)).resolves.toBeUndefined();
     await expect(l1.get('http-cache:/api/pulse')).resolves.toBeNull();
+  });
+});
+
+describe('createHttpCacheMiddleware L2 KV write offloading', () => {
+  function createMockExecutionContext() {
+    const pending: Promise<unknown>[] = [];
+    const waitUntil = vi.fn((promise: Promise<unknown>) => {
+      pending.push(promise);
+    });
+    const executionCtx: ExecutionContext = {
+      waitUntil,
+      passThroughOnException: vi.fn(),
+      props: {},
+    };
+    return { executionCtx, waitUntil, pending };
+  }
+
+  it('schedules delayed KV writes via executionCtx.waitUntil without blocking the response and keeps L1 warm', async () => {
+    const l1 = new InMemoryCacheStore();
+    const app = new Hono<{ Bindings: Env }>();
+    app.use('/api/*', createHttpCacheMiddleware(l1));
+    app.get('/api/pulse', (c) => c.json({ ok: true, source: 'origin' }));
+
+    const kvStore = new Map<string, string>();
+    let resolveKvPut!: () => void;
+    let kvPutResolved = false;
+
+    const fakeKv = {
+      get: vi.fn(async (key: string) => kvStore.get(key) ?? null),
+      put: vi.fn(async (key: string, value: string) => {
+        await new Promise<void>((resolve) => {
+          resolveKvPut = () => {
+            kvStore.set(key, value);
+            kvPutResolved = true;
+            resolve();
+          };
+        });
+      }),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+    const { executionCtx, waitUntil, pending } = createMockExecutionContext();
+    const env = { VALUE_PRISM_KV: fakeKv } as Env;
+
+    const res = await app.fetch(new Request('http://localhost/api/pulse'), env, executionCtx);
+
+    // Response must return before the deferred KV put resolves (fails if kvCache.put is awaited inline).
+    expect(kvPutResolved).toBe(false);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-cache')).toBe('MISS');
+    expect(res.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+    expect(await res.json()).toEqual({ ok: true, source: 'origin' });
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    expect(fakeKv.put).toHaveBeenCalledWith(
+      `${HTTP_CACHE_KEY_PREFIX}/api/pulse`,
+      JSON.stringify({ ok: true, source: 'origin' }),
+      { expirationTtl: HTTP_CACHE_TTL_SECONDS },
+    );
+
+    // L1 cache is already warm for immediate follow-up hits in the same isolate.
+    const hitRes = await app.fetch(new Request('http://localhost/api/pulse'), env, executionCtx);
+    expect(hitRes.status).toBe(200);
+    expect(hitRes.headers.get('x-cache')).toBe('HIT');
+    expect(hitRes.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+
+    // Once the background KV write completes, the KV store holds the cached entry.
+    resolveKvPut();
+    await Promise.all(pending);
+    expect(kvPutResolved).toBe(true);
+    expect(kvStore.get(`${HTTP_CACHE_KEY_PREFIX}/api/pulse`)).toBe(JSON.stringify({ ok: true, source: 'origin' }));
+  });
+
+  it('preserves X-Cache and Cache-Control headers and avoids unhandled rejections when background KV put rejects', async () => {
+    const l1 = new InMemoryCacheStore();
+    const app = new Hono<{ Bindings: Env }>();
+    app.use('/api/*', createHttpCacheMiddleware(l1));
+    app.get('/api/pulse', (c) => c.json({ ok: true }));
+
+    let rejectKvPut!: (err: Error) => void;
+    const fakeKv = {
+      get: vi.fn(async () => null),
+      put: vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectKvPut = reject;
+          }),
+      ),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      const { executionCtx, waitUntil, pending } = createMockExecutionContext();
+      const res = await app.fetch(
+        new Request('http://localhost/api/pulse'),
+        { VALUE_PRISM_KV: fakeKv } as Env,
+        executionCtx,
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('x-cache')).toBe('MISS');
+      expect(res.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(waitUntil).toHaveBeenCalledTimes(1);
+
+      rejectKvPut(new Error('KV write failed'));
+      await expect(Promise.all(pending)).resolves.toEqual([undefined]);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('falls back to awaiting KV put inline when ExecutionContext is omitted and still preserves headers on failure', async () => {
+    const l1 = new InMemoryCacheStore();
+    const app = new Hono<{ Bindings: Env }>();
+    app.use('/api/*', createHttpCacheMiddleware(l1));
+    app.get('/api/pulse', (c) => c.json({ ok: true }));
+    app.get('/api/anchor-etfs', (c) => c.json({ etfs: ['IWVL'] }));
+
+    const kvStore = new Map<string, string>();
+    const okKv = {
+      get: vi.fn(async (key: string) => kvStore.get(key) ?? null),
+      put: vi.fn(async (key: string, value: string) => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        kvStore.set(key, value);
+      }),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+    // No ExecutionContext passed -> inline await guarantees kvStore is populated immediately.
+    const okRes = await app.request('/api/pulse', undefined, { VALUE_PRISM_KV: okKv } as Env);
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('x-cache')).toBe('MISS');
+    expect(okRes.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+    expect(kvStore.get(`${HTTP_CACHE_KEY_PREFIX}/api/pulse`)).toBe(JSON.stringify({ ok: true }));
+
+    // Failing inline KV put still returns 200 with both cache headers intact.
+    const failingKv = {
+      get: vi.fn(async () => null),
+      put: vi.fn(async () => {
+        throw new Error('KV unavailable');
+      }),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+    const failRes = await app.request('/api/anchor-etfs', undefined, { VALUE_PRISM_KV: failingKv } as Env);
+    expect(failRes.status).toBe(200);
+    expect(failRes.headers.get('x-cache')).toBe('MISS');
+    expect(failRes.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+    expect(await failRes.json()).toEqual({ etfs: ['IWVL'] });
+  });
+
+  it('does not call waitUntil when L2 is bypassed for free-text queries', async () => {
+    const l1 = new InMemoryCacheStore();
+    const app = new Hono<{ Bindings: Env }>();
+    app.use('/api/*', createHttpCacheMiddleware(l1));
+    app.get('/api/search', (c) => c.json({ items: [] }));
+
+    const fakeKv = {
+      get: vi.fn(async () => null),
+      put: vi.fn(async () => {}),
+    } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+    const { executionCtx, waitUntil } = createMockExecutionContext();
+    const res = await app.fetch(
+      new Request('http://localhost/api/search?q=toyota'),
+      { VALUE_PRISM_KV: fakeKv } as Env,
+      executionCtx,
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('x-cache')).toBe('MISS');
+    expect(res.headers.get('cache-control')).toBe(PUBLIC_CACHE_CONTROL);
+    expect(waitUntil).not.toHaveBeenCalled();
+    expect(fakeKv.put).not.toHaveBeenCalled();
   });
 });
