@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ThemeProvider } from './lib/theme';
-import { I18nProvider, useI18n } from './lib/i18n';
+import { I18nProvider, useI18n, type Locale } from './lib/i18n';
 import { AuthProvider } from './lib/auth';
 import { AppShell } from './components/layout/AppShell';
 import { LocalizedRouteErrorBoundary } from './components/ErrorBoundary';
@@ -63,10 +63,10 @@ function RoutedViews() {
   );
 }
 
-export default function App() {
+export default function App({ initialLocale }: { initialLocale?: Locale } = {}) {
   return (
     <ThemeProvider>
-      <I18nProvider>
+      <I18nProvider initialLocale={initialLocale}>
         <AuthProvider>
           <AppShell>
             <RoutedViews />
