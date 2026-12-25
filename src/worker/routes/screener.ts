@@ -1,8 +1,18 @@
 import type { RegionGroup, ThesisStatus, ValueStyleTag } from '@/shared/types';
 import { fetchEcbFxRates } from '../services/fx/frankfurter';
 import { getAuthenticatedUser } from '../lib/requestAuth';
-import { ScreenerParamsSchema } from '../schemas';
+import { parseCsvFilterTokens, ScreenerParamsSchema } from '../schemas';
 import { cacheOf, repoOf, type ApiApp } from './helpers';
+
+function parseUniqueFilterList(
+  raw: string | undefined,
+  normalize?: (value: string) => string,
+): string[] | undefined {
+  if (!raw) return undefined;
+  const tokens = parseCsvFilterTokens(raw);
+  const unique = Array.from(new Set(normalize ? tokens.map(normalize) : tokens));
+  return unique.length > 0 ? unique : undefined;
+}
 
 export function registerScreenerRoutes(app: ApiApp): void {
   app.get('/api/screener', async (c) => {
@@ -23,13 +33,11 @@ export function registerScreenerRoutes(app: ApiApp): void {
 
     const { rows: pagedRows, totalCount } = await repo.queryScreenerSql(
       {
-        countries: p.countries ? p.countries.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean) : undefined,
-        sectors: p.sectors ? p.sectors.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
-        regions: p.regions
-          ? (p.regions.split(',').map((s) => s.trim()).filter(Boolean) as RegionGroup[])
-          : undefined,
-        etfs: p.etfs ? p.etfs.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean) : undefined,
-        styles: p.styles ? (p.styles.split(',').map((s) => s.trim()).filter(Boolean) as ValueStyleTag[]) : undefined,
+        countries: parseUniqueFilterList(p.countries, (s) => s.toUpperCase()),
+        sectors: parseUniqueFilterList(p.sectors),
+        regions: parseUniqueFilterList(p.regions) as RegionGroup[] | undefined,
+        etfs: parseUniqueFilterList(p.etfs, (s) => s.toUpperCase()),
+        styles: parseUniqueFilterList(p.styles) as ValueStyleTag[] | undefined,
         minOverlap: p.minOverlap,
         minFScore: p.minFScore,
         maxFwdPe: p.maxFwdPe,

@@ -1,9 +1,12 @@
-export type ValueStyleTag =
-  | 'sector_relative_value'
-  | 'deep_absolute_value'
-  | 'small_cap_value'
-  | 'cap_weighted_value'
-  | 'consensus_global_value';
+export const VALUE_STYLE_TAGS = [
+  'sector_relative_value',
+  'deep_absolute_value',
+  'small_cap_value',
+  'cap_weighted_value',
+  'consensus_global_value',
+] as const;
+
+export type ValueStyleTag = (typeof VALUE_STYLE_TAGS)[number];
 
 export type ThesisStatus =
   | 'strengthening'
@@ -37,7 +40,9 @@ export type FilingRegime = 'SEC_EDGAR' | 'JP_EDINET' | 'UK_RNS' | 'EU_ESAP';
 
 export type MarketDelayType = 'REALTIME_CBOE' | 'DELAYED_15M' | 'EOD';
 
-export type RegionGroup = 'North America' | 'Western Europe' | 'Asia-Pacific';
+export const REGION_GROUPS = ['North America', 'Western Europe', 'Asia-Pacific'] as const;
+
+export type RegionGroup = (typeof REGION_GROUPS)[number];
 
 export interface AiProvenance {
   aiGenerated: true;
