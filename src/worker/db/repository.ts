@@ -3,6 +3,10 @@ import {
   computeRange52W,
   computeSmaSeries,
   normalizeBarsToPctReturn,
+  type AnchorEtfXRayMetrics,
+  type HoldingWeightProjection,
+  type OverlapSecurityProjection,
+  type XRaySecurityProjection,
 } from '@/shared/analytics';
 import { validateDevelopedEquity } from '@/shared/allowlist';
 import { enforceEuDsmSnippet } from '@/shared/compliance';
@@ -33,7 +37,7 @@ import type {
   ValueStyleTag,
   ValueTrapReport,
 } from '@/shared/types';
-import { buildPrimaryListingMap, buildPrimaryTickerMap } from '../lib/listings';
+import { buildPrimaryListingMap, buildPrimaryTickerMap, type ListingRef } from '../lib/listings';
 import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
@@ -553,6 +557,198 @@ export class ValuePrismRepository {
       .bind(normalized)
       .all<Record<string, unknown>>();
     return results.map((r) => this.mapHoldingRow(r));
+  }
+
+  /** Narrow anchor ETF metrics for overlap and Portfolio X-Ray analytics (avoids SELECT *). */
+  async getAnchorEtfAnalytics(): Promise<AnchorEtfXRayMetrics[]> {
+    if (!this.db) {
+      const { SEED_ANCHOR_ETFS } = await loadSeedData();
+      return SEED_ANCHOR_ETFS.map((e) => ({
+        ticker: e.ticker,
+        terPct: e.terPct,
+        weightedPe: e.weightedPe,
+        weightedPb: e.weightedPb,
+      }));
+    }
+    await this.init();
+    const { results } = await this.db
+      .prepare('SELECT ticker, ter_pct, weighted_pe, weighted_pb FROM anchor_etfs ORDER BY aum_billions_usd DESC')
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      ticker: String(r.ticker),
+      terPct: Number(r.ter_pct),
+      weightedPe: Number(r.weighted_pe),
+      weightedPb: Number(r.weighted_pb),
+    }));
+  }
+
+  /** Narrow 3-column holding weights across all ETFs for GET /api/etfs/overlap. */
+  async getAllHoldingWeights(): Promise<HoldingWeightProjection[]> {
+    if (!this.db) {
+      const { SEED_HOLDINGS } = await loadSeedData();
+      return SEED_HOLDINGS.map((h) => ({
+        etfTicker: h.etfTicker,
+        securityId: h.securityId,
+        weightPct: h.weightPct,
+      }));
+    }
+    await this.init();
+    const { results } = await this.db
+      .prepare('SELECT etf_ticker, security_id, weight_pct FROM etf_holding_snapshots')
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      etfTicker: String(r.etf_ticker),
+      securityId: String(r.security_id),
+      weightPct: Number(r.weight_pct),
+    }));
+  }
+
+  /** Narrow 3-column scalar security identity projection for GET /api/etfs/overlap (zero JSON.parse). */
+  async getAllOverlapSecurities(): Promise<OverlapSecurityProjection[]> {
+    if (!this.db) {
+      const { SEED_SECURITIES } = await loadSeedData();
+      return SEED_SECURITIES.map((s) => ({
+        id: s.id,
+        shareClassFigi: s.shareClassFigi,
+        name: s.name,
+      }));
+    }
+    await this.init();
+    const { results } = await this.db
+      .prepare('SELECT id, share_class_figi, name FROM securities')
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      id: String(r.id),
+      shareClassFigi: String(r.share_class_figi),
+      name: String(r.name),
+    }));
+  }
+
+  /** Narrow 3-column listing projection for primary ticker lookup on GET /api/etfs/overlap. */
+  async getAllPrimaryListingRefs(): Promise<ListingRef[]> {
+    if (!this.db) {
+      const { SEED_LISTINGS } = await loadSeedData();
+      return SEED_LISTINGS.map((l) => ({
+        securityId: l.securityId,
+        localTicker: l.localTicker,
+        isPrimary: l.isPrimary,
+      }));
+    }
+    await this.init();
+    const { results } = await this.db
+      .prepare('SELECT security_id, local_ticker, is_primary FROM exchange_listings')
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      securityId: String(r.security_id),
+      localTicker: String(r.local_ticker),
+      isPrimary: Number(r.is_primary) === 1,
+    }));
+  }
+
+  /** ETF-scoped 3-column holding weights for POST /api/etfs/xray (uses idx_holdings_etf). */
+  async getHoldingsWeightsForEtfs(etfTickers: string[]): Promise<HoldingWeightProjection[]> {
+    const normalized = [...new Set(etfTickers.map((t) => t.trim().toUpperCase()).filter(Boolean))];
+    if (normalized.length === 0) return [];
+    if (!this.db) {
+      const wanted = new Set(normalized);
+      const { SEED_HOLDINGS } = await loadSeedData();
+      return SEED_HOLDINGS.filter((h) => wanted.has(h.etfTicker.toUpperCase())).map((h) => ({
+        etfTicker: h.etfTicker,
+        securityId: h.securityId,
+        weightPct: h.weightPct,
+      }));
+    }
+    await this.init();
+    const placeholders = normalized.map(() => '?').join(',');
+    const { results } = await this.db
+      .prepare(
+        `SELECT etf_ticker, security_id, weight_pct FROM etf_holding_snapshots WHERE etf_ticker IN (${placeholders})`,
+      )
+      .bind(...normalized)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      etfTicker: String(r.etf_ticker),
+      securityId: String(r.security_id),
+      weightPct: Number(r.weight_pct),
+    }));
+  }
+
+  /** ETF-scoped 8-column scalar security projection for POST /api/etfs/xray (zero JSON.parse). */
+  async getXRaySecuritiesForEtfs(etfTickers: string[]): Promise<XRaySecurityProjection[]> {
+    const normalized = [...new Set(etfTickers.map((t) => t.trim().toUpperCase()).filter(Boolean))];
+    if (normalized.length === 0) return [];
+    if (!this.db) {
+      const wanted = new Set(normalized);
+      const { SEED_HOLDINGS, SEED_SECURITIES } = await loadSeedData();
+      const heldSecIds = new Set(
+        SEED_HOLDINGS.filter((h) => wanted.has(h.etfTicker.toUpperCase())).map((h) => h.securityId),
+      );
+      return SEED_SECURITIES.filter((s) => heldSecIds.has(s.id)).map((s) => ({
+        id: s.id,
+        shareClassFigi: s.shareClassFigi,
+        name: s.name,
+        countryCode: s.countryCode,
+        region: s.region,
+        gicsSector: s.gicsSector,
+        piotroskiFScore: s.piotroskiFScore,
+        shareholderYieldPct: s.shareholderYieldPct,
+      }));
+    }
+    await this.init();
+    const placeholders = normalized.map(() => '?').join(',');
+    const { results } = await this.db
+      .prepare(
+        `SELECT DISTINCT s.id, s.share_class_figi, s.name, s.country_code, s.region, s.gics_sector, s.piotroski_f_score, s.shareholder_yield_pct
+         FROM securities s
+         JOIN etf_holding_snapshots h ON h.security_id = s.id
+         WHERE h.etf_ticker IN (${placeholders})`,
+      )
+      .bind(...normalized)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      id: String(r.id),
+      shareClassFigi: String(r.share_class_figi),
+      name: String(r.name),
+      countryCode: String(r.country_code),
+      region: String(r.region) as Security['region'],
+      gicsSector: String(r.gics_sector),
+      piotroskiFScore: Number(r.piotroski_f_score),
+      shareholderYieldPct: Number(r.shareholder_yield_pct),
+    }));
+  }
+
+  /** ETF-scoped 3-column listing projection for primary ticker lookup on POST /api/etfs/xray. */
+  async getPrimaryListingsForEtfs(etfTickers: string[]): Promise<ListingRef[]> {
+    const normalized = [...new Set(etfTickers.map((t) => t.trim().toUpperCase()).filter(Boolean))];
+    if (normalized.length === 0) return [];
+    if (!this.db) {
+      const wanted = new Set(normalized);
+      const { SEED_HOLDINGS, SEED_LISTINGS } = await loadSeedData();
+      const heldSecIds = new Set(
+        SEED_HOLDINGS.filter((h) => wanted.has(h.etfTicker.toUpperCase())).map((h) => h.securityId),
+      );
+      return SEED_LISTINGS.filter((l) => heldSecIds.has(l.securityId)).map((l) => ({
+        securityId: l.securityId,
+        localTicker: l.localTicker,
+        isPrimary: l.isPrimary,
+      }));
+    }
+    await this.init();
+    const placeholders = normalized.map(() => '?').join(',');
+    const { results } = await this.db
+      .prepare(
+        `SELECT DISTINCT l.security_id, l.local_ticker, l.is_primary
+         FROM exchange_listings l
+         JOIN etf_holding_snapshots h ON h.security_id = l.security_id
+         WHERE h.etf_ticker IN (${placeholders})`,
+      )
+      .bind(...normalized)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      securityId: String(r.security_id),
+      localTicker: String(r.local_ticker),
+      isPrimary: Number(r.is_primary) === 1,
+    }));
   }
 
   /** Slim ribbon payload for the 7-anchor ticker strip (avoids shipping the full pulse bundle). */
