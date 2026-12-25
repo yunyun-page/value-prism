@@ -2,14 +2,22 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 
+interface PageSkeletonProps {
+  blocks?: 1 | 2 | 3;
+  label?: string;
+}
+
 /** Generic pulse skeleton matching the terminal card geometry. */
-export function PageSkeleton({ blocks = 2 }: { blocks?: 1 | 2 | 3 }) {
+export function PageSkeleton({ blocks = 2, label }: PageSkeletonProps) {
+  const { t } = useI18n();
   const heights = ['h-16', 'h-80', 'h-64'];
   return (
-    <div className="space-y-4 animate-pulse min-h-[60vh]" aria-hidden="true">
+    <div className="space-y-4 animate-pulse min-h-[60vh]" role="status" aria-busy="true">
+      <span className="sr-only">{label ?? t('common.loadingView')}</span>
       {Array.from({ length: blocks }).map((_, i) => (
         <div
           key={i}
+          aria-hidden="true"
           className={`${heights[i] ?? 'h-64'} rounded-2xl`}
           style={{ background: 'var(--bg-surface-subtle)' }}
         />

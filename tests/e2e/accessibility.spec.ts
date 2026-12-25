@@ -425,3 +425,78 @@ test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () 
   });
 });
 
+test.describe('WCAG 2.2 SC 4.1.3 Status Messages (PageSkeleton & StatusAnnouncer)', () => {
+  test('ComparePage exposes accessible loading skeleton and CompareHeader announces copy confirmation in en and ko', async ({ page }) => {
+    let releaseCompare!: () => void;
+    const compareGate = new Promise<void>((resolve) => {
+      releaseCompare = resolve;
+    });
+
+    await page.route('**/api/compare*', async (route) => {
+      await compareGate;
+      await route.continue();
+    }, { times: 1 });
+
+    await page.goto('/compare');
+    const loadingSkeleton = page.locator('[role="status"][aria-busy="true"]');
+    await expect(loadingSkeleton).toBeVisible();
+    await expect(loadingSkeleton).toContainText('Loading comparison');
+
+    releaseCompare();
+    await expect(page.getByText('Valuation & Shareholder Return Matrix')).toBeVisible();
+
+    const copyBtn = page.getByRole('button', { name: 'Copy Share Link' });
+    const statusRegion = page.locator('main [role="status"][aria-live="polite"][aria-atomic="true"].sr-only:not(#route-announcer)').first();
+    await expect(statusRegion).toHaveText('');
+
+    await copyBtn.click();
+    await expect(statusRegion).toHaveText('Link Copied');
+
+    // After the 1800ms reset timeout, clicking again re-announces
+    await expect(statusRegion).toHaveText('', { timeout: 4000 });
+    await page.getByRole('button', { name: 'Copy Share Link' }).click();
+    await expect(statusRegion).toHaveText('Link Copied');
+
+    // Switch to Korean locale and verify localized announcement
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(statusRegion).toHaveText('링크 복사됨');
+  });
+
+  test('PortfolioXRayCard sets aria-busy during recalculation and announces updates only after user interaction', async ({ page }) => {
+    await page.goto('/etfs');
+    await expect(page.getByText('Interactive Portfolio X-Ray (Look-Through)')).toBeVisible();
+
+    const xraySection = page.locator('section', { hasText: /Portfolio X-Ray|포트폴리오 X-Ray/ });
+    const statusRegion = xraySection.locator('[role="status"][aria-live="polite"][aria-atomic="true"].sr-only');
+    const resultsRegion = xraySection.locator('[aria-busy]');
+
+    // Wait for initial mount calculation to complete; initial load must remain silent
+    await expect(resultsRegion).toBeVisible();
+    await expect(resultsRegion).toHaveAttribute('aria-busy', 'false');
+    await expect(statusRegion).toHaveText('');
+
+    // Delay the next /api/etfs/xray request to observe aria-busy="true"
+    let releaseXray!: () => void;
+    const xrayGate = new Promise<void>((resolve) => {
+      releaseXray = resolve;
+    });
+    await page.route('**/api/etfs/xray', async (route) => {
+      await xrayGate;
+      await route.continue();
+    }, { times: 1 });
+
+    await xraySection.getByRole('button', { name: 'Equal 7-ETF' }).click();
+    await expect(resultsRegion).toHaveAttribute('aria-busy', 'true');
+    await expect(statusRegion).toHaveText('');
+
+    releaseXray();
+    await expect(resultsRegion).toHaveAttribute('aria-busy', 'false');
+    await expect(statusRegion).toHaveText('Portfolio X-Ray metrics updated');
+
+    // Switch to Korean locale and verify localized message
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(statusRegion).toHaveText('포트폴리오 X-Ray 지표가 업데이트되었습니다');
+  });
+});
+
+

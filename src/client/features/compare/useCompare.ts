@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { fetchJson } from '@/client/lib/api';
 import { useApiResource } from '@/client/lib/useApiResource';
@@ -44,6 +44,13 @@ export function useCompare() {
   const [query, setQuery] = useState('');
   const [searchHits, setSearchHits] = useState<SearchRow[]>([]);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const nextParams = new URLSearchParams();
@@ -90,7 +97,8 @@ export function useCompare() {
     try {
       void navigator.clipboard.writeText(window.location.href);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
     } catch {
       // clipboard unavailable
     }
