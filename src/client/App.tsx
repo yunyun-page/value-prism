@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { NotFoundPage } from './pages/NotFoundPage';
 import { ThemeProvider } from './lib/theme';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { AuthProvider } from './lib/auth';
@@ -30,6 +29,9 @@ const WirePage = lazy(() =>
 );
 const SyncStatusPage = lazy(() =>
   import('./features/sync/SyncStatusPage').then((m) => ({ default: m.SyncStatusPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
 
 function RouteFallback() {
