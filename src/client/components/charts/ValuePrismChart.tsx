@@ -20,6 +20,7 @@ import {
 } from 'lightweight-charts';
 import { useTheme, type ThemeMode } from '@/client/lib/theme';
 import { useI18n, type Locale } from '@/client/lib/i18n';
+import { ToggleChip } from '@/client/components/ui/ToggleChip';
 import { formatCurrencyValue, formatPct } from '@/shared/currency';
 import { normalizeBarsToPctReturn } from '@/shared/analytics';
 import type { ChartEventMarker, DailyBar, NormalizedReturnPoint, SmaPoint } from '@/shared/types';
@@ -697,32 +698,12 @@ export function ValuePrismChart({
             ))}
           </div>
 
-          <button
-            type="button"
-            aria-pressed={showSma20}
-            onClick={() => setShowSma20((v) => !v)}
-            className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
-            style={{
-              background: showSma20 ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
-              borderColor: showSma20 ? 'var(--accent-blue-border)' : 'var(--border-subtle)',
-              color: showSma20 ? 'var(--accent-blue)' : 'var(--ink-muted)',
-            }}
-          >
+          <ToggleChip pressed={showSma20} onToggle={() => setShowSma20((v) => !v)} tone="blue">
             SMA 20
-          </button>
-          <button
-            type="button"
-            aria-pressed={showSma50}
-            onClick={() => setShowSma50((v) => !v)}
-            className="px-2 py-0.5 rounded border text-[11px] font-mono-num font-semibold cursor-pointer"
-            style={{
-              background: showSma50 ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
-              borderColor: showSma50 ? 'var(--warning)' : 'var(--border-subtle)',
-              color: showSma50 ? 'var(--warning-ink)' : 'var(--ink-muted)',
-            }}
-          >
+          </ToggleChip>
+          <ToggleChip pressed={showSma50} onToggle={() => setShowSma50((v) => !v)} tone="warning">
             SMA 50
-          </button>
+          </ToggleChip>
         </>
       )}
 

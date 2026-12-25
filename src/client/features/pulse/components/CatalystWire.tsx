@@ -3,6 +3,7 @@ import { ExternalLink, Filter } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
+import { StatusBadge } from '@/client/components/ui/StatusBadge';
 import type { CatalystType, NewsEventCluster } from '@/shared/types';
 import { CATALYST_FILTERS } from '../pulse.constants';
 
@@ -73,15 +74,12 @@ export function CatalystWire({ filteredWire, catalystFilter, onCatalystFilterCha
                 >
                   {cluster.primaryTicker} · {cluster.countryCode}
                 </Link>
-                <span
-                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase"
-                  style={{
-                    background: cluster.fundamentalImpact === 'negative' ? 'var(--negative-soft)' : 'var(--positive-soft)',
-                    color: cluster.fundamentalImpact === 'negative' ? 'var(--negative-ink)' : 'var(--positive-ink)',
-                  }}
-                >
-                  {cluster.catalystType.replace('_', ' ')}
-                </span>
+                <StatusBadge
+                  tone={cluster.fundamentalImpact}
+                  label={cluster.catalystType.replace('_', ' ')}
+                  srLabel={t(`impact.${cluster.fundamentalImpact}`)}
+                  className="uppercase"
+                />
               </div>
               <AiProvenanceBadge provenance={cluster.aiProvenance} />
             </div>

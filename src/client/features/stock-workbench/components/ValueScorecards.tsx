@@ -1,5 +1,6 @@
-import { CheckCircle2, XCircle } from 'lucide-react';
+import { CheckCircle2, Star, XCircle } from 'lucide-react';
 import { StatusIcon } from '@/client/components/StatusIcon';
+import { StatusBadge } from '@/client/components/ui/StatusBadge';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple } from '@/shared/currency';
 import { PIOTROSKI_SIGNAL_ROWS } from '@/shared/piotroski';
@@ -35,16 +36,27 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
           ].map((m) => (
             <div
               key={m.label}
-              className="flex items-center justify-between py-2 px-3 rounded-lg"
+              className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 px-3 rounded-lg"
               style={{ background: 'var(--bg-surface-subtle)' }}
             >
               <span className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
                 {m.label}
               </span>
-              <div className="text-right font-mono-num">
-                <span className="font-bold mr-2" style={{ color: m.better ? 'var(--positive)' : 'var(--ink-primary)' }}>
+              <div className="inline-flex flex-wrap items-center justify-end gap-1.5 text-right font-mono-num">
+                <span className="font-bold" style={{ color: m.better ? 'var(--positive)' : 'var(--ink-primary)' }}>
                   {m.val}
                 </span>
+                {m.better && (
+                  <StatusBadge
+                    tone="positive"
+                    size="xs"
+                    icon={Star}
+                    iconClassName="w-2.5 h-2.5 fill-current shrink-0"
+                    label={t('scorecard.beat')}
+                    srLabel={t('scorecard.beatsSectorMedian', { metric: m.label })}
+                    className="uppercase tracking-wide font-sans"
+                  />
+                )}
                 <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   med {m.med}
                 </span>

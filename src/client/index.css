@@ -33,6 +33,8 @@
   --accent-blue-soft: #EEF6FF;
   --accent-blue-ink: #0B3D91;
   --accent-blue-border: #8CD7F2;
+  --accent-blue-active-soft: #CCE7FF;
+  --accent-blue-active-border: #0077A8;
 
   --accent-ai: #B01763;
   --accent-ai-vivid: #FF5CAE;
@@ -93,6 +95,8 @@
   --accent-blue-soft: rgba(0, 163, 217, 0.15);
   --accent-blue-ink: #92E3FF;
   --accent-blue-border: rgba(46, 196, 241, 0.42);
+  --accent-blue-active-soft: rgba(0, 163, 217, 0.24);
+  --accent-blue-active-border: #2EC4F1;
 
   --accent-ai: #FF75BC;
   --accent-ai-vivid: #FF5CAE;

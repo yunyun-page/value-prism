@@ -62,4 +62,35 @@ describe('theme contrast tokens and comparison chart palette', () => {
     expect(contrastRatio('#2563EB', '#0A1529')).toBeGreaterThanOrEqual(3);
     expect(contrastRatio('#2563EB', '#060D1C')).toBeGreaterThanOrEqual(3);
   });
+
+  it('separates light-mode active blue toggle tokens from --bg-surface-subtle with WCAG AA contrast', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/client/index.css'), 'utf8');
+
+    expect(css).toContain('--accent-blue-active-soft: #CCE7FF;');
+    expect(css).toContain('--accent-blue-active-border: #0077A8;');
+    expect(css).toContain('--accent-blue-active-soft: rgba(0, 163, 217, 0.24);');
+    expect(css).toContain('--accent-blue-active-border: #2EC4F1;');
+
+    // Light active blue ToggleChip: #0B3D91 text on #CCE7FF fill (>= 4.5:1)
+    expect(contrastRatio('#0B3D91', '#CCE7FF')).toBeGreaterThanOrEqual(4.5);
+    // Light active blue border #0077A8 against card surface #FFFFFF, subtle #EEF6FF, and active fill #CCE7FF (>= 3:1)
+    expect(contrastRatio('#0077A8', '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#0077A8', '#EEF6FF')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#0077A8', '#CCE7FF')).toBeGreaterThanOrEqual(3);
+
+    // Light active warning ToggleChip: #662C00 text on #FFF2E5 fill (>= 4.5:1) and #9B4500 border (>= 3:1)
+    expect(contrastRatio('#662C00', '#FFF2E5')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#9B4500', '#FFFFFF')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#9B4500', '#FFF2E5')).toBeGreaterThanOrEqual(3);
+
+    // Dark active borders against dark card surface #0A1529 (>= 3:1)
+    expect(contrastRatio('#2EC4F1', '#0A1529')).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio('#FBBF24', '#0A1529')).toBeGreaterThanOrEqual(3);
+
+    // StatusBadge semantic light-mode inks on soft surfaces (>= 4.5:1)
+    expect(contrastRatio('#004D30', '#E6F7EF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#80072B', '#FFECEF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#662C00', '#FFF2E5')).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#2B4268', '#EEF6FF')).toBeGreaterThanOrEqual(4.5);
+  });
 });

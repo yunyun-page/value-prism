@@ -357,6 +357,12 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
     'stock.radarAriaLabel': '5-axis factor percentile radar',
     'piotroski.pass': 'Pass',
     'piotroski.fail': 'Fail',
+    'impact.positive': 'Positive impact',
+    'impact.negative': 'Negative impact',
+    'impact.mixed': 'Mixed impact',
+    'impact.neutral': 'Neutral impact',
+    'scorecard.beat': 'Beat',
+    'scorecard.beatsSectorMedian': 'beats sector median for {metric}',
   },
   ko: {
     'nav.pulse': '펄스',
@@ -712,6 +718,12 @@ export const DICTIONARY: Record<Locale, Record<string, string>> = {
     'stock.radarAriaLabel': '5축 팩터 백분위 레이더 차트',
     'piotroski.pass': '충족',
     'piotroski.fail': '미충족',
+    'impact.positive': '긍정적 영향',
+    'impact.negative': '부정적 영향',
+    'impact.mixed': '혼합 영향',
+    'impact.neutral': '중립 영향',
+    'scorecard.beat': '우위',
+    'scorecard.beatsSectorMedian': '{metric} 섹터 중앙값 상회',
   },
 };
 
