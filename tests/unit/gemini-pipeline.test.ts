@@ -336,4 +336,118 @@ describe('Google Gemini pipeline with free-tier cascade routing', () => {
     ]);
     expect(sub.status).toBe('disabled_dry_run');
   });
+
+  it('serializes concurrent same-model attempts behind the per-model pacing mutex while overlapping outbound API calls', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const cache = new InMemoryCacheStore();
+      const intervalMs = modelPacingIntervalMs('gemini-4-hydrogen');
+      const startTimes: number[] = [];
+      let inFlight = 0;
+      let maxInFlight = 0;
+
+      const tasks = Array.from({ length: 4 }, (_, idx) =>
+        withModelCascade(
+          ['gemini-4-hydrogen'],
+          async () => {
+            startTimes.push(Date.now());
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            await new Promise<void>((resolve) => setTimeout(resolve, 20_000));
+            inFlight -= 1;
+            return `ok-${idx}`;
+          },
+          { cache },
+        ),
+      );
+
+      const allPromise = Promise.all(tasks);
+      await vi.runAllTimersAsync();
+      const results = await allPromise;
+
+      expect(results.map((r) => r.result)).toEqual(['ok-0', 'ok-1', 'ok-2', 'ok-3']);
+      expect(startTimes).toHaveLength(4);
+      for (let i = 1; i < startTimes.length; i += 1) {
+        expect(startTimes[i] - startTimes[i - 1]).toBeGreaterThanOrEqual(intervalMs);
+      }
+      // Mutex must be released before awaiting the outbound API call so 20s calls overlap.
+      expect(maxInFlight).toBeGreaterThanOrEqual(2);
+      expect(await cache.get(modelUsageKey('gemini-4-hydrogen'))).toBe('4');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('overlaps concurrent calls targeting independent models without blocking one another', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const cache = new InMemoryCacheStore();
+      const activeModels = new Set<string>();
+      let maxSimultaneousModels = 0;
+      const startTimes: Record<string, number> = {};
+
+      const models = ['gemini-decision-1', 'gemini-3.5-flash-lite', 'gemini-embedding-2'] as const;
+      const tasks = models.map((model) =>
+        withModelCascade(
+          [model],
+          async (m) => {
+            startTimes[m] = Date.now();
+            activeModels.add(m);
+            maxSimultaneousModels = Math.max(maxSimultaneousModels, activeModels.size);
+            await new Promise<void>((resolve) => setTimeout(resolve, 10_000));
+            activeModels.delete(m);
+            return m;
+          },
+          { cache },
+        ),
+      );
+
+      const allPromise = Promise.all(tasks);
+      await vi.runAllTimersAsync();
+      await allPromise;
+
+      expect(maxSimultaneousModels).toBe(3);
+      expect(startTimes['gemini-decision-1']).toBe(startTimes['gemini-3.5-flash-lite']);
+      expect(startTimes['gemini-3.5-flash-lite']).toBe(startTimes['gemini-embedding-2']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('pins exhausted model immediately under concurrency so waiting callers cascade cleanly', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const cache = new InMemoryCacheStore();
+      const hydrogenCalls: number[] = [];
+      const flash38Calls: number[] = [];
+
+      const tasks = Array.from({ length: 3 }, (_, idx) =>
+        withModelCascade(
+          ADVANCED_MODEL_CHAIN,
+          async (model) => {
+            if (model === 'gemini-4-hydrogen') {
+              hydrogenCalls.push(idx);
+              throw quotaError();
+            }
+            flash38Calls.push(idx);
+            return `ok:${model}:${idx}`;
+          },
+          { cache },
+        ),
+      );
+
+      const allPromise = Promise.all(tasks);
+      await vi.runAllTimersAsync();
+      const results = await allPromise;
+
+      expect(results.every((r) => r.modelUsed === 'gemini-3.8-flash')).toBe(true);
+      // Only the first caller hits hydrogen before it is pinned exhausted in memory + KV.
+      expect(hydrogenCalls).toHaveLength(1);
+      expect(flash38Calls).toHaveLength(3);
+      expect(await cache.get(modelUsageKey('gemini-4-hydrogen'))).toBe(String(MODEL_RATE_LIMITS['gemini-4-hydrogen'].rpd));
+      expect(await cache.get(modelUsageKey('gemini-3.8-flash'))).toBe('3');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

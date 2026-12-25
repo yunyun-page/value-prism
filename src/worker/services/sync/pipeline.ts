@@ -40,7 +40,13 @@ import {
   US_ANCHOR_ETF_NPORT_SPECS,
 } from '@/worker/services/universe/secNportAdapter';
 import { resolveOpenFigiBatch } from '@/worker/services/universe/openFigiResolver';
-import { createGeminiClients, getGeminiMode, isGeminiEnabled, type GeminiClients } from '@/worker/services/gemini/client';
+import {
+  createGeminiClients,
+  getGeminiMode,
+  isGeminiEnabled,
+  withGeminiKvBatch,
+  type GeminiClients,
+} from '@/worker/services/gemini/client';
 import { evaluateNewsMateriality } from '@/worker/services/gemini/gate';
 import { triageNewsItem } from '@/worker/services/gemini/triage';
 import { clusterNewsEvents, embedText } from '@/worker/services/gemini/embeddings';
@@ -69,12 +75,17 @@ export interface SyncPipelineEnv {
   ENVIRONMENT?: string;
 }
 
+export const DEFAULT_NEWS_GEMINI_CONCURRENCY = 4;
+export const DEFAULT_VALUE_TRAP_CONCURRENCY = 3;
+
 export interface SyncPipelineOptions {
   env: SyncPipelineEnv;
   triggerSource: 'cron' | 'manual_api' | 'github_actions';
   stages?: SyncStage[];
   maxReportsRefresh?: number;
   maxQuoteCredits?: number;
+  newsGeminiConcurrency?: number;
+  valueTrapConcurrency?: number;
   fetchImpl?: typeof fetch;
   geminiClients?: GeminiClients | null;
   cacheOverride?: CacheStore;
@@ -82,6 +93,28 @@ export interface SyncPipelineOptions {
   syntheticHoldingsCsvByEtf?: Record<string, string>;
   enableLiveEtfCsvFetch?: boolean;
   updateExistingOnly?: boolean;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const limit = Math.max(1, Math.min(Math.floor(concurrency), items.length));
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  const workers = Array.from({ length: limit }, async () => {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await worker(items[currentIndex], currentIndex);
+    }
+  });
+
+  await Promise.all(workers);
+  return results;
 }
 
 function mapEdinetDocCodeToCatalyst(docCode: string): RegulatoryFiling['catalystTag'] {
@@ -935,6 +968,13 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         const existingClusterIds = new Set((await repo.getNewsClusters()).map((c) => c.id));
         let duplicatesSkipped = 0;
 
+        interface EligibleNewsArticle {
+          article: MarketauxSanitizedItem;
+          sec: (typeof securities)[number];
+          ticker: string;
+        }
+        const eligibleArticles: EligibleNewsArticle[] = [];
+
         for (const article of rawArticles) {
           if (existingClusterIds.has(`news-sync-${article.externalId}`)) {
             duplicatesSkipped += 1;
@@ -956,38 +996,51 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
             allowlistRejected += 1;
             continue;
           }
+          eligibleArticles.push({ article, sec: target.sec, ticker: target.ticker });
+        }
 
-          // Tier 0: gemini-decision-1 materiality gate (0 output tokens)
-          const gate = await evaluateNewsMateriality(`${article.title}\n${article.shortSnippet}`, clients, cache);
-          if (!gate.isFundamentalCatalyst) {
+        const newsConcurrency = options.newsGeminiConcurrency ?? DEFAULT_NEWS_GEMINI_CONCURRENCY;
+        const processedCandidates = await withGeminiKvBatch(cache, () =>
+          mapWithConcurrency(eligibleArticles, newsConcurrency, async ({ article, sec, ticker }): Promise<TriagedCandidate | null> => {
+            // Tier 0: gemini-decision-1 materiality gate (0 output tokens)
+            const gate = await evaluateNewsMateriality(`${article.title}\n${article.shortSnippet}`, clients, cache);
+            if (!gate.isFundamentalCatalyst) {
+              return null;
+            }
+
+            // Tier 1: gemini-3.5-flash-lite structured triage & translation
+            const { triage, provenance } = await triageNewsItem(
+              {
+                id: article.externalId,
+                headline: article.title,
+                shortSnippet: article.shortSnippet,
+                language: article.language,
+                canonicalUrl: article.canonicalUrl,
+              },
+              clients,
+              cache,
+            );
+
+            // Tier 4: gemini-embedding-2 semantic vector
+            const embedding = await embedText(`${triage.englishHeadline} ${triage.aiSummaryBullets.join(' ')}`, clients, cache);
+            return {
+              article,
+              sec,
+              ticker,
+              triage,
+              provenance,
+              embedding,
+              publishedAtMs: Date.parse(article.publishedAt) || Date.now(),
+            };
+          }),
+        );
+
+        for (const candidate of processedCandidates) {
+          if (candidate === null) {
             newsGatedOut += 1;
-            continue;
+          } else {
+            triaged.push(candidate);
           }
-
-          // Tier 1: gemini-3.5-flash-lite structured triage & translation
-          const { triage, provenance } = await triageNewsItem(
-            {
-              id: article.externalId,
-              headline: article.title,
-              shortSnippet: article.shortSnippet,
-              language: article.language,
-              canonicalUrl: article.canonicalUrl,
-            },
-            clients,
-            cache,
-          );
-
-          // Tier 4: gemini-embedding-2 semantic vector
-          const embedding = await embedText(`${triage.englishHeadline} ${triage.aiSummaryBullets.join(' ')}`, clients, cache);
-          triaged.push({
-            article,
-            sec: target.sec,
-            ticker: target.ticker,
-            triage,
-            provenance,
-            embedding,
-            publishedAtMs: Date.parse(article.publishedAt) || Date.now(),
-          });
         }
 
         // Deduplicate within 48h rolling window (cosine >= 0.86)
@@ -1073,13 +1126,16 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         .sort((a, b) => a.piotroskiFScore - b.piotroskiFScore || b.etfOverlapCount - a.etfOverlapCount)
         .slice(0, limit);
 
-      for (const sec of prioritized) {
-        const urls = filings.filter((f) => f.securityId === sec.id).map((f) => f.sourceUrl);
-        const fallbackUrls = urls.length > 0 ? urls : [`https://www.sec.gov/edgar/search/#/q=${encodeURIComponent(sec.name)}`];
-        const report = await analyzeValueTrap(sec, fallbackUrls, clients, cache);
-        await repo.upsertValueTrapReport(report);
-        reportsRefreshed += 1;
-      }
+      const valueTrapConcurrency = options.valueTrapConcurrency ?? DEFAULT_VALUE_TRAP_CONCURRENCY;
+      await withGeminiKvBatch(cache, () =>
+        mapWithConcurrency(prioritized, valueTrapConcurrency, async (sec) => {
+          const urls = filings.filter((f) => f.securityId === sec.id).map((f) => f.sourceUrl);
+          const fallbackUrls = urls.length > 0 ? urls : [`https://www.sec.gov/edgar/search/#/q=${encodeURIComponent(sec.name)}`];
+          const report = await analyzeValueTrap(sec, fallbackUrls, clients, cache);
+          await repo.upsertValueTrapReport(report);
+          reportsRefreshed += 1;
+        }),
+      );
 
       stepSummary.push({
         stage: 'value_trap_refresh',
@@ -1104,7 +1160,7 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
     const t0 = Date.now();
     try {
       const etfs = await repo.getAnchorEtfs();
-      const briefing = await generateDailyRotationBriefing(etfs, clients, cache);
+      const briefing = await withGeminiKvBatch(cache, () => generateDailyRotationBriefing(etfs, clients, cache));
       await repo.upsertDailyBriefing({ ...briefing, id: 'brief-global-rotation' });
       briefingsUpdated = 1;
       stepSummary.push({

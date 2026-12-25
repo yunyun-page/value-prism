@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ValuePrismRepository } from '@/worker/db/repository';
 import { SEED_HOLDINGS, SEED_LISTINGS, SEED_SECURITIES } from '@/worker/db/seedData';
-import { InMemoryCacheStore } from '@/worker/lib/cache';
+import { InMemoryCacheStore, type CacheStore } from '@/worker/lib/cache';
+import {
+  modelPacingIntervalMs,
+  modelPacingKey,
+  modelUsageKey,
+  readModelUsageSummary,
+  type GeminiClients,
+} from '@/worker/services/gemini/client';
+import type { MarketauxSanitizedItem } from '@/worker/services/news/marketauxAdapter';
 import { runDailyUniverseSync } from '@/worker/services/sync/pipeline';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 
@@ -861,5 +869,422 @@ describe('Deferred overlap and FTS rebuilds in etf_holdings stage', () => {
     expect(stats.overlapUpdateStmtCount).toBe(1);
     expect(stats.ftsRebuildCount).toBe(0);
     expect(mock.securities.get(targetSec.id)!.etf_overlap_count).toBe(initialEtfs.size + 1);
+  });
+});
+
+class CountingCacheStore implements CacheStore {
+  readonly inner = new InMemoryCacheStore();
+  readonly getsByKey = new Map<string, number>();
+  readonly putsByKey = new Map<string, number>();
+  readonly incrementsByKey = new Map<string, number>();
+
+  async get(key: string): Promise<string | null> {
+    this.getsByKey.set(key, (this.getsByKey.get(key) ?? 0) + 1);
+    return this.inner.get(key);
+  }
+
+  async put(key: string, value: string, ttlSeconds?: number): Promise<void> {
+    this.putsByKey.set(key, (this.putsByKey.get(key) ?? 0) + 1);
+    return this.inner.put(key, value, ttlSeconds);
+  }
+
+  async increment(key: string, ttlSeconds?: number): Promise<number> {
+    this.incrementsByKey.set(key, (this.incrementsByKey.get(key) ?? 0) + 1);
+    return this.inner.increment(key, ttlSeconds);
+  }
+
+  async deleteByPrefix(prefix: string): Promise<void> {
+    return this.inner.deleteByPrefix(prefix);
+  }
+
+  totalOpsForKey(key: string): number {
+    return (this.getsByKey.get(key) ?? 0) + (this.putsByKey.get(key) ?? 0) + (this.incrementsByKey.get(key) ?? 0);
+  }
+}
+
+function makeSyntheticArticles(count: number): MarketauxSanitizedItem[] {
+  const baseMs = Date.parse('2026-12-24T06:00:00.000Z');
+  return Array.from({ length: count }, (_, idx) => ({
+    externalId: `bench-art-${idx + 1}`,
+    title: `Shell announces $${idx + 1}B share buyback tranche ${idx + 1}`,
+    shortSnippet: `Shell plc commenced tranche ${idx + 1} buyback supported by free cash flow.`,
+    canonicalUrl: `https://example.com/shell-buyback-${idx + 1}`,
+    sourceDomain: 'example.com',
+    language: 'en',
+    publishedAt: new Date(baseMs + idx * 60_000).toISOString(),
+    symbols: ['SHEL'],
+  }));
+}
+
+function createTimedMockGeminiClients(latencies: {
+  gateMs: number;
+  triageMs: number;
+  embedMs: number;
+  valueTrapMs?: number;
+}) {
+  const activeCalls = new Set<string>();
+  const activeModels = new Set<string>();
+  let callSeq = 0;
+  let maxConcurrentCalls = 0;
+  let maxDistinctModelsInFlight = 0;
+  const startTimesByModel = new Map<string, number[]>();
+
+  const track = async <T>(model: string, delayMs: number, produce: () => T): Promise<T> => {
+    const id = `${model}#${++callSeq}`;
+    const times = startTimesByModel.get(model) ?? [];
+    times.push(Date.now());
+    startTimesByModel.set(model, times);
+
+    activeCalls.add(id);
+    activeModels.add(model);
+    maxConcurrentCalls = Math.max(maxConcurrentCalls, activeCalls.size);
+    maxDistinctModelsInFlight = Math.max(maxDistinctModelsInFlight, activeModels.size);
+    try {
+      if (delayMs > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+      }
+      return produce();
+    } finally {
+      activeCalls.delete(id);
+      if (!Array.from(activeCalls).some((k) => k.startsWith(`${model}#`))) {
+        activeModels.delete(model);
+      }
+    }
+  };
+
+  let embedCounter = 0;
+  const clients = {
+    isLive: true,
+    v1beta: {
+      decisions: {
+        create: vi.fn(async ({ model, input }: { model: string; input: string }) =>
+          track(model, latencies.gateMs, () => {
+            const isNoise = input.toLowerCase().includes('quiet midday');
+            return {
+              answers: {
+                is_fundamental_catalyst: { type: 'noul', noul: isNoise ? 0.12 : 0.92, confidence: 0.95 },
+                catalyst_priority: { type: 'choice', choice: isNoise ? 'noise_price_chatter' : 'high' },
+              },
+            };
+          }),
+        ),
+      },
+    } as unknown as GeminiClients['v1beta'],
+    v1: {
+      interactions: {
+        create: vi.fn(async ({ model, input }: { model: string; input: string }) => {
+          const isValueTrap = input.includes('Value Thesis vs. Value Trap');
+          const delayMs = isValueTrap ? (latencies.valueTrapMs ?? 20_000) : latencies.triageMs;
+          return track(model, delayMs, () => {
+            if (isValueTrap) {
+              return {
+                output_text: JSON.stringify({
+                  thesisStatus: 'intact',
+                  bullCaseSummary: 'Cash flow covers capital returns.',
+                  bearCaseAndTrapRisks: ['Macro sensitivity'],
+                  capitalAllocationScore: 'strong',
+                  keyCatalystsNext12m: ['Buyback execution'],
+                  missingContextFlags: [],
+                  citations: [],
+                }),
+              };
+            }
+            const match = input.match(/Headline:\s*(.+)/);
+            const headline = match ? match[1].trim() : 'Catalyst update';
+            return {
+              output_text: JSON.stringify({
+                englishHeadline: headline.slice(0, 110),
+                catalystType: 'buyback',
+                sentimentScore: 0.65,
+                fundamentalImpact: 'positive',
+                aiSummaryBullets: [`Original synthesis for ${headline.slice(0, 40)}.`],
+                valueFactorAffected: 'shareholder_yield',
+              }),
+            };
+          });
+        }),
+      },
+      models: {
+        embedContent: vi.fn(async ({ model }: { model: string }) =>
+          track(model, latencies.embedMs, () => {
+            // Distinct orthogonal-ish vectors so each benchmark article forms its own cluster.
+            const idx = embedCounter++;
+            const vec = new Array<number>(16).fill(0);
+            vec[idx % 16] = 1;
+            return { embeddings: [{ values: vec }] };
+          }),
+        ),
+      },
+    } as unknown as GeminiClients['v1'],
+  } as GeminiClients;
+
+  return {
+    clients,
+    getMetrics: () => ({
+      maxConcurrentCalls,
+      maxDistinctModelsInFlight,
+      startTimesByModel,
+    }),
+  };
+}
+
+describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', () => {
+  it('cuts Stage 4 wall-clock latency by >60% on 15 articles while overlapping independent Gemini models', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const articles = makeSyntheticArticles(15);
+
+      // Baseline serial execution (concurrency = 1)
+      const serialMock = createTimedMockGeminiClients({ gateMs: 10_000, triageMs: 10_000, embedMs: 10_000 });
+      const serialStart = Date.now();
+      const serialPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        newsGeminiConcurrency: 1,
+        geminiClients: serialMock.clients,
+        cacheOverride: new InMemoryCacheStore(),
+        syntheticNewsBatch: articles,
+      });
+      await vi.runAllTimersAsync();
+      const serialRecord = await serialPromise;
+      const serialElapsedMs = Date.now() - serialStart;
+
+      // Default bounded concurrency (concurrency = 4)
+      const concurrentMock = createTimedMockGeminiClients({ gateMs: 10_000, triageMs: 10_000, embedMs: 10_000 });
+      const concurrentStart = Date.now();
+      const concurrentPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        geminiClients: concurrentMock.clients,
+        cacheOverride: new InMemoryCacheStore(),
+        syntheticNewsBatch: articles,
+      });
+      await vi.runAllTimersAsync();
+      const concurrentRecord = await concurrentPromise;
+      const concurrentElapsedMs = Date.now() - concurrentStart;
+
+      const metrics = concurrentMock.getMetrics();
+      expect(serialRecord.status).toBe('completed');
+      expect(concurrentRecord.status).toBe('completed');
+      expect(concurrentRecord.newsClustersUpserted).toBe(15);
+      expect(concurrentRecord.newsGatedOut).toBe(serialRecord.newsGatedOut);
+      // Fails if Stage 4 reverts to serial dispatch
+      expect(metrics.maxConcurrentCalls).toBeGreaterThanOrEqual(2);
+      expect(metrics.maxDistinctModelsInFlight).toBeGreaterThanOrEqual(2);
+      // >60% wall-clock reduction vs sequential execution
+      expect(concurrentElapsedMs).toBeLessThanOrEqual(serialElapsedMs * 0.4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves deterministic ordering, newsGatedOut counts, and cluster representatives in Stage 4', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const mixedBatch: MarketauxSanitizedItem[] = [
+        {
+          externalId: 'ord-1',
+          title: 'Shell announces $3.5B buyback programme',
+          shortSnippet: 'Shell plc buyback update.',
+          canonicalUrl: 'https://example.com/ord-1',
+          sourceDomain: 'example.com',
+          language: 'en',
+          publishedAt: '2026-12-24T05:00:00.000Z',
+          symbols: ['SHEL'],
+        },
+        {
+          externalId: 'ord-noise',
+          title: 'Micron shares tick up 0.2% in quiet midday trading',
+          shortSnippet: 'Routine quiet midday chatter.',
+          canonicalUrl: 'https://example.com/ord-noise',
+          sourceDomain: 'example.com',
+          language: 'en',
+          publishedAt: '2026-12-24T05:01:00.000Z',
+          symbols: ['MU'],
+        },
+        {
+          externalId: 'ord-2',
+          title: 'Shell announces $3.5B buyback programme',
+          shortSnippet: 'Shell plc buyback update.',
+          canonicalUrl: 'https://example.org/ord-2',
+          sourceDomain: 'example.org',
+          language: 'en',
+          publishedAt: '2026-12-24T05:00:00.000Z', // same timestamp as ord-1 to test tie-break ordering
+          symbols: ['SHEL'],
+        },
+        {
+          externalId: 'ord-reject',
+          title: 'Non-allowlisted equity buyback',
+          shortSnippet: 'Outside developed universe.',
+          canonicalUrl: 'https://example.com/ord-reject',
+          sourceDomain: 'example.com',
+          language: 'en',
+          publishedAt: '2026-12-24T05:02:00.000Z',
+          symbols: ['BABA'],
+        },
+      ];
+
+      // Make ord-1 slower than ord-2 so out-of-order completion would corrupt order if not preserved.
+      const makeClients = () =>
+        ({
+          isLive: true,
+          v1beta: {
+            decisions: {
+              create: vi.fn(async ({ input }: { input: string }) => {
+                const isNoise = input.toLowerCase().includes('quiet midday');
+                return {
+                  answers: {
+                    is_fundamental_catalyst: { type: 'noul', noul: isNoise ? 0.1 : 0.92, confidence: 0.95 },
+                    catalyst_priority: { type: 'choice', choice: isNoise ? 'noise_price_chatter' : 'high' },
+                  },
+                };
+              }),
+            },
+          } as unknown as GeminiClients['v1beta'],
+          v1: {
+            interactions: {
+              create: vi.fn(async ({ input }: { input: string }) => {
+                const delay = input.includes('ord-1') ? 5_000 : 100;
+                await new Promise<void>((resolve) => setTimeout(resolve, delay));
+                return {
+                  output_text: JSON.stringify({
+                    englishHeadline: 'Shell announces $3.5B buyback programme',
+                    catalystType: 'buyback',
+                    sentimentScore: 0.7,
+                    fundamentalImpact: 'positive',
+                    aiSummaryBullets: ['Shell commenced $3.5B buyback.'],
+                    valueFactorAffected: 'shareholder_yield',
+                  }),
+                };
+              }),
+            },
+            models: {
+              embedContent: vi.fn(async () => ({ embeddings: [{ values: [1, 0, 0, 0] }] })),
+            },
+          } as unknown as GeminiClients['v1'],
+        }) as GeminiClients;
+
+      const runPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        geminiClients: makeClients(),
+        cacheOverride: new InMemoryCacheStore(),
+        syntheticNewsBatch: mixedBatch,
+      });
+      await vi.runAllTimersAsync();
+      const record = await runPromise;
+
+      expect(record.status).toBe('completed');
+      expect(record.newsIngested).toBe(4);
+      expect(record.allowlistRejected).toBe(1);
+      expect(record.newsGatedOut).toBe(1);
+      expect(record.newsClustersUpserted).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('completes Stage 5 for 3 securities in ~1 model latency + 2 pacing intervals instead of 3 sequential latencies', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const latencyMs = 20_000;
+      const pacingMs = modelPacingIntervalMs('gemini-4-hydrogen');
+      const mock = createTimedMockGeminiClients({
+        gateMs: 0,
+        triageMs: 0,
+        embedMs: 0,
+        valueTrapMs: latencyMs,
+      });
+      const cache = new InMemoryCacheStore();
+
+      const start = Date.now();
+      const runPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['value_trap_refresh'],
+        maxReportsRefresh: 3,
+        geminiClients: mock.clients,
+        cacheOverride: cache,
+      });
+      await vi.runAllTimersAsync();
+      const record = await runPromise;
+      const elapsedMs = Date.now() - start;
+
+      const metrics = mock.getMetrics();
+      const hydrogenStarts = metrics.startTimesByModel.get('gemini-4-hydrogen') ?? [];
+
+      expect(record.status).toBe('completed');
+      expect(record.reportsRefreshed).toBe(3);
+      // Fails if Stage 5 reverts to serial dispatch
+      expect(metrics.maxConcurrentCalls).toBeGreaterThanOrEqual(2);
+      // Every pair of hydrogen calls must respect MODEL_RATE_LIMITS spacing (13.2s)
+      expect(hydrogenStarts).toHaveLength(3);
+      for (let i = 1; i < hydrogenStarts.length; i += 1) {
+        expect(hydrogenStarts[i] - hydrogenStarts[i - 1]).toBeGreaterThanOrEqual(pacingMs);
+      }
+      // Roughly 1 model latency (20s) + 2 pacing intervals (26.4s) = 46.4s vs 60s sequential
+      const expectedMs = latencyMs + 2 * pacingMs;
+      expect(elapsedMs).toBeGreaterThanOrEqual(expectedMs);
+      expect(elapsedMs).toBeLessThan(3 * latencyMs);
+
+      // Usage counter flushed at end of Stage 5
+      const summary = await readModelUsageSummary(cache, ['gemini-4-hydrogen']);
+      expect(summary[0].usedToday).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('batches KV operations across 15 triaged articles (45 Gemini calls) to 1 hydration read + 1 flush write per key', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const countingCache = new CountingCacheStore();
+      const mock = createTimedMockGeminiClients({ gateMs: 50, triageMs: 50, embedMs: 50 });
+      const articles = makeSyntheticArticles(15);
+
+      const runPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        geminiClients: mock.clients,
+        cacheOverride: countingCache,
+        syntheticNewsBatch: articles,
+      });
+      await vi.runAllTimersAsync();
+      const record = await runPromise;
+
+      expect(record.status).toBe('completed');
+      expect(record.newsClustersUpserted).toBe(15);
+
+      // Zero KV increments (was 45 sequential GET+PUT pairs = 90 ops)
+      expect(countingCache.incrementsByKey.size).toBe(0);
+
+      const activeModels = ['gemini-decision-1', 'gemini-3.5-flash-lite', 'gemini-embedding-2'] as const;
+      for (const model of activeModels) {
+        const usageKey = modelUsageKey(model);
+        const pacingKey = modelPacingKey(model);
+
+        // At most 2 KV ops (1 hydration read + 1 flush write) for each usage counter
+        expect(countingCache.getsByKey.get(usageKey)).toBe(1);
+        expect(countingCache.putsByKey.get(usageKey)).toBe(1);
+        expect(countingCache.totalOpsForKey(usageKey)).toBe(2);
+
+        // At most 2 KV ops (1 hydration read + 1 flush write) for each pacing slot
+        expect(countingCache.getsByKey.get(pacingKey)).toBe(1);
+        expect(countingCache.putsByKey.get(pacingKey)).toBe(1);
+        expect(countingCache.totalOpsForKey(pacingKey)).toBe(2);
+      }
+
+      // Flushed usage summary accurately reflects all 15 calls per active model
+      const summary = await readModelUsageSummary(countingCache.inner, [...activeModels]);
+      for (const row of summary) {
+        expect(row.usedToday).toBe(15);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
