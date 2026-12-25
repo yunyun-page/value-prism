@@ -38,7 +38,7 @@ export function SyncSourceCard({ source, nowTick }: SyncSourceCardProps) {
             </span>
             {source.stage && (
               <span className="font-mono-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                stage: {source.stage}
+                {t('sync.stageLabel', { stage: source.stage })}
               </span>
             )}
           </div>

@@ -49,8 +49,8 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
     value: cnt,
     label: cnt === 0 ? t('common.all') : `≥ ${cnt}`,
   }));
-  const regionOptions = REGIONS.map((reg) => ({ value: reg, label: reg }));
-  const sectorOptions = GICS_SECTORS.map((sec) => ({ value: sec, label: sec }));
+  const regionOptions = REGIONS.map((reg) => ({ value: reg, label: t(`region.${reg}`) }));
+  const sectorOptions = GICS_SECTORS.map((sec) => ({ value: sec, label: t(`sector.${sec}`) }));
   const countryOptions = COUNTRIES.map((c) => ({ value: c, label: c }));
   const etfOptions = ANCHOR_ETFS.map((e) => ({ value: e, label: e }));
   const styleOptions = VALUE_STYLES.map((st) => ({ value: st.id, label: t(st.labelKey) }));
@@ -77,7 +77,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
               color: 'var(--ink-primary)',
             }}
           >
-            {preset.label}
+            {t(preset.labelKey)}
           </button>
         ))}
       </div>
@@ -157,7 +157,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             aria-invalid={error !== null && maxPb.trim() !== '' && !Number.isFinite(Number(maxPb)) ? true : undefined}
             value={maxPb}
             onChange={(e) => setMaxPb(e.target.value)}
-            placeholder="e.g., 1.5"
+            placeholder={t('screener.pbPlaceholder')}
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
           />
@@ -174,7 +174,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             aria-invalid={error !== null && minFcfYield.trim() !== '' && !Number.isFinite(Number(minFcfYield)) ? true : undefined}
             value={minFcfYield}
             onChange={(e) => setMinFcfYield(e.target.value)}
-            placeholder="e.g., 5.0"
+            placeholder={t('screener.fcfPlaceholder')}
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
           />
@@ -191,7 +191,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             aria-invalid={error !== null && minShareholderYield.trim() !== '' && !Number.isFinite(Number(minShareholderYield)) ? true : undefined}
             value={minShareholderYield}
             onChange={(e) => setMinShareholderYield(e.target.value)}
-            placeholder="e.g., 6.0"
+            placeholder={t('screener.shPlaceholder')}
             className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
           />

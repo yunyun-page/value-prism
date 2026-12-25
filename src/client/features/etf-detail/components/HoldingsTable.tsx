@@ -47,10 +47,10 @@ export function HoldingsTable({ ticker, holdings }: HoldingsTableProps) {
           >
             <DataTableColumnHeader className="py-2 px-4 font-semibold">{t('etfDetail.thSecurity')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2 px-3 font-semibold text-right whitespace-nowrap">{t('etfDetail.thWeight')}</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2 px-3 font-semibold text-right whitespace-nowrap">Fwd P/E</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2 px-3 font-semibold text-right whitespace-nowrap">{t('pulse.metricFwdPe')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2 px-3 font-semibold text-right whitespace-nowrap">P/B</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2 px-3 font-semibold text-right whitespace-nowrap">{t('etfDetail.thYield')}</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2 px-3 font-semibold text-center whitespace-nowrap">F-Score</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2 px-3 font-semibold text-center whitespace-nowrap">{t('pulse.metricFScore')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2 px-3 font-semibold text-center whitespace-nowrap">{t('etfDetail.thOverlap')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2 px-4 font-semibold whitespace-nowrap">{t('thesis.aiThesis')}</DataTableColumnHeader>
           </DataTableRow>

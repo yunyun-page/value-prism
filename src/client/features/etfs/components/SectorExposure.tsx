@@ -1,4 +1,4 @@
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import type { EtfsResponse } from '../etf.types';
 
 interface SectorExposureProps {
@@ -25,12 +25,15 @@ export function SectorExposure({ sectorBreakdownByEtf }: SectorExposureProps) {
           return (
             <div key={ticker} className="rounded-lg border p-4 space-y-2.5" style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}>
               <div className="font-mono-num font-bold text-sm" style={{ color: 'var(--accent-blue)' }}>
-                {ticker} Top Sectors
+                {t('etfs.topSectors', { ticker })}
               </div>
-              {sectors.slice(0, 4).map((s) => (
+              {sectors.slice(0, 4).map((s) => {
+                const sectorKey = `sector.${s.sector}`;
+                const sectorLabel = isTranslationKey(sectorKey) ? t(sectorKey) : s.sector;
+                return (
                 <div key={s.sector} className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span style={{ color: 'var(--ink-secondary)' }}>{s.sector}</span>
+                    <span style={{ color: 'var(--ink-secondary)' }}>{sectorLabel}</span>
                     <span className="font-mono-num font-semibold">{s.weightPct}%</span>
                   </div>
                   <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
@@ -43,7 +46,8 @@ export function SectorExposure({ sectorBreakdownByEtf }: SectorExposureProps) {
                     />
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           );
         })}

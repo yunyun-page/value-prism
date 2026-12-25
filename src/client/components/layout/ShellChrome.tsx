@@ -169,7 +169,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
     borderColor: 'var(--border-default)',
     color: 'var(--ink-secondary)',
   } as const;
-  const tierTitle = 'Cycle demo session tier: Guest → Free (5/day) → Pro (50/day)';
+  const tierTitle = t('shell.tierTitle');
 
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

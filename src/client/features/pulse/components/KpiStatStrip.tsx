@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { formatPct } from '@/shared/currency';
 import type { AnchorEtf, PulseTreemapSecurity } from '@/shared/types';
 
@@ -120,9 +120,10 @@ export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: 
               style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}
             >
               <span className="truncate">
-                {t(`sector.${leader.row.gicsSector}`) === `sector.${leader.row.gicsSector}`
-                  ? leader.row.gicsSector
-                  : t(`sector.${leader.row.gicsSector}`)}
+                {(() => {
+                  const key = `sector.${leader.row.gicsSector}`;
+                  return isTranslationKey(key) ? t(key) : leader.row.gicsSector;
+                })()}
               </span>
               <span className="font-mono-num shrink-0 whitespace-nowrap">
                 P/E {leader.row.fwdPe.toFixed(1)}x · F{leader.row.piotroskiFScore}/9

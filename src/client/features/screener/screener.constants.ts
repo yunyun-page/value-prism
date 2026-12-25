@@ -1,3 +1,4 @@
+import type { TranslationKey } from '@/client/lib/i18n';
 import { ALLOWED_COUNTRY_CODES } from '@/shared/allowlist';
 import type { RegionGroup, ValueStyleTag } from '@/shared/types';
 import type { ScreenerPreset } from './screener.types';
@@ -17,8 +18,8 @@ export const GICS_SECTORS = [
   'Materials',
   'Communication Services',
   'Utilities',
-];
-export const VALUE_STYLES: Array<{ id: ValueStyleTag; labelKey: string }> = [
+] as const;
+export const VALUE_STYLES: Array<{ id: ValueStyleTag; labelKey: TranslationKey }> = [
   { id: 'sector_relative_value', labelKey: 'style.sectorRelative' },
   { id: 'deep_absolute_value', labelKey: 'style.deepValue' },
   { id: 'small_cap_value', labelKey: 'style.smallCap' },
@@ -27,10 +28,10 @@ export const VALUE_STYLES: Array<{ id: ValueStyleTag; labelKey: string }> = [
 ];
 
 export const VALUE_PRESETS: ScreenerPreset[] = [
-  { id: 'deep-quality', label: 'Deep Value Quality (P/E≤11 · F≥7)', apply: { maxFwdPe: '11', minFScore: 7 } },
-  { id: 'high-yield', label: 'High Shareholder Yield (≥6%)', apply: { minShareholderYield: '6' } },
-  { id: 'consensus', label: 'Consensus Global (≥3 ETFs)', apply: { minOverlap: 3 } },
-  { id: 'japan-gov', label: 'Japan Governance Value', apply: { countries: ['JP'], minFScore: 6 } },
-  { id: 'small-cap', label: 'Small-Cap Value (AVDV)', apply: { etfs: ['AVDV'] } },
-  { id: 'low-pb', label: 'Low P/B (≤1.2x · F≥6)', apply: { maxPb: '1.2', minFScore: 6 } },
+  { id: 'deep-quality', labelKey: 'screener.preset.deepQuality', apply: { maxFwdPe: '11', minFScore: 7 } },
+  { id: 'high-yield', labelKey: 'screener.preset.highYield', apply: { minShareholderYield: '6' } },
+  { id: 'consensus', labelKey: 'screener.preset.consensus', apply: { minOverlap: 3 } },
+  { id: 'japan-gov', labelKey: 'screener.preset.japanGov', apply: { countries: ['JP'], minFScore: 6 } },
+  { id: 'small-cap', labelKey: 'screener.preset.smallCap', apply: { etfs: ['AVDV'] } },
+  { id: 'low-pb', labelKey: 'screener.preset.lowPb', apply: { maxPb: '1.2', minFScore: 6 } },
 ];

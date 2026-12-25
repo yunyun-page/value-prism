@@ -48,7 +48,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <AiProvenanceBadge provenance={briefing.aiProvenance} />
             <span className="text-[11px] font-mono-num font-medium opacity-85">
-              EU AI Act Art. 50
+              {t('ai.euActArt50')}
             </span>
           </div>
           <div>
@@ -59,7 +59,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
               {localize(briefing.title)}
             </h2>
             <div className="text-[11px] font-mono-num mt-1" style={{ color: 'var(--ink-muted)' }}>
-              Gemini Brief · {briefing.asOfDate}
+              {t('pulse.briefingDate', { date: briefing.asOfDate })}
             </div>
           </div>
         </div>

@@ -68,7 +68,7 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
           {t('sync.executor')}
         </span>
         <span className="font-mono-num" style={{ color: 'var(--ink-muted)' }}>
-          D1: {data.storage.database} · KV: {data.storage.cache} · env: {data.environment}
+          D1: {data.storage.database} · KV: {data.storage.cache} · {t('sync.envLabel')} {data.environment}
         </span>
       </div>
     </section>

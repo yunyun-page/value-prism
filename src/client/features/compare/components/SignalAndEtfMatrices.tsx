@@ -39,7 +39,7 @@ export function SignalAndEtfMatrices({ items }: SignalAndEtfMatricesProps) {
         <DataTable aria-labelledby={piotroskiHeadingId} className="w-full text-left border-collapse text-xs">
           <DataTableHead>
             <DataTableRow style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}>
-              <DataTableColumnHeader className="py-2.5 px-4 font-semibold">Signal</DataTableColumnHeader>
+              <DataTableColumnHeader className="py-2.5 px-4 font-semibold">{t('compare.colSignal')}</DataTableColumnHeader>
               {items.map((it) => (
                 <DataTableColumnHeader key={it.security.shareClassFigi} className="py-2.5 px-3 font-mono-num text-center font-bold">
                   {it.primaryListing.localTicker} ({it.security.piotroskiFScore}/9)
@@ -51,7 +51,7 @@ export function SignalAndEtfMatrices({ items }: SignalAndEtfMatricesProps) {
             {PIOTROSKI_SIGNAL_ROWS.map((sig) => (
               <DataTableRow key={sig.key}>
                 <DataTableRowHeader className="py-2 px-4 text-left font-medium" style={{ color: 'var(--ink-secondary)' }}>
-                  {sig.label}
+                  {t(`piotroski.signal.${sig.key}`)}
                 </DataTableRowHeader>
                 {items.map((it) => {
                   const pass = it.security.piotroskiSignals[sig.key];

@@ -60,10 +60,10 @@ export function WireFilters({
         style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
       >
         <option value="">{t('wire.allRegimes')}</option>
-        <option value="SEC_EDGAR">US SEC EDGAR</option>
-        <option value="JP_EDINET">Japan FSA EDINET v2</option>
-        <option value="UK_RNS">UK LSE RNS / FCA</option>
-        <option value="EU_ESAP">EU ESAP Bridge</option>
+        <option value="SEC_EDGAR">{t('wire.regimeOption.SEC_EDGAR')}</option>
+        <option value="JP_EDINET">{t('wire.regimeOption.JP_EDINET')}</option>
+        <option value="UK_RNS">{t('wire.regimeOption.UK_RNS')}</option>
+        <option value="EU_ESAP">{t('wire.regimeOption.EU_ESAP')}</option>
       </select>
     </section>
   );

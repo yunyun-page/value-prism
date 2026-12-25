@@ -1,4 +1,5 @@
 import type { HTMLAttributes } from 'react';
+import { DICTIONARY, formatTranslation, useI18n } from '@/client/lib/i18n';
 
 export interface ProgressMeterProps
   extends Omit<
@@ -35,10 +36,16 @@ export function ProgressMeter({
   style,
   ...rest
 }: ProgressMeterProps) {
+  const { t } = useI18n();
   const safeMax = Math.max(min, max);
   const clampedValue = safeMax > min ? Math.min(safeMax, Math.max(min, value)) : min;
   const pct = safeMax > min ? Math.round(((clampedValue - min) / (safeMax - min)) * 100) : 0;
-  const computedValueText = valueText ?? `${value} of ${max} (${pct}%)`;
+  const translatedValueText = t('progress.valueText', { value, max, pct });
+  const defaultValueText =
+    translatedValueText === 'progress.valueText'
+      ? formatTranslation(DICTIONARY.en['progress.valueText'], { value, max, pct })
+      : translatedValueText;
+  const computedValueText = valueText ?? defaultValueText;
 
   return (
     <div

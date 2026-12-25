@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { ALLOWED_COUNTRY_CODES, validateDevelopedEquity } from '@/shared/allowlist';
 import {
   buildContentSecurityPolicy,
@@ -316,6 +317,184 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
     expect(
       violations,
       `Found hardcoded English ARIA / live-region literals (localize via useI18n().t()):\n${violations.join('\n')}`,
+    ).toEqual([]);
+  });
+
+  it('contains zero hardcoded English JSX text nodes, title attributes, sr-only spans, or aria-valuetext/valueText props across src/client/', () => {
+    const clientTsxFiles = collectFiles(path.resolve(srcRoot, 'client'), ['.tsx']);
+
+    // Narrow, documented allowlist for non-translatable brand names, keyboard shortcuts,
+    // and WCAG 2.2 SC 3.1.2-exempt financial acronyms, ISO codes, and technical units.
+    const ALLOWED_PHRASES = new Set<string>([
+      'Value Prism', // Product brand name
+      'Ctrl K', // Keyboard shortcut keycaps
+      'EN', // Locale toggle indicator
+      'KO', // Locale toggle indicator
+      'P/E', // Standard financial acronym
+      'P/B', // Standard financial acronym
+      'ETF', // Standard financial acronym
+      'ETFs', // Standard financial acronym
+      'FCF', // Standard financial acronym
+      'USD', // ISO 4217 currency code
+      'USD/', // Currency unit prefix in quota/price displays
+      'GBP', // ISO 4217 currency code
+      'EUR', // ISO 4217 currency code
+      'GICS', // Standard industry taxonomy acronym
+      'TER', // Standard ETF expense ratio acronym
+      'AUM', // Standard ETF assets-under-management acronym
+      'ISIN', // ISO 6166 identifier acronym
+      'MIC', // ISO 10383 market identifier code
+      'UTC', // Universal Time Coordinated
+      'ms', // Milliseconds unit
+      'KV', // Cloudflare KV product acronym
+      'D1', // Cloudflare D1 product acronym
+      'SMA', // Technical indicator acronym (SMA 20 / SMA 50)
+      'Vol', // Chart volume legend abbreviation
+      'vs', // Latin abbreviation in benchmark comparison
+      'FX', // Foreign exchange acronym
+      'EV', // Enterprise Value acronym
+      'CFO', // Cash Flow from Operations acronym
+      'ROA', // Return on Assets acronym
+      'EPS', // Earnings Per Share acronym
+      'ROE', // Return on Equity acronym
+      'BPS', // Basis points unit
+      'bps', // Basis points unit
+      'px', // CSS pixel unit
+      '1M',
+      '3M',
+      '6M',
+      '1Y',
+      '3Y',
+      '5Y',
+      'YTD',
+      'MAX',
+      'OK',
+    ]);
+
+    const hasDisallowedEnglish = (raw: string): boolean => {
+      const normalized = raw.replace(/\s+/g, ' ').trim();
+      if (!normalized || ALLOWED_PHRASES.has(normalized)) return false;
+
+      // Remove allowed multi-word phrases first, then check remaining alphabetic tokens.
+      let remaining = normalized;
+      for (const phrase of ALLOWED_PHRASES) {
+        if (phrase.includes(' ') || phrase.includes('/')) {
+          remaining = remaining.split(phrase).join(' ');
+        }
+      }
+
+      const words = remaining.match(/[A-Za-z]{2,}/g);
+      if (!words) return false;
+      return words.some((word) => !ALLOWED_PHRASES.has(word));
+    };
+
+    const extractStaticStrings = (expr: ts.Expression): string[] => {
+      if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+        return [expr.text];
+      }
+      if (ts.isTemplateExpression(expr)) {
+        const parts: string[] = [];
+        if (expr.head.text) parts.push(expr.head.text);
+        for (const span of expr.templateSpans) {
+          if (span.literal.text) parts.push(span.literal.text);
+        }
+        return parts;
+      }
+      if (ts.isParenthesizedExpression(expr)) {
+        return extractStaticStrings(expr.expression);
+      }
+      if (ts.isConditionalExpression(expr)) {
+        return [...extractStaticStrings(expr.whenTrue), ...extractStaticStrings(expr.whenFalse)];
+      }
+      if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        return [...extractStaticStrings(expr.left), ...extractStaticStrings(expr.right)];
+      }
+      return [];
+    };
+
+    const isSrOnlyElement = (opening: ts.JsxOpeningElement | ts.JsxSelfClosingElement): boolean => {
+      for (const prop of opening.attributes.properties) {
+        if (!ts.isJsxAttribute(prop) || prop.name.getText() !== 'className' || !prop.initializer) continue;
+        if (ts.isStringLiteral(prop.initializer) && /\bsr-only\b/.test(prop.initializer.text)) {
+          return true;
+        }
+        if (ts.isJsxExpression(prop.initializer) && prop.initializer.expression) {
+          const texts = extractStaticStrings(prop.initializer.expression);
+          if (texts.some((text) => /\bsr-only\b/.test(text))) return true;
+        }
+      }
+      return false;
+    };
+
+    const violations: string[] = [];
+
+    for (const file of clientTsxFiles) {
+      const relPath = path.relative(process.cwd(), file).replace(/\\/g, '/');
+      if (relPath === 'src/client/lib/i18n.tsx') continue;
+
+      const content = fs.readFileSync(file, 'utf8');
+      const sourceFile = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+
+      const report = (node: ts.Node, kind: string, text: string) => {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        violations.push(`${relPath}:${line + 1} [${kind}]: ${JSON.stringify(text.replace(/\s+/g, ' ').trim())}`);
+      };
+
+      const visit = (node: ts.Node, insideSrOnly: boolean) => {
+        if (ts.isJsxText(node)) {
+          const text = node.getText(sourceFile);
+          if (hasDisallowedEnglish(text)) {
+            report(node, insideSrOnly ? 'sr-only text' : 'JSX text', text);
+          }
+          return;
+        }
+
+        if (ts.isJsxAttribute(node)) {
+          const attrName = node.name.getText(sourceFile);
+          if (
+            (attrName === 'title' || attrName === 'aria-valuetext' || attrName === 'valueText') &&
+            node.initializer
+          ) {
+            if (ts.isStringLiteral(node.initializer)) {
+              if (hasDisallowedEnglish(node.initializer.text)) {
+                report(node, attrName, node.initializer.text);
+              }
+            } else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+              for (const str of extractStaticStrings(node.initializer.expression)) {
+                if (hasDisallowedEnglish(str)) {
+                  report(node, attrName, str);
+                }
+              }
+            }
+          }
+        }
+
+        if (ts.isJsxElement(node)) {
+          const nextSrOnly = insideSrOnly || isSrOnlyElement(node.openingElement);
+          if (nextSrOnly) {
+            for (const child of node.children) {
+              if (ts.isJsxExpression(child) && child.expression) {
+                for (const str of extractStaticStrings(child.expression)) {
+                  if (hasDisallowedEnglish(str)) {
+                    report(child, 'sr-only expr', str);
+                  }
+                }
+              }
+            }
+          }
+          ts.forEachChild(node, (child) => visit(child, nextSrOnly));
+          return;
+        }
+
+        ts.forEachChild(node, (child) => visit(child, insideSrOnly));
+      };
+
+      visit(sourceFile, false);
+    }
+
+    expect(
+      violations,
+      `Found hardcoded English UI strings in src/client/ (localize via useI18n().t()):\n${violations.join('\n')}`,
     ).toEqual([]);
   });
 });

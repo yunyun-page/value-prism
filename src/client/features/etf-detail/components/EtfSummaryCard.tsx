@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SlidersHorizontal } from 'lucide-react';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { formatMultiple, formatPct } from '@/shared/currency';
 import type { EtfDetailResponse } from '../etfDetail.types';
 
@@ -13,7 +13,9 @@ export function EtfSummaryCard({ etf }: EtfSummaryCardProps) {
   const pos = etf.dayChangePct >= 0;
 
   const strategyKey = `strategy.${etf.strategyType}`;
-  const strategyLabel = t(strategyKey);
+  const strategyLabel = isTranslationKey(strategyKey)
+    ? t(strategyKey)
+    : etf.strategyType.replace(/_/g, ' ');
 
   return (
     <section className="vp-card rounded-2xl p-5 space-y-4">
@@ -24,7 +26,7 @@ export function EtfSummaryCard({ etf }: EtfSummaryCardProps) {
               {etf.ticker}
             </span>
             <span className="inline-flex items-center whitespace-nowrap text-xs font-semibold px-2.5 py-0.5 rounded-full" style={{ background: 'var(--positive-soft)', color: 'var(--positive-ink)' }}>
-              {strategyLabel === strategyKey ? etf.strategyType.replace(/_/g, ' ') : strategyLabel}
+              {strategyLabel}
             </span>
             <span className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
               {etf.issuer} · {etf.rebalanceFreq}

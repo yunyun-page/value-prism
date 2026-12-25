@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
+import { useI18n } from '@/client/lib/i18n';
 import type { ValueTrapReport } from '@/shared/types';
 
 interface ValueTrapCardProps {
@@ -11,7 +12,9 @@ interface ValueTrapCardProps {
  * framing (`.vp-card-ai` + `.vp-ai-header`) as the Pulse Daily Gemini Brief.
  */
 export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
+  const { locale, t } = useI18n();
   if (!valueTrapReport) return null;
+  const enLang = locale === 'ko' ? 'en' : undefined;
 
   return (
     <section className="vp-card-ai rounded-2xl overflow-hidden">
@@ -19,13 +22,13 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <AiProvenanceBadge provenance={valueTrapReport.aiProvenance} />
           <span className="text-[11px] font-mono-num font-medium opacity-85">
-            EU AI Act Art. 50
+            {t('ai.euActArt50')}
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent-ai)' }}>
-              Value Thesis vs. Value Trap
+              {t('valueTrap.heading')}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <span
@@ -49,10 +52,11 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
                           : 'var(--accent-blue-ink)',
                 }}
               >
-                {valueTrapReport.thesisStatus.replace('_', ' ')}
+                {t(`thesis.${valueTrapReport.thesisStatus}`)}
               </span>
               <span className="text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
-                Cap Alloc: <strong className="uppercase">{valueTrapReport.capitalAllocationScore}</strong>
+                {t('valueTrap.capAlloc')}{' '}
+                <strong className="uppercase">{t(`valueTrap.capAlloc.${valueTrapReport.capitalAllocationScore}`)}</strong>
               </span>
             </div>
           </div>
@@ -62,18 +66,18 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
       <div className="p-4 space-y-4">
         <div className="space-y-1">
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--positive)' }}>
-            Bull Case & Value Drivers
+            {t('valueTrap.bullCase')}
           </div>
-          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={enLang}>
             {valueTrapReport.bullCaseSummary}
           </p>
         </div>
 
         <div className="space-y-1.5">
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--negative)' }}>
-            Bear Case & Value-Trap Risks
+            {t('valueTrap.bearCase')}
           </div>
-          <ul className="list-disc pl-5 text-xs space-y-1 leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          <ul className="list-disc pl-5 text-xs space-y-1 leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={enLang}>
             {valueTrapReport.bearCaseAndTrapRisks.map((risk) => (
               <li key={risk}>{risk}</li>
             ))}
@@ -82,9 +86,9 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
 
         <div className="space-y-1.5">
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-            12-Month Catalysts
+            {t('valueTrap.catalysts12m')}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" lang={enLang}>
             {valueTrapReport.keyCatalystsNext12m.map((cat) => (
               <span
                 key={cat}
@@ -108,9 +112,9 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
           >
             <div className="font-bold inline-flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-              Explicit Missing Context Flags (Anti-Hallucination)
+              {t('valueTrap.missingContext')}
             </div>
-            <ul className="list-disc pl-4 space-y-0.5">
+            <ul className="list-disc pl-4 space-y-0.5" lang={enLang}>
               {valueTrapReport.missingContextFlags.map((flag) => (
                 <li key={flag}>{flag}</li>
               ))}

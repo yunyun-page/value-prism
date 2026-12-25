@@ -1,3 +1,4 @@
+import type { TranslationKey, TranslationParams } from '@/client/lib/i18n';
 import { formatCurrencyValue, formatMultiple, formatPct } from '@/shared/currency';
 import type { CompareSecurityItem } from '@/shared/types';
 
@@ -19,18 +20,21 @@ export function bestIdx(vals: number[], higherIsBetter: boolean): number {
   return best;
 }
 
+type TranslateFn = (key: TranslationKey, params?: TranslationParams) => string;
+
 export function buildValuationRows(
   items: CompareSecurityItem[],
   range: '1M' | '3M' | '6M' | '1Y',
+  t: TranslateFn,
 ): ValuationRow[] {
   return [
     {
-      label: 'Primary Price',
+      label: t('compare.row.primaryPrice'),
       values: items.map((it) => formatCurrencyValue(it.primaryListing.lastPrice, it.primaryListing.currency)),
       best: -1,
     },
     {
-      label: `${range} Return`,
+      label: t('compare.row.periodReturn', { range }),
       values: items.map((it) => formatPct(it.periodReturnPct)),
       best: bestIdx(
         items.map((it) => it.periodReturnPct),
@@ -38,12 +42,12 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Market Cap (USD)',
+      label: t('compare.row.marketCap'),
       values: items.map((it) => `$${it.security.marketCapUsdBillions.toFixed(1)}B`),
       best: -1,
     },
     {
-      label: 'Forward P/E',
+      label: t('scorecard.fwdPe'),
       values: items.map((it) => formatMultiple(it.security.fwdPe)),
       best: bestIdx(
         items.map((it) => it.security.fwdPe),
@@ -51,7 +55,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Price / Book (P/B)',
+      label: t('scorecard.pb'),
       values: items.map((it) => formatMultiple(it.security.pbRatio)),
       best: bestIdx(
         items.map((it) => it.security.pbRatio),
@@ -59,15 +63,17 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'EV / CFO',
-      values: items.map((it) => (it.security.evToCfo > 0 ? formatMultiple(it.security.evToCfo) : 'N/A (Fin)')),
+      label: t('compare.row.evToCfo'),
+      values: items.map((it) =>
+        it.security.evToCfo > 0 ? formatMultiple(it.security.evToCfo) : t('compare.row.evToCfoNaFin'),
+      ),
       best: bestIdx(
         items.map((it) => it.security.evToCfo),
         false,
       ),
     },
     {
-      label: 'FCF Yield',
+      label: t('peers.colFcfYield'),
       values: items.map((it) => `${it.security.fcfYieldPct.toFixed(1)}%`),
       best: bestIdx(
         items.map((it) => it.security.fcfYieldPct),
@@ -75,7 +81,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Dividend Yield',
+      label: t('compare.row.dividendYield'),
       values: items.map((it) => `${it.security.dividendYieldPct.toFixed(2)}%`),
       best: bestIdx(
         items.map((it) => it.security.dividendYieldPct),
@@ -83,7 +89,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Buyback Yield',
+      label: t('compare.row.buybackYield'),
       values: items.map((it) => `${it.security.buybackYieldPct.toFixed(2)}%`),
       best: bestIdx(
         items.map((it) => it.security.buybackYieldPct),
@@ -91,7 +97,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Total Shareholder Yield',
+      label: t('scorecard.totalShYield'),
       values: items.map((it) => `${it.security.shareholderYieldPct.toFixed(2)}%`),
       best: bestIdx(
         items.map((it) => it.security.shareholderYieldPct),
@@ -99,7 +105,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Piotroski F-Score',
+      label: t('compare.row.piotroskiFScore'),
       values: items.map((it) => `${it.security.piotroskiFScore} / 9`),
       best: bestIdx(
         items.map((it) => it.security.piotroskiFScore),
@@ -107,7 +113,7 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'Anchor ETF Overlap',
+      label: t('compare.row.anchorEtfOverlap'),
       values: items.map((it) => `${it.security.etfOverlapCount} / 7`),
       best: bestIdx(
         items.map((it) => it.security.etfOverlapCount),
@@ -115,8 +121,8 @@ export function buildValuationRows(
       ),
     },
     {
-      label: 'AI Value-Trap Status',
-      values: items.map((it) => (it.valueTrapReport?.thesisStatus ?? 'intact').replace(/_/g, ' ')),
+      label: t('compare.row.aiValueTrapStatus'),
+      values: items.map((it) => t(`thesis.${it.valueTrapReport?.thesisStatus ?? 'intact'}`)),
       best: -1,
     },
   ];
