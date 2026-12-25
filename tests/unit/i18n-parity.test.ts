@@ -64,5 +64,21 @@ describe('i18n dictionary parity', () => {
       ),
     );
     expect(missingKeyHtml).toBe('<span>unknown.key.3</span>');
+
+    const enValueTextHtml = renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        { initialLocale: 'en', children: createElement(Probe, { tKey: 'etfs.allocationWeightValueText', params: { pct: '29' } }) },
+      ),
+    );
+    expect(enValueTextHtml).toBe('<span>29% portfolio weight</span>');
+
+    const koValueTextHtml = renderToStaticMarkup(
+      createElement(
+        I18nProvider,
+        { initialLocale: 'ko', children: createElement(Probe, { tKey: 'etfs.allocationWeightValueText', params: { pct: '29' } }) },
+      ),
+    );
+    expect(koValueTextHtml).toBe('<span>포트폴리오 비중 29%</span>');
   });
 });
