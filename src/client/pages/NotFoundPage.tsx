@@ -6,10 +6,10 @@ import { useI18n } from '@/client/lib/i18n';
 export function NotFoundPage() {
   const { t } = useI18n();
 
-  // Benchmark Track A2 (client-side half): soft-404 pages must not be indexed. The edge
-  // still answers 200 for unknown SPA paths (single-page-application fallback), so this
-  // injects a robots noindex meta while the NotFoundPage is mounted and removes it on
-  // unmount so valid routes never carry the exclusion.
+  // Benchmark Track A2: soft-404 pages must not be indexed. The worker now answers unknown
+  // paths with HTTP 404 + `X-Robots-Tag: noindex` (src/worker/index.ts); this client-side
+  // meta is defense-in-depth for client-side navigations and never carries over to valid
+  // routes because it is removed on unmount.
   useEffect(() => {
     const meta = document.createElement('meta');
     meta.name = 'robots';

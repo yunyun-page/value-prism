@@ -9,6 +9,8 @@
  * describing whether AI-generated content is being published by the batch.
  */
 export interface Env {
+  /** Workers Static Assets binding (SPA document + hashed bundles + public files). */
+  ASSETS?: Fetcher;
   DB?: D1Database;
   VALUE_PRISM_KV?: KVNamespace;
   GEMINI_ENABLED?: string;

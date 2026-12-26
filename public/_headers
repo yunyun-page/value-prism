@@ -1,6 +1,6 @@
 # Security headers for Workers Static Asset responses (SPA document + hashed /assets/* bundles).
-# Worker-generated /api/* responses never reach static assets (run_worker_first: ["/api/*"]) and
-# receive the identical policy from the Hono middleware in src/worker/index.ts. Both derive from
+# Worker-generated responses (/api/* and the unknown-route 404 rewrite) receive the identical
+# policy from the Hono middleware in src/worker/index.ts. Both derive from
 # src/shared/securityHeaders.ts — parity is enforced by tests/unit/static-audit.test.ts.
 #
 # NOTE: the Content-Security-Policy script hash covers the inline theme-bootstrap <script> in

@@ -1,10 +1,11 @@
 /**
  * Central security-header policy, shared by two enforcement points:
  *  1. The Hono worker middleware in `src/worker/index.ts` — applies to worker-generated
- *     responses (`/api/*`, because `assets.run_worker_first` routes only API paths to the worker).
+ *     responses (`/api/*` and the 404 noindex rewrite for unknown SPA paths).
  *  2. `public/_headers` — applies to Workers Static Asset responses (the SPA document and
- *     hashed `/assets/*` bundles). Cloudflare does NOT apply `_headers` to worker-generated
- *     responses, and the worker never sees asset requests, hence the dual enforcement.
+ *     hashed `/assets/*` bundles) fetched through the `ASSETS` binding. Cloudflare does NOT
+ *     apply `_headers` to worker-generated responses, and the worker passes asset responses
+ *     through unchanged, hence the dual enforcement.
  *
  * `tests/unit/static-audit.test.ts` asserts parity between this module and `public/_headers`
  * so the two can never silently drift apart.
@@ -53,8 +54,11 @@ export function buildContentSecurityPolicy(options: { production: boolean }): st
     `img-src 'self' data: ${YUNYUN_HUB_ORIGIN}`,
     // Cloudflare Web Analytics beacon (Track A4): the remote script origin is allowlisted so
     // static.cloudflareinsights.com/beacon.min.js loads; its outbound telemetry connects to the
-    // Cloudflare insights endpoints below. The platform-injected inline RUM snippet keeps its own
-    // hash and is intentionally NOT guessed here (see docs/benchmark-report Track A4 note).
+    // Cloudflare insights endpoints below. Verified against the live production document
+    // (2026-12-26): no inline Web Analytics snippet is injected, and the only edge-injected
+    // inline script is Cloudflare's per-request bot-management precursor
+    // (`window.__CF$cv$params`), which is dynamic and therefore cannot be hashed — it stays
+    // intentionally blocked by the strict CSP rather than weakening script-src.
     "connect-src 'self' https://static.cloudflareinsights.com https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",

@@ -25,12 +25,34 @@ function applySecurityHeaders(c: Context<{ Bindings: Env }>, target?: Headers): 
   }
 }
 
+// Known client-side routes (keep in sync with src/client/App.tsx). The worker runs first for
+// every path (`run_worker_first: ["/*"]`) so it can turn unknown SPA fallbacks into real 404s
+// with `X-Robots-Tag: noindex` (Benchmark Track A2) instead of the 200 soft-404 the static
+// assets SPA fallback would otherwise return.
+const KNOWN_SPA_ROUTE_PATTERNS: RegExp[] = [
+  /^\/$/,
+  /^\/(?:screener|compare|etfs|wire|sync)\/?$/,
+  /^\/stocks\/[^/]+\/?$/,
+  /^\/etfs\/[^/]+\/?$/,
+  /^\/index\.html$/,
+];
+
+export function isKnownSpaRoute(pathname: string): boolean {
+  return KNOWN_SPA_ROUTE_PATTERNS.some((pattern) => pattern.test(pathname));
+}
+
+function isUnknownSpaFallback(response: Response, pathname: string): boolean {
+  if (isKnownSpaRoute(pathname) || response.status !== 200) return false;
+  return (response.headers.get('content-type') ?? '').toLowerCase().includes('text/html');
+}
+
 export function createApp() {
   const app = new Hono<{ Bindings: Env }>();
 
-  // Security headers on worker-generated responses. Static asset responses (SPA document,
-  // /assets/*) never reach the worker (`run_worker_first: ["/api/*"]`) and get the identical
-  // policy from public/_headers - both derive from src/shared/securityHeaders.ts.
+  // Security headers on worker-generated responses. Static asset responses are served by the
+  // ASSETS binding and get the identical policy from public/_headers - both derive from
+  // src/shared/securityHeaders.ts. The worker runs first for all paths (`/*`) to detect
+  // unknown SPA fallbacks, then delegates non-API requests to ASSETS untouched.
   app.use('/api/*', async (c, next) => {
     await next();
     applySecurityHeaders(c);
@@ -44,8 +66,8 @@ export function createApp() {
   const l1HttpCache = new InMemoryCacheStore();
   app.use('/api/*', createHttpCacheMiddleware(l1HttpCache));
 
-  // JSON 404 for unknown API routes (the worker only ever sees /api/*; SPA fallback is handled
-  // by Workers Static Assets). Keeps error responses machine-readable for clients and monitors.
+  // JSON 404 for unknown API routes. Non-API paths are delegated to Workers Static Assets in
+  // the default export below, where unknown SPA fallbacks are rewritten to 404 + noindex.
   app.notFound((c) => {
     const res = c.json({ error: 'Route not found', code: 'NOT_FOUND', path: c.req.path }, 404);
     applySecurityHeaders(c, res.headers);
@@ -92,7 +114,27 @@ const app = createApp();
 // Track C2: a lightweight scheduled heartbeat keeps a write-path aliveness signal on KV so
 // operators can distinguish "Actions stalled" from "Worker edge down" without any trigger.
 export default {
-  fetch: app.fetch,
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      return app.fetch(request, env, ctx);
+    }
+    if (!env.ASSETS) {
+      return new Response('Not found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' },
+      });
+    }
+    const response = await env.ASSETS.fetch(request);
+    if (!isUnknownSpaFallback(response, url.pathname)) {
+      return response;
+    }
+    // Unknown non-API path: the asset layer answered with the SPA shell (index.html, HTTP 200).
+    // Surface a real 404 status + noindex header so crawlers never index the soft-404 shell.
+    const headers = new Headers(response.headers);
+    headers.set('X-Robots-Tag', 'noindex');
+    return new Response(response.body, { status: 404, statusText: 'Not Found', headers });
+  },
   async scheduled(_controller: unknown, env: Env): Promise<void> {
     try {
       const kv = env.VALUE_PRISM_KV;
