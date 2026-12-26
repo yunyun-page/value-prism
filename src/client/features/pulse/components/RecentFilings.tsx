@@ -31,6 +31,7 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
         </div>
         <Link to="/wire" className="text-xs font-semibold hover:underline" style={{ color: 'var(--accent-blue-ink)' }}>
           {t('pulse.viewAll')}
+          <span className="sr-only"> {t('pulse.primaryFilings')}</span>
         </Link>
       </div>
 

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink, Newspaper } from 'lucide-react';
+import { Newspaper } from 'lucide-react';
+import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
 import { useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
@@ -75,17 +76,12 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
 
             <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
               {c.sources.map((s) => (
-                <a
+                <ExternalSourceLink
                   key={s.id}
                   href={s.canonicalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium hover:underline"
-                  style={{ color: 'var(--accent-blue)' }}
-                >
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  {s.sourceDomain} ({s.language.toUpperCase()})
-                </a>
+                  label={`${s.sourceDomain} (${s.language.toUpperCase()})`}
+                  context={formatNewsSourceContext(c.primaryTicker, c.englishHeadline)}
+                />
               ))}
             </div>
           </article>

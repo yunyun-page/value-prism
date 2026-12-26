@@ -318,4 +318,25 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
       `Found hardcoded English ARIA / live-region literals (localize via useI18n().t()):\n${violations.join('\n')}`,
     ).toEqual([]);
   });
+
+  it('contains zero raw target="_blank" attributes outside ExternalSourceLink.tsx across src/client/', () => {
+    const clientTsxFiles = collectFiles(path.resolve(srcRoot, 'client'), ['.tsx']);
+    const allowedRelPath = 'src/client/components/ExternalSourceLink.tsx';
+    const rawTargetBlankPattern = /\btarget\s*=\s*(?:["']_blank["']|\{\s*["']_blank["']\s*\})/g;
+
+    const violations: string[] = [];
+    for (const file of clientTsxFiles) {
+      const relPath = path.relative(process.cwd(), file).replace(/\\/g, '/');
+      if (relPath === allowedRelPath) continue;
+      const content = fs.readFileSync(file, 'utf8');
+      for (const m of content.matchAll(rawTargetBlankPattern)) {
+        violations.push(`${relPath}: raw ${m[0]}`);
+      }
+    }
+
+    expect(
+      violations,
+      `Found raw target="_blank" outside ${allowedRelPath} (use ExternalSourceLink instead):\n${violations.join('\n')}`,
+    ).toEqual([]);
+  });
 });
