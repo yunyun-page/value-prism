@@ -30,13 +30,14 @@ export const INLINE_THEME_SCRIPT_SHA256 = 'sha256-ZdfDsiqvUmg8zJyNixYBJKqPYdArT3
  * brand in `AppShell.tsx`: the tiny hub mark (`logo-mark.svg` on dark themes,
  * `favicon.svg` on light themes) loads as an `<img>` from this origin, so `img-src`
  * allows exactly this origin — no hub scripts, fetches, or sibling-subdomain
- * (`*.yunyun.page`) images. No other third-party origin is permitted by the production CSP.
+ * (`*.yunyun.page`) images. The only other third-party origins permitted by the
+ * production CSP are the Cloudflare Web Analytics beacon origins (Track A4).
  */
 export const YUNYUN_HUB_ORIGIN = 'https://yunyun.page';
 
 export function buildContentSecurityPolicy(options: { production: boolean }): string {
   const scriptSrc = options.production
-    ? `'self' '${INLINE_THEME_SCRIPT_SHA256}'`
+    ? `'self' '${INLINE_THEME_SCRIPT_SHA256}' https://static.cloudflareinsights.com`
     : // Vite dev server injects inline HMR/React-preamble scripts and a ws:// socket.
       "'self' 'unsafe-inline' 'unsafe-eval'";
   return [
@@ -50,7 +51,11 @@ export function buildContentSecurityPolicy(options: { production: boolean }): st
     "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com",
     `img-src 'self' data: ${YUNYUN_HUB_ORIGIN}`,
-    "connect-src 'self'",
+    // Cloudflare Web Analytics beacon (Track A4): the remote script origin is allowlisted so
+    // static.cloudflareinsights.com/beacon.min.js loads; its outbound telemetry connects to the
+    // Cloudflare insights endpoints below. The platform-injected inline RUM snippet keeps its own
+    // hash and is intentionally NOT guessed here (see docs/benchmark-report Track A4 note).
+    "connect-src 'self' https://static.cloudflareinsights.com https://cloudflareinsights.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

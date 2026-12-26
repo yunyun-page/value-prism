@@ -204,9 +204,13 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
     // Only the hub logo <img> is allowed by the production CSP — no hub script, no
     // projects.json fetch, and no sibling-subdomain (*.yunyun.page) images.
     const prodCsp = buildContentSecurityPolicy({ production: true });
-    expect(prodCsp).toContain(`script-src 'self' '${INLINE_THEME_SCRIPT_SHA256}';`);
+    expect(prodCsp).toContain(
+      `script-src 'self' '${INLINE_THEME_SCRIPT_SHA256}' https://static.cloudflareinsights.com;`,
+    );
     expect(prodCsp.split(';').find((d) => d.trim().startsWith('script-src'))).not.toContain('yunyun.page');
-    expect(prodCsp).toContain("connect-src 'self';");
+    expect(prodCsp).toContain(
+      "connect-src 'self' https://static.cloudflareinsights.com https://cloudflareinsights.com;",
+    );
     expect(prodCsp).toContain("img-src 'self' data: https://yunyun.page;");
     expect(prodCsp).not.toContain('*.yunyun.page');
     expect(prodCsp).not.toContain('nav.js');
