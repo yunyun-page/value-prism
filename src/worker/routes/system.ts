@@ -14,10 +14,10 @@ export function registerSystemRoutes(app: ApiApp): void {
   app.get('/api/health', async (c) => {
     const repo = repoOf(c);
     const cache = cacheOf(c);
-    const audit = await repo.auditAllowlistCompliance();
     // Provider keys live in GitHub Actions now; this endpoint only reports the
     // shared KV quota counters the batch maintains, at the default caps.
-    const [geminiUsage, marketDataQuota, marketauxRequestsUsedToday] = await Promise.all([
+    const [audit, geminiUsage, marketDataQuota, marketauxRequestsUsedToday] = await Promise.all([
+      repo.auditAllowlistCompliance(),
       readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]),
       readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
       readMarketauxDailyUsage(cache),
