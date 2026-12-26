@@ -3,6 +3,7 @@ import { ALLOWED_COUNTRY_CODES } from '@/shared/allowlist';
 import { REGION_GROUPS, VALUE_STYLE_TAGS } from '@/shared/types';
 import { ValuePrismRepository } from '@/worker/db/repository';
 import { createApp, type Env } from '@/worker/index';
+import { ValuePrismRepository } from '@/worker/db/repository';
 import { clearAccessJwksCache } from '@/worker/lib/accessJwt';
 import { deriveUserId, signSessionToken } from '@/worker/lib/auth';
 
@@ -442,6 +443,323 @@ describe('Value Prism Hono Edge API Integration', () => {
     const body = (await res.json()) as { latestRun: unknown; recentRuns: unknown[] };
     // Falls back to recorded runs (or null) instead of a 500 from JSON.parse.
     expect(body.latestRun).toEqual(body.recentRuns[0] ?? null);
+  });
+
+  it('ValuePrismRepository.getSyncEvidence executes 9 combined queries in 1 db.batch call for populated and empty tables', async () => {
+    const createEvidenceSpyDb = (mode: 'populated' | 'empty') => {
+      const batchCalls: string[][] = [];
+      const standaloneQueriesAfterInit: string[] = [];
+      let initDone = false;
+
+      const resolveQuery = (sql: string): Record<string, unknown>[] => {
+        if (sql.includes('FROM fx_rates')) {
+          return [mode === 'populated' ? { v: '2026-12-23', c: 12 } : { v: null, c: 0 }];
+        }
+        if (sql.includes('FROM news_event_clusters')) {
+          return [mode === 'populated' ? { v: '2026-12-23T14:30:00Z', c: 24 } : { v: null, c: 0 }];
+        }
+        if (sql.includes('FROM etf_holding_snapshots')) {
+          return [mode === 'populated' ? { v: '2026-12-22', c: 310 } : { v: null, c: 0 }];
+        }
+        if (sql.includes('FROM anchor_etfs')) {
+          return [mode === 'populated' ? { v: '2026-12-23T06:15:00Z' } : { v: null }];
+        }
+        if (sql.includes('FROM securities')) {
+          return [mode === 'populated' ? { v: '2026-12-23T06:20:00Z', c: 45 } : { v: null, c: 0 }];
+        }
+        if (sql.includes('FROM daily_briefings')) {
+          return [mode === 'populated' ? { v: '2026-12-23' } : { v: null }];
+        }
+        if (sql.includes('FROM value_trap_reports')) {
+          return [mode === 'populated' ? { v: '2026-12-23T06:25:00Z', c: 18 } : { v: null, c: 0 }];
+        }
+        if (sql.includes('FROM regulatory_filings')) {
+          return mode === 'populated'
+            ? [
+                { regime: 'SEC_EDGAR', v: '2026-12-22T20:00:00Z', c: 11 },
+                { regime: 'JP_EDINET', v: '2026-12-23T01:00:00Z', c: 6 },
+              ]
+            : [];
+        }
+        if (sql.includes('FROM exchange_listings')) {
+          return [mode === 'populated' ? { c: 58 } : { c: 0 }];
+        }
+        return [];
+      };
+
+      const makeStmt = (sql: string) =>
+        ({
+          _sql: sql,
+          bind: () => makeStmt(sql),
+          first: async () => {
+            if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
+              initDone = true;
+              return { sec_cnt: 999, fts_cnt: 999 };
+            }
+            if (initDone) standaloneQueriesAfterInit.push(sql);
+            return resolveQuery(sql)[0] ?? null;
+          },
+          all: async () => {
+            if (initDone) standaloneQueriesAfterInit.push(sql);
+            return { results: resolveQuery(sql), success: true, meta: {} };
+          },
+          run: async () => ({ results: [], success: true, meta: {} }),
+        }) as unknown as D1PreparedStatement & { _sql: string };
+
+      const db = {
+        prepare: (sql: string) => makeStmt(sql),
+        batch: async (stmts: Array<D1PreparedStatement & { _sql?: string }>) => {
+          const sqls = stmts.map((s) => s._sql ?? '');
+          batchCalls.push(sqls);
+          return sqls.map((sql) => ({
+            results: resolveQuery(sql),
+            success: true,
+            meta: {},
+          }));
+        },
+      } as unknown as NonNullable<Env['DB']>;
+
+      return { db, batchCalls, standaloneQueriesAfterInit };
+    };
+
+    const populated = createEvidenceSpyDb('populated');
+    const populatedEvidence = await new ValuePrismRepository(populated.db).getSyncEvidence();
+    expect(populated.batchCalls).toHaveLength(1);
+    expect(populated.batchCalls[0]).toHaveLength(9);
+    expect(populated.standaloneQueriesAfterInit).toHaveLength(0);
+    expect(populatedEvidence).toEqual({
+      fxAsOfDate: '2026-12-23',
+      latestFilingAtByRegime: {
+        SEC_EDGAR: '2026-12-22T20:00:00Z',
+        JP_EDINET: '2026-12-23T01:00:00Z',
+      },
+      filingCountByRegime: {
+        SEC_EDGAR: 11,
+        JP_EDINET: 6,
+      },
+      latestNewsAt: '2026-12-23T14:30:00Z',
+      latestHoldingAsOf: '2026-12-22',
+      latestEtfSyncedAt: '2026-12-23T06:15:00Z',
+      latestSecurityUpdatedAt: '2026-12-23T06:20:00Z',
+      latestBriefingAsOf: '2026-12-23',
+      latestValueTrapAt: '2026-12-23T06:25:00Z',
+      counts: {
+        securities: 45,
+        listings: 58,
+        holdings: 310,
+        filings: 17,
+        newsClusters: 24,
+        fxRates: 12,
+        valueTrapReports: 18,
+      },
+    });
+
+    const empty = createEvidenceSpyDb('empty');
+    const emptyEvidence = await new ValuePrismRepository(empty.db).getSyncEvidence();
+    expect(empty.batchCalls).toHaveLength(1);
+    expect(empty.batchCalls[0]).toHaveLength(9);
+    expect(empty.standaloneQueriesAfterInit).toHaveLength(0);
+    expect(emptyEvidence).toEqual({
+      fxAsOfDate: null,
+      latestFilingAtByRegime: {},
+      filingCountByRegime: {},
+      latestNewsAt: null,
+      latestHoldingAsOf: null,
+      latestEtfSyncedAt: null,
+      latestSecurityUpdatedAt: null,
+      latestBriefingAsOf: null,
+      latestValueTrapAt: null,
+      counts: {
+        securities: 0,
+        listings: 0,
+        holdings: 0,
+        filings: 0,
+        newsClusters: 0,
+        fxRates: 0,
+        valueTrapReports: 0,
+      },
+    });
+  });
+
+  it('GET /api/sync/status and GET /api/sync/health start readMarketDataQuota KV reads before D1 queries resolve', async () => {
+    const createDeferred = () => {
+      let resolve!: () => void;
+      const promise = new Promise<void>((r) => {
+        resolve = r;
+      });
+      return { promise, resolve };
+    };
+
+    const sampleSyncRunRow = {
+      id: 'run-parallel-test',
+      trigger_source: 'github-actions',
+      status: 'ok',
+      started_at: '2026-12-23T06:00:00Z',
+      completed_at: '2026-12-23T06:05:00Z',
+      fx_updated: 12,
+      quotes_updated: 45,
+      news_ingested: 20,
+      news_gated_out: 4,
+      news_clusters_upserted: 16,
+      filings_upserted: 5,
+      briefings_updated: 1,
+      reports_refreshed: 3,
+      allowlist_rejected: 0,
+      step_summary_json: JSON.stringify([{ stage: 'fx_ecb', status: 'ok', detail: 'ok', durationMs: 120 }]),
+    };
+
+    // 1. Verify /api/sync/status initiates KV reads (sync:latest + quota keys) while D1 is pending
+    {
+      const d1Started = createDeferred();
+      const releaseD1 = createDeferred();
+      const kvGets: string[] = [];
+
+      const spyKv = {
+        get: async (key: string) => {
+          kvGets.push(key);
+          if (key.startsWith('quota:twelvedata:day:')) return '15';
+          if (key.startsWith('quota:twelvedata:min:')) return '3';
+          if (key === 'twelvedata:restricted_list') return '["XTKS"]';
+          return null;
+        },
+        put: async () => {},
+        delete: async () => {},
+        list: async () => ({ keys: [], list_complete: true, cacheStatus: null }),
+      } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+      const makeStmt = (sql: string) =>
+        ({
+          bind: () => makeStmt(sql),
+          first: async () => {
+            if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
+              return { sec_cnt: 999, fts_cnt: 999 };
+            }
+            return null;
+          },
+          all: async () => {
+            if (sql.includes('FROM sync_runs')) {
+              d1Started.resolve();
+              await releaseD1.promise;
+              return { results: [sampleSyncRunRow], success: true, meta: {} };
+            }
+            return { results: [], success: true, meta: {} };
+          },
+          run: async () => ({ results: [], success: true, meta: {} }),
+        }) as unknown as D1PreparedStatement;
+
+      const spyDb = {
+        prepare: (sql: string) => makeStmt(sql),
+        batch: async () => [],
+      } as unknown as NonNullable<Env['DB']>;
+
+      const resPromise = app.request('/api/sync/status', undefined, {
+        DB: spyDb,
+        VALUE_PRISM_KV: spyKv,
+      } as Env);
+
+      await d1Started.promise;
+      await Promise.resolve();
+
+      // Quota KV reads and sync:latest must already have been dispatched before D1 resolves
+      expect(kvGets).toContain('sync:latest');
+      expect(kvGets).toContain('twelvedata:restricted_list');
+      expect(kvGets.some((k) => k.startsWith('quota:twelvedata:day:'))).toBe(true);
+      expect(kvGets.some((k) => k.startsWith('quota:twelvedata:min:'))).toBe(true);
+
+      releaseD1.resolve();
+      const res = await resPromise;
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        marketDataQuota: { dailyUsed: number; minuteUsed: number; restrictedExchanges: string[] };
+        recentRuns: Array<{ id: string }>;
+      };
+      expect(body.marketDataQuota).toMatchObject({
+        dailyUsed: 15,
+        minuteUsed: 3,
+        restrictedExchanges: ['XTKS'],
+      });
+      expect(body.recentRuns).toHaveLength(1);
+    }
+
+    // 2. Verify /api/sync/health initiates quota KV reads while D1 is pending, runs 1 batch of 9 queries,
+    //    and skips fallback sync:latest KV read when sync_runs already has rows
+    {
+      const runsStarted = createDeferred();
+      const batchStarted = createDeferred();
+      const releaseD1 = createDeferred();
+      const kvGets: string[] = [];
+      const batchSizes: number[] = [];
+
+      const spyKv = {
+        get: async (key: string) => {
+          kvGets.push(key);
+          if (key.startsWith('quota:twelvedata:day:')) return '22';
+          if (key.startsWith('quota:twelvedata:min:')) return '1';
+          if (key === 'twelvedata:restricted_list') return '[]';
+          return null;
+        },
+        put: async () => {},
+        delete: async () => {},
+        list: async () => ({ keys: [], list_complete: true, cacheStatus: null }),
+      } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
+
+      const makeStmt = (sql: string) =>
+        ({
+          _sql: sql,
+          bind: () => makeStmt(sql),
+          first: async () => {
+            if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
+              return { sec_cnt: 999, fts_cnt: 999 };
+            }
+            return null;
+          },
+          all: async () => {
+            if (sql.includes('FROM sync_runs')) {
+              runsStarted.resolve();
+              await releaseD1.promise;
+              return { results: [sampleSyncRunRow], success: true, meta: {} };
+            }
+            return { results: [], success: true, meta: {} };
+          },
+          run: async () => ({ results: [], success: true, meta: {} }),
+        }) as unknown as D1PreparedStatement & { _sql: string };
+
+      const spyDb = {
+        prepare: (sql: string) => makeStmt(sql),
+        batch: async (stmts: Array<D1PreparedStatement & { _sql?: string }>) => {
+          batchSizes.push(stmts.length);
+          batchStarted.resolve();
+          await releaseD1.promise;
+          return stmts.map((s) => {
+            if (s._sql?.includes('FROM regulatory_filings')) {
+              return { results: [{ regime: 'SEC_EDGAR', v: '2026-12-23T00:00:00Z', c: 4 }], success: true, meta: {} };
+            }
+            return { results: [{ v: '2026-12-23', c: 10 }], success: true, meta: {} };
+          });
+        },
+      } as unknown as NonNullable<Env['DB']>;
+
+      const resPromise = app.request('/api/sync/health', undefined, {
+        DB: spyDb,
+        VALUE_PRISM_KV: spyKv,
+      } as Env);
+
+      await Promise.all([runsStarted.promise, batchStarted.promise]);
+      await Promise.resolve();
+
+      // Quota KV reads must have started before D1 resolves; sync:latest must not be read eagerly
+      expect(kvGets).toContain('twelvedata:restricted_list');
+      expect(kvGets.some((k) => k.startsWith('quota:twelvedata:day:'))).toBe(true);
+      expect(kvGets.some((k) => k.startsWith('quota:twelvedata:min:'))).toBe(true);
+      expect(kvGets).not.toContain('sync:latest');
+
+      releaseD1.resolve();
+      const res = await resPromise;
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toContain('no-store');
+      expect(batchSizes).toEqual([9]);
+      expect(kvGets).not.toContain('sync:latest');
+    }
   });
 });
 

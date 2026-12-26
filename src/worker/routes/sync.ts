@@ -48,8 +48,11 @@ export function registerSyncRoutes(app: ApiApp): void {
   app.get('/api/sync/status', async (c) => {
     const repo = repoOf(c);
     const cache = cacheOf(c);
-    const recentRuns = await repo.getRecentSyncRuns(8);
-    const latestCachedRaw = await cache.get('sync:latest');
+    const [recentRuns, latestCachedRaw, marketDataQuota] = await Promise.all([
+      repo.getRecentSyncRuns(8),
+      cache.get('sync:latest'),
+      readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
+    ]);
     // A corrupt/legacy KV entry must degrade to "no cached run" (mirrors the
     // /api/sync/health handler), never throw a 500 for a status page.
     let latestCached: unknown = null;
@@ -65,7 +68,6 @@ export function registerSyncRoutes(app: ApiApp): void {
         ? [latestCached as SyncRunRecord]
         : [];
     const runs = recentRuns.length > 0 ? recentRuns : cachedRun;
-    const marketDataQuota = await readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP);
     const geminiMode = derivedGeminiMode(c.env, runs);
     const holdingsDetail = latestStageResult(runs, 'etf_holdings')?.detail ?? '';
     const hasNewsSuccess = latestStageResult(runs, 'news_gemini')?.status === 'ok';
@@ -111,16 +113,27 @@ export function registerSyncRoutes(app: ApiApp): void {
       counts: { securities: 0, listings: 0, holdings: 0, filings: 0, newsClusters: 0, fxRates: 0, valueTrapReports: 0 },
     });
 
-    let recentRuns: Awaited<ReturnType<typeof repo.getRecentSyncRuns>> = [];
-    let evidence = emptyEvidence();
-    let storageError: string | undefined;
-    try {
-      [recentRuns, evidence] = await Promise.all([repo.getRecentSyncRuns(10), repo.getSyncEvidence()]);
-    } catch {
-      // A broken store must surface as a degraded source on this page, not a bare 500.
-      storageError = 'storage-evidence-unavailable';
-      logStructured('error', 'sync_health_evidence_failed', { hasDb: Boolean(c.env?.DB) });
-    }
+    const loadD1State = async () => {
+      try {
+        const [runs, ev] = await Promise.all([repo.getRecentSyncRuns(10), repo.getSyncEvidence()]);
+        return { recentRuns: runs, evidence: ev, storageError: undefined as string | undefined };
+      } catch {
+        // A broken store must surface as a degraded source on this page, not a bare 500.
+        logStructured('error', 'sync_health_evidence_failed', { hasDb: Boolean(c.env?.DB) });
+        return {
+          recentRuns: [] as Awaited<ReturnType<typeof repo.getRecentSyncRuns>>,
+          evidence: emptyEvidence(),
+          storageError: 'storage-evidence-unavailable' as string | undefined,
+        };
+      }
+    };
+
+    const [d1State, marketDataQuota] = await Promise.all([
+      loadD1State(),
+      readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
+    ]);
+    let recentRuns = d1State.recentRuns;
+    const { evidence, storageError } = d1State;
 
     if (!storageError && recentRuns.length === 0) {
       const latestCachedRaw = await cache.get('sync:latest').catch(() => null);
@@ -132,8 +145,6 @@ export function registerSyncRoutes(app: ApiApp): void {
         }
       }
     }
-
-    const marketDataQuota = await readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP);
     const filingsAttempted = stageAttempted(recentRuns, 'filings');
     const hasSecEdgar = filingsAttempted && (evidence.filingCountByRegime['SEC_EDGAR'] ?? 0) > 0;
     const hasEdinet = filingsAttempted && (evidence.filingCountByRegime['JP_EDINET'] ?? 0) > 0;
