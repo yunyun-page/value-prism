@@ -275,6 +275,6 @@ describe('Migrated non-color status cues in CatalystWire and ValueScorecards', (
       'ko',
     );
     expect(koHtml).toContain('<span>우위</span>');
-    expect(koHtml).toContain('<span class="sr-only"> (Forward P/E 섹터 중앙값 상회)</span>');
+    expect(koHtml).toContain('<span class="sr-only"> (선행 P/E 섹터 중앙값 상회)</span>');
   });
 });

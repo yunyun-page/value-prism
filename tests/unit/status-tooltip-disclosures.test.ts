@@ -177,8 +177,8 @@ describe('Keyboard status disclosure buttons (WCAG 2.2 SC 2.1.1)', () => {
       expect(html).not.toContain('<button');
       expect(html).not.toContain('aria-expanded');
       expect(html).not.toContain('aria-controls');
-      expect(html).toContain('fx_ecb · ok · 14');
-      expect(html).toContain('filings · skipped · 0');
+      expect(html).toContain('ECB FX · ok · 14');
+      expect(html).toContain('Filings · skipped · 0');
     });
   });
 });

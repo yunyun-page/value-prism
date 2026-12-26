@@ -108,7 +108,9 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
       lastFetchedAt = fetchedAt;
       callbacks.onData(report);
       callbacks.onError(null);
-      callbacks.onNowTick(fetchedAt);
+      if (paused) {
+        callbacks.onNowTick(fetchedAt);
+      }
     } catch (err) {
       if (activeController !== controller || controller.signal.aborted || isAbortError(err)) return;
       callbacks.onError(err instanceof Error ? err.message : 'Failed to load sync health.');

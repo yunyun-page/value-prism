@@ -242,9 +242,10 @@ describe('i18n dictionary parity', () => {
     expect(koHtml).toContain('단계');
     expect(koHtml).toContain('완료');
     expect(koHtml).toContain('크론');
-    expect(koHtml).toContain('lang="en"');
-    expect(koHtml).toContain('lang="ko"');
-    expect(koHtml).toContain('title="Fetched 12 ECB FX rates"');
+    expect(koHtml).toContain('ECB 환율 · 정상 · 12');
+    expect(koHtml).toContain('aria-expanded="false"');
+    expect(koHtml).toContain('aria-controls=');
+    expect(koHtml).not.toContain('title=');
 
     const enHtml = renderToStaticMarkup(
       createElement(
