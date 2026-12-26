@@ -28,6 +28,7 @@ import type {
   RebalancingDiff,
   RegionGroup,
   RegulatoryFiling,
+  SavedScreen,
   Security,
   SmaPoint,
   SyncRunRecord,
@@ -344,6 +345,7 @@ export interface ScreenerRow extends Security {
  * watchlists appeared empty in local/dev runs without D1. Production always uses D1 watchlist_items.
  */
 const IN_MEMORY_WATCHLISTS = new Map<string, string[]>();
+const IN_MEMORY_SAVED_SCREENS = new Map<string, SavedScreen[]>();
 const IN_MEMORY_ALERTS = new Map<
   string,
   Array<{
@@ -2469,6 +2471,37 @@ export class ValuePrismRepository {
       .prepare('DELETE FROM watchlist_items WHERE user_id = ? AND share_class_figi = ?')
       .bind(userId, figi)
       .run();
+  }
+
+  /** Track B6: named screener screens saved per signed-in user (max 20 enforced by the route). */
+  async getSavedScreens(userId: string): Promise<SavedScreen[]> {
+    if (!this.db) return [...(IN_MEMORY_SAVED_SCREENS.get(userId) ?? [])];
+    await this.init();
+    const row = await this.db
+      .prepare('SELECT saved_screens_json FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ saved_screens_json: string }>();
+    if (!row?.saved_screens_json) return [];
+    try {
+      const parsed = JSON.parse(row.saved_screens_json) as unknown;
+      return Array.isArray(parsed) ? (parsed as SavedScreen[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async setSavedScreens(userId: string, screens: SavedScreen[]): Promise<SavedScreen[]> {
+    const bounded = screens.slice(0, 20);
+    if (!this.db) {
+      IN_MEMORY_SAVED_SCREENS.set(userId, bounded);
+      return [...bounded];
+    }
+    await this.init();
+    await this.db
+      .prepare('UPDATE users SET saved_screens_json = ? WHERE id = ?')
+      .bind(JSON.stringify(bounded), userId)
+      .run();
+    return [...bounded];
   }
 
   /** Track B1: watchlist price alerts owned by the signed-in user. */

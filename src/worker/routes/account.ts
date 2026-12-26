@@ -9,7 +9,7 @@ import {
 } from '../lib/auth';
 import { getAuthenticatedUser, resolveProductionIdentity, resolveRequestedTier } from '../lib/requestAuth';
 import { isGeminiEnabled } from '../services/gemini/runtime';
-import { AuthSessionBodySchema } from '../schemas';
+import { AuthSessionBodySchema, SavedScreensBodySchema } from '../schemas';
 import { repoOf, type ApiApp, type ApiContext } from './helpers';
 
 /** Benchmark Track A8: best-effort per-client request budget for credential-ish endpoints. */
@@ -184,6 +184,31 @@ export function registerAccountRoutes(app: ApiApp): void {
     await repo.removeWatchlistItem(user.userId, c.req.param('figi'));
     const figis = await repo.getWatchlistFigis(user.userId);
     return c.json({ removed: true, figis });
+  });
+
+  // Track B6: saved screener screens (per signed-in user; share URL is the screener query slug).
+  app.get('/api/screener/screens', async (c) => {
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ authenticated: false, screens: [] });
+    const repo = repoOf(c);
+    const screens = await repo.getSavedScreens(user.userId);
+    return c.json({ authenticated: true, screens });
+  });
+
+  app.put('/api/screener/screens', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many saved-screen requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: 'Sign in required to save screens', code: 'AUTH_REQUIRED' }, 401);
+    const raw = await c.req.json().catch(() => ({}));
+    const parsed = SavedScreensBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid saved screens payload', issues: parsed.error.issues }, 400);
+    }
+    const repo = repoOf(c);
+    const screens = await repo.setSavedScreens(user.userId, parsed.data.screens);
+    return c.json({ saved: true, screens });
   });
 
   // Track B1: Watchlist price alerts (MVP storage + CRUD; delivery runs in the batch).

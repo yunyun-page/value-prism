@@ -110,7 +110,8 @@ const INIT_STATEMENTS: string[] = [
   )`,
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
-    tier TEXT NOT NULL CHECK (tier IN ('free', 'pro')), created_at TEXT NOT NULL
+    tier TEXT NOT NULL CHECK (tier IN ('free', 'pro')), created_at TEXT NOT NULL,
+    saved_screens_json TEXT NOT NULL DEFAULT '[]'
   )`,
   `CREATE TABLE IF NOT EXISTS watchlist_items (
     user_id TEXT NOT NULL, security_id TEXT NOT NULL, share_class_figi TEXT NOT NULL,

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { RegionGroup, ValueStyleTag } from '@/shared/types';
+import type { RegionGroup, SavedScreen, ValueStyleTag } from '@/shared/types';
 import { buildScreenerParams } from './screener.params';
 import type { ScreenerFilterValues, ScreenerPreset } from './screener.types';
 
@@ -276,6 +276,35 @@ export function useScreenerFilters() {
     setWatchlistOnly(false);
   };
 
+  /** Track B6: applies a persisted screener screen (full filter snapshot). */
+  const applySavedScreen = useCallback((screen: SavedScreen) => {
+    const f = screen.filters;
+    setSelectedCountries([...f.countries]);
+    setSelectedRegions([...f.regions]);
+    setSelectedSectors([...f.sectors]);
+    setSelectedEtfs([...f.etfs]);
+    setSelectedStyles([...f.styles]);
+    setMinFScore(f.minFScore);
+    setMinOverlap(f.minOverlap);
+    setMaxFwdPe(f.maxFwdPe);
+    setMaxPb(f.maxPb);
+    setMinFcfYield(f.minFcfYield);
+    setMinShareholderYield(f.minShareholderYield);
+    setThesisStatus(f.thesisStatus);
+    setCurrency(f.currency);
+    setSortBy(f.sortBy);
+    setSortDir(f.sortDir);
+    setQ(f.q);
+    setCommittedInputs({
+      q: f.q.trim(),
+      maxFwdPe: f.maxFwdPe,
+      maxPb: f.maxPb,
+      minFcfYield: f.minFcfYield,
+      minShareholderYield: f.minShareholderYield,
+    });
+    setWatchlistOnly(false);
+  }, []);
+
   return {
     values: draftValues,
     queryValues,
@@ -317,6 +346,7 @@ export function useScreenerFilters() {
     handleSort,
     resetAll,
     applyPreset,
+    applySavedScreen,
   };
 }
 

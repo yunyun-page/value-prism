@@ -74,6 +74,7 @@ function createMockControls(overrides: Partial<ScreenerFilterControls> = {}): Sc
     handleSort: noop,
     resetAll: noop,
     applyPreset: noop,
+    applySavedScreen: noop,
     ...overrides,
   };
 }

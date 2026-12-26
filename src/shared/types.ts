@@ -272,6 +272,32 @@ export interface DailyBriefing {
   asOfDate: string;
 }
 
+export interface SavedScreen {
+  id: string;
+  name: string;
+  /** Shareable screener query string (e.g. `etfs=IWVL&minFScore=7`). */
+  slug: string;
+  filters: {
+    countries: string[];
+    regions: RegionGroup[];
+    sectors: string[];
+    etfs: string[];
+    styles: ValueStyleTag[];
+    minFScore: number;
+    minOverlap: number;
+    maxFwdPe: string;
+    maxPb: string;
+    minFcfYield: string;
+    minShareholderYield: string;
+    thesisStatus: string;
+    currency: 'NATIVE' | 'USD';
+    sortBy: string;
+    sortDir: 'asc' | 'desc';
+    q: string;
+  };
+  createdAt: string;
+}
+
 export type SyncStage =
   | 'etf_holdings'
   | 'fx_ecb'

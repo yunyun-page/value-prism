@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/client/lib/auth';
+import { fetchJson } from '@/client/lib/api';
 import { ErrorState } from '@/client/components/AsyncState';
+import type { SavedScreen } from '@/shared/types';
 import { exportScreenerCsv } from './exportCsv';
+import { buildScreenerParams } from './screener.params';
 import { useScreenerFilters } from './useScreenerFilters';
 import { useScreenerResults } from './useScreenerResults';
+import { SavedScreensBar } from './components/SavedScreensBar';
 import { ScreenerCompareBar } from './components/ScreenerCompareBar';
 import { ScreenerFilterBar } from './components/ScreenerFilterBar';
 import { ScreenerTable } from './components/ScreenerTable';
@@ -15,7 +19,7 @@ import { ScreenerToolbar } from './components/ScreenerToolbar';
  * this file only wires them together (plus compare-selection state).
  */
 export function ScreenerPage() {
-  const { watchlistFigis, toggleWatchlist } = useAuth();
+  const { authenticated, watchlistFigis, toggleWatchlist } = useAuth();
   const controls = useScreenerFilters();
   const { rows, totalCount, loading, error, retry } = useScreenerResults({
     queryValues: controls.queryValues,
@@ -23,6 +27,55 @@ export function ScreenerPage() {
     page: controls.page,
   });
   const [compareFigis, setCompareFigis] = useState<string[]>([]);
+  const [savedScreens, setSavedScreens] = useState<SavedScreen[]>([]);
+
+  useEffect(() => {
+    if (!authenticated) {
+      setSavedScreens([]);
+      return;
+    }
+    let cancelled = false;
+    fetchJson<{ screens: SavedScreen[] }>('/api/screener/screens')
+      .then((res) => {
+        if (!cancelled) setSavedScreens(res.screens ?? []);
+      })
+      .catch(() => {
+        // Saved screens are an enhancement; ignore load failures for guests/offline.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated]);
+
+  const persistScreens = useCallback(async (next: SavedScreen[]) => {
+    const res = await fetchJson<{ screens: SavedScreen[] }>('/api/screener/screens', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ screens: next }),
+    });
+    setSavedScreens(res.screens ?? next);
+  }, []);
+
+  const saveCurrentScreen = useCallback(
+    async (name: string) => {
+      const screen: SavedScreen = {
+        id: typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `screen-${Date.now()}`,
+        name,
+        slug: buildScreenerParams(controls.queryValues, { omitDefaults: true }).toString(),
+        filters: controls.queryValues,
+        createdAt: new Date().toISOString(),
+      };
+      await persistScreens([screen, ...savedScreens].slice(0, 20));
+    },
+    [controls.queryValues, persistScreens, savedScreens],
+  );
+
+  const deleteSavedScreen = useCallback(
+    async (id: string) => {
+      await persistScreens(savedScreens.filter((screen) => screen.id !== id));
+    },
+    [persistScreens, savedScreens],
+  );
 
   const toggleCompareFigi = (figi: string) => {
     setCompareFigis((prev) => {
@@ -45,6 +98,14 @@ export function ScreenerPage() {
       />
 
       <ScreenerFilterBar controls={controls} error={error} />
+
+      <SavedScreensBar
+        authenticated={authenticated}
+        screens={savedScreens}
+        onSave={saveCurrentScreen}
+        onApply={controls.applySavedScreen}
+        onDelete={deleteSavedScreen}
+      />
 
       {error && <ErrorState compact message={error} onRetry={retry} />}
 

@@ -166,6 +166,44 @@ export const CompareParamsSchema = z.object({
   range: z._default(z.enum(['1M', '3M', '6M', '1Y']), '6M'),
 });
 
+/** Track B6: persisted screener screens payload validation (max 20 screens/user). */
+const SavedScreenFiltersSchema = z.object({
+  countries: z.array(z.string().check(z.maxLength(2))).check(z.maxLength(30)),
+  regions: z.array(z.enum(REGION_GROUPS)).check(z.maxLength(10)),
+  sectors: z.array(z.string().check(z.maxLength(80))).check(z.maxLength(20)),
+  etfs: z.array(z.string().check(z.maxLength(8))).check(z.maxLength(10)),
+  styles: z.array(z.enum(VALUE_STYLE_TAGS)).check(z.maxLength(10)),
+  minFScore: z.number().check(z.minimum(0), z.maximum(9)),
+  minOverlap: z.number().check(z.minimum(0), z.maximum(7)),
+  maxFwdPe: z.string().check(z.maxLength(20)),
+  maxPb: z.string().check(z.maxLength(20)),
+  minFcfYield: z.string().check(z.maxLength(20)),
+  minShareholderYield: z.string().check(z.maxLength(20)),
+  thesisStatus: z.string().check(z.maxLength(30)),
+  currency: z.enum(['NATIVE', 'USD']),
+  sortBy: z.string().check(z.maxLength(40)),
+  sortDir: z.enum(['asc', 'desc']),
+  q: z.string().check(z.maxLength(80)),
+});
+
+export const SavedScreenSchema = z.object({
+  id: z.string().check(z.minLength(1), z.maxLength(64)),
+  name: z
+    .string()
+    .check(
+      z.minLength(1),
+      z.maxLength(60),
+      z.refine((value) => value.trim().length > 0, { message: 'Screen name must not be blank' }),
+    ),
+  slug: z.string().check(z.maxLength(600)),
+  filters: SavedScreenFiltersSchema,
+  createdAt: z.string().check(z.maxLength(40)),
+});
+
+export const SavedScreensBodySchema = z.object({
+  screens: z.array(SavedScreenSchema).check(z.maxLength(20)),
+});
+
 export const WireParamsSchema = z.object({
   catalystType: z.optional(
     z.enum([
