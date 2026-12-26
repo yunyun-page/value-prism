@@ -10,7 +10,31 @@ import {
 import { getAuthenticatedUser, resolveProductionIdentity, resolveRequestedTier } from '../lib/requestAuth';
 import { isGeminiEnabled } from '../services/gemini/runtime';
 import { AuthSessionBodySchema } from '../schemas';
-import { repoOf, type ApiApp } from './helpers';
+import { repoOf, type ApiApp, type ApiContext } from './helpers';
+
+/** Benchmark Track A8: best-effort per-client request budget for credential-ish endpoints. */
+const AUTH_RATE_LIMIT_PER_MINUTE = 30;
+const rateBuckets = new Map<string, { minute: number; count: number }>();
+
+function checkAuthRateLimit(c: ApiContext): boolean {
+  const ipHeader = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for');
+  if (!ipHeader) {
+    // No edge client identifier (local dev / direct tests): keep the gate best-effort.
+    return true;
+  }
+  const ip = ipHeader;
+  const minute = Math.floor(Date.now() / 60_000);
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || bucket.minute !== minute) {
+    rateBuckets.set(ip, { minute, count: 1 });
+    return true;
+  }
+  bucket.count += 1;
+  if (bucket.count > AUTH_RATE_LIMIT_PER_MINUTE) {
+    return false;
+  }
+  return true;
+}
 
 export function registerAccountRoutes(app: ApiApp): void {
   app.get('/api/auth/me', async (c) => {
@@ -38,6 +62,9 @@ export function registerAccountRoutes(app: ApiApp): void {
   });
 
   app.post('/api/auth/session', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many session requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
     const raw = await c.req.json().catch(() => ({}));
     const parsed = AuthSessionBodySchema.safeParse(raw);
     if (!parsed.success) {
@@ -76,6 +103,18 @@ export function registerAccountRoutes(app: ApiApp): void {
         (hasExplicitDisplayName ? parsed.data.displayName : email.split('@')[0].slice(0, 60));
     } else {
       // Passwordless demo sign-in is restricted strictly to non-production environments.
+      // Benchmark Track A8: an empty or partial body must never fall back to seeded
+      // demo identities — require the caller to state email and displayName explicitly.
+      if (
+        typeof raw !== 'object' ||
+        raw === null ||
+        typeof (raw as Record<string, unknown>).email !== 'string' ||
+        ((raw as Record<string, unknown>).email as string).trim().length === 0 ||
+        typeof (raw as Record<string, unknown>).displayName !== 'string' ||
+        ((raw as Record<string, unknown>).displayName as string).trim().length === 0
+      ) {
+        return c.json({ error: 'Demo sign-in requires explicit email and displayName', code: 'MISSING_SESSION_FIELDS' }, 400);
+      }
       email = parsed.data.email.trim().toLowerCase();
       displayName = parsed.data.displayName;
     }
@@ -123,6 +162,9 @@ export function registerAccountRoutes(app: ApiApp): void {
   });
 
   app.post('/api/watchlist/:figi', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many Watchlist requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required to save Watchlist items', code: 'AUTH_REQUIRED' }, 401);
     const repo = repoOf(c);
@@ -133,6 +175,9 @@ export function registerAccountRoutes(app: ApiApp): void {
   });
 
   app.delete('/api/watchlist/:figi', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many Watchlist requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
     const repo = repoOf(c);
