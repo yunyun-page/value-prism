@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { PulseTreemapSecurity } from '@/shared/types';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import { formatPct } from '@/shared/currency';
 
@@ -168,8 +168,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
         {orderedGroups.map(([groupName, items]) => {
           const totalCap = items.reduce((acc, s) => acc + s.marketCapUsdBillions, 0);
           const groupKey = groupBy === 'region' ? `region.${groupName}` : `sector.${groupName}`;
-          const translatedGroup = t(groupKey);
-          const displayGroupName = translatedGroup === groupKey ? groupName : translatedGroup;
+          const displayGroupName = isTranslationKey(groupKey) ? t(groupKey) : groupName;
           return (
             <div key={groupName}>
               <div className="flex items-center justify-between mb-1.5">
@@ -206,7 +205,14 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                         background: colors.bg,
                         borderColor: colors.border,
                       }}
-                      title={`${row.name} (${row.countryCode}) · ${formatPct(row.dayChangePct)} · Fwd P/E ${row.fwdPe}x · F-Score ${row.piotroskiFScore}/9 · ${row.etfOverlapCount} ETFs`}
+                      title={t('pulse.treemapTileTitle', {
+                        name: row.name,
+                        country: row.countryCode,
+                        change: formatPct(row.dayChangePct),
+                        pe: row.fwdPe,
+                        fScore: row.piotroskiFScore,
+                        etfs: row.etfOverlapCount,
+                      })}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono-num text-[15px] font-extrabold tracking-tight" style={{ color: colors.ink }}>
@@ -238,7 +244,7 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                         <span>{metricText}</span>
                         {!compact && (
                           <span className="text-[11px] font-medium tabular-nums" style={{ color: colors.sub }}>
-                            {row.etfOverlapCount} ETFs
+                            {t('pulse.etfsUnit', { count: row.etfOverlapCount })}
                           </span>
                         )}
                       </div>

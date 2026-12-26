@@ -8,7 +8,7 @@ import {
   DataTableRow,
   DataTableRowHeader,
 } from '@/client/components/DataTable';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { formatMultiple, formatPct } from '@/shared/currency';
 import type { EtfsResponse } from '../etf.types';
 
@@ -31,21 +31,23 @@ export function AnchorEtfTable({ etfs }: AnchorEtfTableProps) {
             className="border-b text-xs uppercase tracking-wider"
             style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
           >
-            <DataTableColumnHeader className="py-3 px-4 font-semibold whitespace-nowrap">ETF / Issuer</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">Strategy Style</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">Market Scope</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">Indexed / Declared</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-4 font-semibold whitespace-nowrap">{t('etfs.colEtfIssuer')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">{t('etfs.colStrategyStyle')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">{t('etfs.colMarketScope')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfDetail.indexedDeclared')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">TER</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">AUM</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">P/E</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">P/B</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-4 font-semibold text-right whitespace-nowrap">1D %</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-4 font-semibold text-right whitespace-nowrap">{t('pulse.metric1d')}</DataTableColumnHeader>
           </DataTableRow>
         </DataTableHead>
         <DataTableBody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
           {etfs.map((etf) => {
             const strategyKey = `strategy.${etf.strategyType}`;
-            const strategyLabel = t(strategyKey);
+            const strategyLabel = isTranslationKey(strategyKey)
+              ? t(strategyKey)
+              : etf.strategyType.replace(/_/g, ' ');
             return (
               <DataTableRow key={etf.ticker} style={{ height: 54 }}>
                 <DataTableRowHeader className="py-3 px-4 text-left font-normal">
@@ -66,7 +68,7 @@ export function AnchorEtfTable({ etfs }: AnchorEtfTableProps) {
                       color: etf.strategyType === 'sector_relative_value' ? 'var(--accent-blue)' : 'var(--positive-ink)',
                     }}
                   >
-                    {strategyLabel === strategyKey ? etf.strategyType.replace(/_/g, ' ') : strategyLabel}
+                    {strategyLabel}
                   </span>
                 </DataTableCell>
                 <DataTableCell className="py-3 px-3 text-xs whitespace-nowrap" style={{ color: 'var(--ink-secondary)' }}>

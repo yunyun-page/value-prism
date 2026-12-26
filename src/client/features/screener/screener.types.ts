@@ -1,8 +1,9 @@
+import type { TranslationKey } from '@/client/lib/i18n';
 import type { RegionGroup, ValueStyleTag } from '@/shared/types';
 
 export interface ScreenerPreset {
   id: string;
-  label: string;
+  labelKey: TranslationKey;
   apply: {
     countries?: string[];
     etfs?: string[];

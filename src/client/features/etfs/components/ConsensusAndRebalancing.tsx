@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { EtfsResponse } from '../etf.types';
 
@@ -32,7 +32,11 @@ export function ConsensusAndRebalancing({ consensusHoldings, rebalancingDiffs }:
                   <span style={{ color: 'var(--ink-primary)' }}>{sec.name}</span>
                 </Link>
                 <div className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-                  {sec.countryCode} · {sec.gicsSector} · F-Score <span className="font-mono-num font-semibold">{sec.piotroskiFScore}/9</span>
+                  {sec.countryCode} · {(() => {
+                    const key = `sector.${sec.gicsSector}`;
+                    return isTranslationKey(key) ? t(key) : sec.gicsSector;
+                  })()} · {t('pulse.metricFScore')}{' '}
+                  <span className="font-mono-num font-semibold">{sec.piotroskiFScore}/9</span>
                 </div>
               </div>
               <div className="flex flex-wrap gap-1.5">

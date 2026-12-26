@@ -8,7 +8,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import type { Locale } from '@/client/lib/i18n';
+import type { Locale, TranslationKey } from '@/client/lib/i18n';
 import type { SyncOverallStatus, SyncSourceStatus } from '@/shared/types';
 
 export interface StatusMeta {
@@ -69,14 +69,14 @@ export function formatRelative(
   iso: string | null,
   nowMs: number,
   locale: Locale,
-  t: (key: string) => string,
+  t: (key: TranslationKey) => string,
 ): string {
   if (!iso) return t('sync.never');
   const ms = Date.parse(iso.length === 10 ? `${iso}T00:00:00.000Z` : iso);
   if (!Number.isFinite(ms)) return t('sync.never');
   const diffSec = Math.floor((nowMs - ms) / 1000);
   if (diffSec < 60) return t('sync.justNow');
-  const join = (n: number, key: string) => (locale === 'ko' ? `${n}${t(key)}` : `${n} ${t(key)}`);
+  const join = (n: number, key: TranslationKey) => (locale === 'ko' ? `${n}${t(key)}` : `${n} ${t(key)}`);
   if (diffSec < 3600) return join(Math.floor(diffSec / 60), 'sync.agoMin');
   if (diffSec < 172_800) return join(Math.floor(diffSec / 3600), 'sync.agoHours');
   return join(Math.floor(diffSec / 86_400), 'sync.agoDays');

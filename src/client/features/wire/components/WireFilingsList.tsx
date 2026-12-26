@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { FileCheck2 } from 'lucide-react';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { WireResponse } from '../wire.types';
 
@@ -14,8 +14,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
   const { t } = useI18n();
   const formatRegime = (regime: string) => {
     const key = `regime.${regime}`;
-    const label = t(key);
-    return label === key ? regime.replace(/_/g, ' ') : label;
+    return isTranslationKey(key) ? t(key) : regime.replace(/_/g, ' ');
   };
 
   return (
@@ -29,7 +28,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
           {t('wire.officialFilings')} ({data.filingsTotal ?? data.filings.length})
           {(data.filingsTotal ?? data.filings.length) > data.filings.length && (
             <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              {' '}· showing {data.filings.length}
+              {t('wire.showingCount', { count: data.filings.length })}
             </span>
           )}
         </h2>

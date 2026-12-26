@@ -23,19 +23,20 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
         </h2>
         <div className="space-y-2.5 text-sm">
           {[
-            { label: 'Forward P/E', val: formatMultiple(security.fwdPe), med: formatMultiple(sectorMedians.fwdPe), better: security.fwdPe <= sectorMedians.fwdPe },
-            { label: 'Price / Book (P/B)', val: formatMultiple(security.pbRatio), med: formatMultiple(sectorMedians.pbRatio), better: security.pbRatio <= sectorMedians.pbRatio },
+            { key: 'fwdPe', label: t('scorecard.fwdPe'), val: formatMultiple(security.fwdPe), med: formatMultiple(sectorMedians.fwdPe), better: security.fwdPe <= sectorMedians.fwdPe },
+            { key: 'pb', label: t('scorecard.pb'), val: formatMultiple(security.pbRatio), med: formatMultiple(sectorMedians.pbRatio), better: security.pbRatio <= sectorMedians.pbRatio },
             {
-              label: 'EV / Operating Cash Flow',
-              val: security.evToCfo > 0 ? formatMultiple(security.evToCfo) : 'N/A (GICS 40)',
-              med: sectorMedians.evToCfo > 0 ? formatMultiple(sectorMedians.evToCfo) : 'Excluded',
+              key: 'evToCfo',
+              label: t('scorecard.evToCfo'),
+              val: security.evToCfo > 0 ? formatMultiple(security.evToCfo) : t('scorecard.evToCfoNaGics40'),
+              med: sectorMedians.evToCfo > 0 ? formatMultiple(sectorMedians.evToCfo) : t('scorecard.excluded'),
               better: security.evToCfo > 0 && security.evToCfo <= sectorMedians.evToCfo,
             },
-            { label: 'Free Cash Flow Yield', val: `${security.fcfYieldPct.toFixed(1)}%`, med: `${sectorMedians.fcfYieldPct.toFixed(1)}%`, better: security.fcfYieldPct >= sectorMedians.fcfYieldPct },
-            { label: 'Total Shareholder Yield', val: `${security.shareholderYieldPct.toFixed(2)}%`, med: `${sectorMedians.shareholderYieldPct.toFixed(2)}%`, better: security.shareholderYieldPct >= sectorMedians.shareholderYieldPct },
+            { key: 'fcfYield', label: t('scorecard.fcfYield'), val: `${security.fcfYieldPct.toFixed(1)}%`, med: `${sectorMedians.fcfYieldPct.toFixed(1)}%`, better: security.fcfYieldPct >= sectorMedians.fcfYieldPct },
+            { key: 'totalShYield', label: t('scorecard.totalShYield'), val: `${security.shareholderYieldPct.toFixed(2)}%`, med: `${sectorMedians.shareholderYieldPct.toFixed(2)}%`, better: security.shareholderYieldPct >= sectorMedians.shareholderYieldPct },
           ].map((m) => (
             <div
-              key={m.label}
+              key={m.key}
               className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 px-3 rounded-lg"
               style={{ background: 'var(--bg-surface-subtle)' }}
             >
@@ -58,7 +59,7 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
                   />
                 )}
                 <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  med {m.med}
+                  {t('scorecard.medianPrefix')} {m.med}
                 </span>
               </div>
             </div>
@@ -92,7 +93,7 @@ export function ValueScorecards({ security, sectorMedians }: ValueScorecardsProp
                 style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}
               >
                 <span className="font-medium" style={{ color: 'var(--ink-secondary)' }}>
-                  {item.label}
+                  {t(`piotroski.signal.${item.key}`)}
                 </span>
                 {pass ? (
                   <StatusIcon icon={CheckCircle2} label={t('piotroski.pass')} className="w-4 h-4 shrink-0" style={{ color: 'var(--positive)' }} />

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown } from 'lucide-react';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import type { SyncStatusResponse } from '../wire.types';
 
 interface PipelineStatusStripProps {
@@ -14,20 +14,6 @@ function humanizeKey(raw: string): string {
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
-
-const ADAPTER_VALUE_LABELS: Record<string, string> = {
-  'twelve-data': 'Twelve Data',
-  'seed-fallback': 'Seed Fallback',
-  'live-api': 'Live API',
-  'not-configured': 'Not Configured',
-  'github-actions': 'GitHub Actions',
-  'frankfurter-v2': 'Frankfurter v2',
-  'ishares-csv': 'iShares CSV',
-  'sec-edgar': 'SEC EDGAR',
-  'edinet-v2': 'EDINET v2',
-  'marketaux': 'Marketaux',
-  'gemini-cascade': 'Gemini Cascade',
-};
 
 export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
   const { t } = useI18n();
@@ -68,16 +54,27 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
 
   const formatAdapterKey = (k: string): string => {
     const key = `wire.adapter.${k}`;
-    const label = t(key);
-    return label === key ? humanizeKey(k) : label;
+    return isTranslationKey(key) ? t(key) : humanizeKey(k);
   };
 
-  const formatAdapterValue = (v: string): string => ADAPTER_VALUE_LABELS[v] ?? humanizeKey(v);
+  const formatAdapterValue = (v: string): string => {
+    const key = `wire.adapterValue.${v}`;
+    return isTranslationKey(key) ? t(key) : humanizeKey(v);
+  };
 
   const formatStage = (stage: string): string => {
     const key = `wire.stage.${stage}`;
-    const label = t(key);
-    return label === key ? humanizeKey(stage) : label;
+    return isTranslationKey(key) ? t(key) : humanizeKey(stage);
+  };
+
+  const formatStageStatus = (status: string): string => {
+    const key = `wire.stageStatus.${status}`;
+    return isTranslationKey(key) ? t(key) : status;
+  };
+
+  const formatTrigger = (trigger: string): string => {
+    const key = `sync.triggerSource.${trigger}`;
+    return isTranslationKey(key) ? t(key) : trigger;
   };
 
   return (
@@ -98,7 +95,7 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
             {t('wire.pipelineTitle')}
           </SectionHeading>
           <span className="font-mono-num px-2 py-0.5 rounded border" style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}>
-            Cron: {syncStatus.cronSchedule} UTC
+            {t('wire.cronLabel', { schedule: syncStatus.cronSchedule })}
           </span>
         </div>
         {syncStatus.latestRun ? (
@@ -108,7 +105,7 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
             ) : (
               <AlertCircle className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} aria-hidden="true" />
             )}
-            {t('wire.lastRun')} ({syncStatus.latestRun.triggerSource}): {syncStatus.latestRun.completedAt.slice(0, 19).replace('T', ' ')} UTC
+            {t('wire.lastRun')} ({formatTrigger(syncStatus.latestRun.triggerSource)}): {syncStatus.latestRun.completedAt.slice(0, 19).replace('T', ' ')} UTC
           </span>
         ) : (
           <span style={{ color: 'var(--ink-muted)' }}>{t('wire.noRuns')}</span>
@@ -143,9 +140,16 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
               style={{ background: 'var(--accent-blue-soft)', borderColor: 'var(--accent-blue-border)', color: 'var(--accent-blue)' }}
             >
               <span>
-                Twelve Data Credits: <strong>{syncStatus.marketDataQuota.dailyUsed}/{syncStatus.marketDataQuota.dailyCap}</strong> day ·{' '}
-                <strong>{syncStatus.marketDataQuota.minuteUsed}/{syncStatus.marketDataQuota.minuteCap}</strong> min
-                {` · ${restrictedExchanges.length} MICs plan-skipped`}
+                {t('wire.twelveDataCredits')}{' '}
+                <strong>
+                  {syncStatus.marketDataQuota.dailyUsed}/{syncStatus.marketDataQuota.dailyCap}
+                </strong>{' '}
+                {t('sync.perDay')} ·{' '}
+                <strong>
+                  {syncStatus.marketDataQuota.minuteUsed}/{syncStatus.marketDataQuota.minuteCap}
+                </strong>{' '}
+                {t('sync.perMinute')}
+                {t('wire.micsPlanSkipped', { count: restrictedExchanges.length })}
               </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 shrink-0 transition-transform ${quotaOpen ? 'rotate-180' : ''}`}
@@ -157,8 +161,15 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
               className="px-2.5 py-1 rounded-md border font-mono-num"
               style={{ background: 'var(--accent-blue-soft)', borderColor: 'var(--accent-blue-border)', color: 'var(--accent-blue)' }}
             >
-              Twelve Data Credits: <strong>{syncStatus.marketDataQuota.dailyUsed}/{syncStatus.marketDataQuota.dailyCap}</strong> day ·{' '}
-              <strong>{syncStatus.marketDataQuota.minuteUsed}/{syncStatus.marketDataQuota.minuteCap}</strong> min
+              {t('wire.twelveDataCredits')}{' '}
+              <strong>
+                {syncStatus.marketDataQuota.dailyUsed}/{syncStatus.marketDataQuota.dailyCap}
+              </strong>{' '}
+              {t('sync.perDay')} ·{' '}
+              <strong>
+                {syncStatus.marketDataQuota.minuteUsed}/{syncStatus.marketDataQuota.minuteCap}
+              </strong>{' '}
+              {t('sync.perMinute')}
             </span>
           )
         )}
@@ -214,7 +225,7 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
                           : 'var(--ink-muted)',
                   }}
                 >
-                  {st.status}
+                  {formatStageStatus(st.status)}
                 </span>
               </div>
               <div className="text-[11px] font-mono-num mt-0.5" style={{ color: 'var(--ink-muted)' }}>

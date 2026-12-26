@@ -37,7 +37,12 @@ export function SyncQuotaPanel({ data }: SyncQuotaPanelProps) {
               label={`${t('sync.marketQuota')} (${t('sync.perDay')})`}
               value={quota.dailyUsed}
               max={quota.dailyCap}
-              valueText={`${quota.dailyUsed} of ${quota.dailyCap} per ${t('sync.perDay')} (${dailyPct}%)`}
+              valueText={t('progress.quotaValueText', {
+                used: quota.dailyUsed,
+                cap: quota.dailyCap,
+                unit: t('sync.perDay'),
+                pct: dailyPct,
+              })}
             />
           </div>
           {quota.restrictedExchanges.length > 0 && (

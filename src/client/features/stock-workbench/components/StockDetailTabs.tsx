@@ -1,5 +1,5 @@
 import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
 import { Tabs, type TabItem } from '@/client/components/ui/Tabs';
@@ -18,13 +18,11 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
   const { t } = useI18n();
   const formatRegime = (regime: string) => {
     const key = `regime.${regime}`;
-    const label = t(key);
-    return label === key ? regime.replace(/_/g, ' ') : label;
+    return isTranslationKey(key) ? t(key) : regime.replace(/_/g, ' ');
   };
   const formatCatalyst = (catalystType: string) => {
     const key = `catalyst.${catalystType}`;
-    const label = t(key);
-    return label === key ? catalystType.replace(/_/g, ' ') : label;
+    return isTranslationKey(key) ? t(key) : catalystType.replace(/_/g, ' ');
   };
 
   const tabItems: TabItem<StockDetailTab>[] = [

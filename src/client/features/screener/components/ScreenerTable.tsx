@@ -12,19 +12,18 @@ import {
 } from '@/client/components/DataTable';
 import { SortableColumnHeader, type SortDirection } from '@/client/components/ui/SortableColumnHeader';
 import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n, type TranslationKey } from '@/client/lib/i18n';
 import { ThesisBadge } from '@/client/components/thesis/ThesisBadge';
 import { formatCurrencyValue, formatMultiple, formatPct } from '@/shared/currency';
 import type { ScreenerRow } from '@/worker/db/repository';
 import { PAGE_SIZE } from '../screener.constants';
 
-const SORT_COLUMN_LABELS: Record<string, string> = {
-  dayChangePct: '1D %',
-  fwdPe: 'Fwd P/E',
-  pbRatio: 'P/B',
-  fcfYieldPct: 'FCF Yld',
-  shareholderYieldPct: 'Sh. Yield',
-  piotroskiFScore: 'F-Score',
+const SORT_COLUMN_LABEL_KEYS: Record<string, TranslationKey> = {
+  dayChangePct: 'pulse.metric1d',
+  fwdPe: 'pulse.metricFwdPe',
+  fcfYieldPct: 'screener.colFcfYld',
+  shareholderYieldPct: 'screener.colShYield',
+  piotroskiFScore: 'pulse.metricFScore',
 };
 
 interface ScreenerTableProps {
@@ -68,7 +67,8 @@ export function ScreenerTable({
     const prev = prevSortRef.current;
     if (prev.sortBy !== sortBy || prev.sortDir !== sortDir) {
       prevSortRef.current = { sortBy, sortDir };
-      const columnLabel = SORT_COLUMN_LABELS[sortBy] ?? sortBy;
+      const colKey = SORT_COLUMN_LABEL_KEYS[sortBy];
+      const columnLabel = colKey ? t(colKey) : sortBy === 'pbRatio' ? 'P/B' : sortBy;
       const directionLabel = sortDir === 'asc' ? t('screener.sortAsc') : t('screener.sortDesc');
       setSortAnnouncement(t('screener.sortedBy', { column: columnLabel, direction: directionLabel }));
     }
@@ -119,12 +119,12 @@ export function ScreenerTable({
           >
             <DataTableColumnHeader className="py-3 px-4 font-semibold">{t('screener.securityVenue')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</DataTableColumnHeader>
-            <SortableColumnHeader column="dayChangePct" label="1D %" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-            <SortableColumnHeader column="fwdPe" label="Fwd P/E" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="dayChangePct" label={t('pulse.metric1d')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="fwdPe" label={t('pulse.metricFwdPe')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
             <SortableColumnHeader column="pbRatio" label="P/B" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-            <SortableColumnHeader column="fcfYieldPct" label="FCF Yld" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-            <SortableColumnHeader column="shareholderYieldPct" label="Sh. Yield" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-            <SortableColumnHeader column="piotroskiFScore" label="F-Score" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />
+            <SortableColumnHeader column="fcfYieldPct" label={t('screener.colFcfYld')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="shareholderYieldPct" label={t('screener.colShYield')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="piotroskiFScore" label={t('pulse.metricFScore')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />
             <DataTableColumnHeader className="py-3 px-3 font-semibold">{t('screener.etfOverlap')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-4 font-semibold">{t('thesis.aiThesis')}</DataTableColumnHeader>
           </DataTableRow>
@@ -173,7 +173,13 @@ export function ScreenerTable({
                         </span>
                       </div>
                       <div className="text-xs font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-                        {row.name} <span style={{ color: 'var(--ink-muted)' }}>· {row.gicsSector}</span>
+                        {row.name}{' '}
+                        <span style={{ color: 'var(--ink-muted)' }}>
+                          · {(() => {
+                            const sectorKey = `sector.${row.gicsSector}`;
+                            return isTranslationKey(sectorKey) ? t(sectorKey) : row.gicsSector;
+                          })()}
+                        </span>
                       </div>
                     </Link>
                   </div>
@@ -231,7 +237,7 @@ export function ScreenerTable({
           {!loading && !error && rows.length === 0 && (
             <DataTableRow>
               <DataTableCell colSpan={10} className="py-10 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
-                No developed-market value securities match the active filters.
+                {t('screener.noMatch')}
               </DataTableCell>
             </DataTableRow>
           )}

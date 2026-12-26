@@ -9,7 +9,7 @@ import {
   DataTableRow,
   DataTableRowHeader,
 } from '@/client/components/DataTable';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { SyncHealthReport, SyncStageResult } from '@/shared/types';
 import { formatAbsolute, formatRelative } from '../syncStatus';
@@ -23,12 +23,17 @@ interface StageChipProps {
 }
 
 function StageChip({ stage, isExpanded, panelId, onToggle, registerTrigger }: StageChipProps) {
+  const { t } = useI18n();
   const color =
     stage.status === 'ok'
       ? 'var(--positive-ink)'
       : stage.status === 'error'
         ? 'var(--negative-ink)'
         : 'var(--warning-ink)';
+  const stageKey = `wire.stage.${stage.stage}`;
+  const statusKey = `wire.stageStatus.${stage.status}`;
+  const stageLabel = isTranslationKey(stageKey) ? t(stageKey) : stage.stage;
+  const statusLabel = isTranslationKey(statusKey) ? t(statusKey) : stage.status;
   const hasDetail = (stage.detail?.trim() ?? '').length > 0;
 
   if (!hasDetail) {
@@ -37,7 +42,7 @@ function StageChip({ stage, isExpanded, panelId, onToggle, registerTrigger }: St
         className="inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono-num text-[11px]"
         style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color }}
       >
-        {stage.stage} · {stage.status} · {stage.count}
+        {stageLabel} · {statusLabel} · {stage.count}
       </span>
     );
   }
@@ -57,7 +62,7 @@ function StageChip({ stage, isExpanded, panelId, onToggle, registerTrigger }: St
       }}
     >
       <span>
-        {stage.stage} · {stage.status} · {stage.count}
+        {stageLabel} · {statusLabel} · {stage.count}
       </span>
       <ChevronDown
         className={`w-3 h-3 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
@@ -68,7 +73,7 @@ function StageChip({ stage, isExpanded, panelId, onToggle, registerTrigger }: St
 }
 
 function RunStagesCell({ runId, stages }: { runId: string; stages: SyncStageResult[] }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [expandedStage, setExpandedStage] = useState<string | null>(null);
   const panelBaseId = useId();
   const cellRef = useRef<HTMLDivElement>(null);
@@ -118,6 +123,10 @@ function RunStagesCell({ runId, stages }: { runId: string; stages: SyncStageResu
     setExpandedStage((prev) => (prev === stageKey ? null : stageKey));
   };
 
+  const activeStageKey = activeStage ? `wire.stage.${activeStage.stage}` : '';
+  const activeStageLabel =
+    activeStage && isTranslationKey(activeStageKey) ? t(activeStageKey) : (activeStage?.stage ?? '');
+
   return (
     <div ref={cellRef} className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
@@ -147,7 +156,7 @@ function RunStagesCell({ runId, stages }: { runId: string; stages: SyncStageResu
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold" style={{ color: 'var(--ink-primary)' }}>
-              {t('sync.stageDetailLabel', { stage: activeStage.stage })}
+              {t('sync.stageDetailLabel', { stage: activeStageLabel })}
             </span>
             <button
               type="button"
@@ -158,7 +167,11 @@ function RunStagesCell({ runId, stages }: { runId: string; stages: SyncStageResu
               {t('common.close')}
             </button>
           </div>
-          <p className="font-mono-num text-[11px] break-words" style={{ color: 'var(--ink-secondary)' }}>
+          <p
+            className="font-mono-num text-[11px] break-words"
+            style={{ color: 'var(--ink-secondary)' }}
+            lang={locale === 'ko' ? 'en' : undefined}
+          >
             {activeStage.detail?.trim()}
           </p>
         </div>
@@ -189,13 +202,16 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
           <DataTableHead>
             <DataTableRow style={{ color: 'var(--ink-muted)' }}>
               <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.lastSync')}</DataTableColumnHeader>
-              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">Trigger</DataTableColumnHeader>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.trigger')}</DataTableColumnHeader>
               <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2 pr-3">{t('sync.status')}</DataTableColumnHeader>
-              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2">Stages</DataTableColumnHeader>
+              <DataTableColumnHeader className="text-left font-bold uppercase tracking-wider py-2">{t('sync.stages')}</DataTableColumnHeader>
             </DataTableRow>
           </DataTableHead>
           <DataTableBody>
-            {data.recentRuns.map((run) => (
+            {data.recentRuns.map((run) => {
+              const triggerKey = `sync.triggerSource.${run.triggerSource}`;
+              const statusKey = `sync.runStatus.${run.status}`;
+              return (
               <DataTableRow key={run.id} className="border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <DataTableRowHeader className="py-2.5 pr-3 text-left font-normal whitespace-nowrap">
                   <span className="font-mono-num font-semibold">{formatAbsolute(run.completedAt, locale)}</span>{' '}
@@ -203,7 +219,9 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
                     ({formatRelative(run.completedAt, nowTick, locale, t)})
                   </span>
                 </DataTableRowHeader>
-                <DataTableCell className="py-2.5 pr-3 font-mono-num">{run.triggerSource}</DataTableCell>
+                <DataTableCell className="py-2.5 pr-3 font-mono-num">
+                  {isTranslationKey(triggerKey) ? t(triggerKey) : run.triggerSource}
+                </DataTableCell>
                 <DataTableCell className="py-2.5 pr-3">
                   <span
                     className="inline-flex px-2 py-0.5 rounded-full font-bold"
@@ -212,14 +230,15 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
                       background: run.status === 'completed' ? 'var(--positive-soft)' : 'var(--warning-soft)',
                     }}
                   >
-                    {run.status}
+                    {isTranslationKey(statusKey) ? t(statusKey) : run.status}
                   </span>
                 </DataTableCell>
                 <DataTableCell className="py-2.5">
                   <RunStagesCell runId={run.id} stages={run.stepSummary} />
                 </DataTableCell>
               </DataTableRow>
-            ))}
+              );
+            })}
           </DataTableBody>
         </DataTable>
       )}

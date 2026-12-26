@@ -13,11 +13,7 @@ import { useTheme } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { useAuth } from '@/client/lib/auth';
 import { PageTitleContext } from '@/client/lib/pageTitle';
-import {
-  PUBLISHER_EXCLUSION_DISCLAIMER,
-  TRADINGVIEW_ATTRIBUTION_URL,
-  UNIVERSE_ATTRIBUTION_NOTICE,
-} from '@/shared/compliance';
+import { TRADINGVIEW_ATTRIBUTION_URL } from '@/shared/compliance';
 import { QuickSearchModal } from './QuickSearchModal';
 import { useQuickSearch } from './useQuickSearch';
 import { AnchorRibbon } from './AnchorRibbon';
@@ -51,6 +47,7 @@ function shellVariantFor(path: string): ShellVariant {
 }
 
 function ComplianceFooter() {
+  const { t } = useI18n();
   return (
     <footer
       className="border-t mt-10 py-6 text-xs"
@@ -59,22 +56,22 @@ function ComplianceFooter() {
       <div className="max-w-[1560px] mx-auto px-4 sm:px-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="font-display font-bold" style={{ color: 'var(--accent-blue-ink)' }}>
-            Value Prism · Halftone Cyan · Cloudflare Workers + D1 + KV · Strict 23 Developed Markets Allowlist
+            {t('footer.tagline')}
           </span>
           <div className="flex flex-wrap items-center gap-3">
             <ExternalSourceLink
               href={TRADINGVIEW_ATTRIBUTION_URL}
-              label="Charts powered by TradingView Lightweight Charts™ v5"
+              label={t('footer.tradingView')}
               iconPosition="end"
               className="inline-flex items-center gap-1 rounded-full border px-3 py-1 hover:border-[var(--brand-cyan)] transition-colors"
               style={{ color: 'var(--accent-blue-ink)', borderColor: 'var(--border-default)', background: 'var(--bg-surface-subtle)' }}
             />
-            <span>FX Reference: Frankfurter API v2 (ECB)</span>
-            <span>Filings: SEC EDGAR · Japan FSA EDINET v2</span>
+            <span>{t('footer.fxReference')}</span>
+            <span>{t('footer.filingsReference')}</span>
           </div>
         </div>
-        <p className="leading-relaxed">{UNIVERSE_ATTRIBUTION_NOTICE}</p>
-        <p className="leading-relaxed">{PUBLISHER_EXCLUSION_DISCLAIMER}</p>
+        <p className="leading-relaxed">{t('compliance.universeNotice')}</p>
+        <p className="leading-relaxed">{t('compliance.publisherDisclaimer')}</p>
       </div>
     </footer>
   );
@@ -249,7 +246,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     searchTriggerRef: quickSearch.searchTriggerRef,
     onCycleTier: cycleTier,
     searchLabel: t('nav.searchTrigger'),
-    tierLabel: !authenticated ? 'Guest' : user?.tier === 'pro' ? 'Pro (50/d)' : 'Free (5/d)',
+    tierLabel: !authenticated
+      ? t('shell.tierGuest')
+      : user?.tier === 'pro'
+        ? t('shell.tierPro')
+        : t('shell.tierFree'),
     tierActive: authenticated,
     onToggleLocale: toggleLocale,
     onToggleTheme: toggleTheme,

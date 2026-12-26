@@ -9,7 +9,7 @@ import {
   DataTableRow,
   DataTableRowHeader,
 } from '@/client/components/DataTable';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { formatMultiple } from '@/shared/currency';
 import type { Security } from '@/shared/types';
 import type { StockDetailResponse } from '../stock.types';
@@ -22,24 +22,26 @@ interface PeersTableProps {
 export function PeersTable({ security, peers }: PeersTableProps) {
   const { t } = useI18n();
   const headingId = useId();
+  const sectorKey = `sector.${security.gicsSector}`;
+  const sectorLabel = isTranslationKey(sectorKey) ? t(sectorKey) : security.gicsSector;
 
   return (
     <section className="vp-card rounded-2xl overflow-hidden">
       <div className="vp-halftone-cyan px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-default)' }}>
         <h2 id={headingId} className="font-display text-sm font-bold" style={{ color: 'var(--ink-primary)' }}>
-          {t('stock.peers')} — {security.gicsSector}
+          {t('stock.peers')} — {sectorLabel}
         </h2>
       </div>
       <DataTable aria-labelledby={headingId} className="w-full text-left border-collapse text-xs">
         <DataTableHead>
           <DataTableRow style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}>
-            <DataTableColumnHeader className="py-2.5 px-4 font-semibold">Peer</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-3 font-semibold">Country</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">Fwd P/E</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-4 font-semibold">{t('peers.colPeer')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-3 font-semibold">{t('peers.colCountry')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('pulse.metricFwdPe')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">P/B</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">FCF Yield</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">Sh. Yield</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-4 font-semibold text-center">F-Score</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('peers.colFcfYield')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('peers.colShYield')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-4 font-semibold text-center">{t('pulse.metricFScore')}</DataTableColumnHeader>
           </DataTableRow>
         </DataTableHead>
         <DataTableBody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
@@ -66,7 +68,7 @@ export function PeersTable({ security, peers }: PeersTableProps) {
                           color: 'var(--accent-blue)',
                         }}
                       >
-                        Current
+                        {t('peers.current')}
                       </span>
                     )}
                   </div>

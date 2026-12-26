@@ -26,7 +26,7 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
   const { theme } = useTheme();
   const seriesColors = getCompareSeriesColors(theme);
   const headingId = useId();
-  const valuationRows = buildValuationRows(items, range);
+  const valuationRows = buildValuationRows(items, range, t);
 
   return (
     <section
@@ -44,7 +44,7 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
             className="border-b text-xs uppercase tracking-wider"
             style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
           >
-            <DataTableColumnHeader className="py-3 px-4 font-semibold">Metric</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-4 font-semibold">{t('compare.colMetric')}</DataTableColumnHeader>
             {items.map((it, idx) => (
               <DataTableColumnHeader key={it.security.shareClassFigi} className="py-3 px-4 font-semibold text-right">
                 <Link to={`/stocks/${it.security.shareClassFigi}`} className="inline-flex items-center gap-1.5 hover:underline">
@@ -90,8 +90,8 @@ export function ValuationMatrix({ items, range }: ValuationMatrixProps) {
                           style={{ borderColor: 'var(--positive)', color: 'var(--positive-ink)' }}
                         >
                           <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
-                          <span>Best</span>
-                          <span className="sr-only"> (best value for {row.label})</span>
+                          <span>{t('compare.best')}</span>
+                          <span className="sr-only">{t('compare.bestValueSr', { metric: row.label })}</span>
                         </span>
                       )}
                     </span>

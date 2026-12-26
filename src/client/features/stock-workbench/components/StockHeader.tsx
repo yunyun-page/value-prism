@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { Award, Check, GitCompareArrows, Layers, Star } from 'lucide-react';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { MarketDelayBadge } from '@/client/components/compliance/MarketDelayBadge';
 import { formatCurrencyValue, formatPct, normalizeLondonPence } from '@/shared/currency';
 import type { EtfHoldingSnapshot, ExchangeListing, Range52W, Security } from '@/shared/types';
@@ -41,12 +41,15 @@ export function StockHeader({
               {security.shareClassFigi}
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-secondary)' }}>
-              {security.countryCode} · {t(`sector.${security.gicsSector}`) === `sector.${security.gicsSector}` ? security.gicsSector : t(`sector.${security.gicsSector}`)}
+              {security.countryCode} · {(() => {
+                const key = `sector.${security.gicsSector}`;
+                return isTranslationKey(key) ? t(key) : security.gicsSector;
+              })()}
             </span>
             {security.etfOverlapCount >= 3 && (
               <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full" style={{ background: 'var(--positive-soft)', color: 'var(--positive-ink)' }}>
                 <Award className="w-3.5 h-3.5" aria-hidden="true" />
-                {t('stock.consensusBadge')} ({security.etfOverlapCount}/7 ETFs)
+                {t('stock.consensusBadge')} ({t('stock.etfOverlapSuffix', { count: security.etfOverlapCount })})
               </span>
             )}
           </div>
@@ -99,7 +102,7 @@ export function StockHeader({
             </span>
             {gbpNorm.wasPence && (
               <span className="font-mono-num text-xs" style={{ color: 'var(--ink-muted)' }}>
-                (£{gbpNorm.price.toFixed(2)} GBP normalized)
+                {t('stock.gbpNormalized', { price: gbpNorm.price.toFixed(2) })}
               </span>
             )}
           </div>
@@ -204,7 +207,7 @@ export function StockHeader({
                     width: `${(security.dividendYieldPct / security.shareholderYieldPct) * 100}%`,
                     background: 'var(--accent-blue)',
                   }}
-                  title={`Dividend Yield: ${security.dividendYieldPct.toFixed(2)}%`}
+                  title={t('stock.dividendYieldTitle', { pct: security.dividendYieldPct.toFixed(2) })}
                 />
                 <div
                   className="h-full"
@@ -212,7 +215,7 @@ export function StockHeader({
                     width: `${(security.buybackYieldPct / security.shareholderYieldPct) * 100}%`,
                     background: 'var(--positive)',
                   }}
-                  title={`Buyback Yield: ${security.buybackYieldPct.toFixed(2)}%`}
+                  title={t('stock.buybackYieldTitle', { pct: security.buybackYieldPct.toFixed(2) })}
                 />
               </>
             )}

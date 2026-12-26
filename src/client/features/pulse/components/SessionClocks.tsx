@@ -25,8 +25,9 @@ export function SessionClocks({ sessions }: SessionClocksProps) {
       </span>
       {sessions.map((ex) => {
         const isOpen = ex.status === 'OPEN';
+        const statusLabel = t(`pulse.sessionStatus.${ex.status}`);
         return (
-          <span key={ex.mic} className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${ex.label} · ${ex.status}`}>
+          <span key={ex.mic} className="inline-flex items-center gap-1.5 whitespace-nowrap" title={`${ex.label} · ${statusLabel}`}>
             <span
               className="w-1.5 h-1.5 rounded-full shrink-0"
               style={{ background: isOpen ? 'var(--positive)' : 'var(--ink-muted)', opacity: isOpen ? 1 : 0.45 }}
@@ -42,7 +43,7 @@ export function SessionClocks({ sessions }: SessionClocksProps) {
               className="text-[10px] font-bold tracking-wide"
               style={{ color: isOpen ? 'var(--positive)' : 'var(--ink-muted)' }}
             >
-              {ex.status}
+              {statusLabel}
             </span>
           </span>
         );

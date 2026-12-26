@@ -1,5 +1,5 @@
 import { getChartPalette } from '@/client/components/charts/chartPalette';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import type { FactorPercentileProfile, Security } from '@/shared/types';
 
@@ -45,9 +45,10 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
         <span className="text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
           {t('stock.radarPercentileVs')}{' '}
           {factorPercentiles.scope === 'sector'
-            ? t(`sector.${security.gicsSector}`) === `sector.${security.gicsSector}`
-              ? security.gicsSector
-              : t(`sector.${security.gicsSector}`)
+            ? (() => {
+                const key = `sector.${security.gicsSector}`;
+                return isTranslationKey(key) ? t(key) : security.gicsSector;
+              })()
             : t('stock.radarUniverse')}{' '}
           (n={factorPercentiles.sampleSize}) · {t('stock.radarImpersonal')}
         </span>

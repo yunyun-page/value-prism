@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type FocusEvent } from 'react';
 import { Sparkles, ShieldCheck } from 'lucide-react';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import type { AiProvenance } from '@/shared/types';
-import { PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
 import { useI18n } from '@/client/lib/i18n';
 
 interface AiProvenanceBadgeProps {
@@ -11,7 +10,8 @@ interface AiProvenanceBadgeProps {
 
 export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
   const [open, setOpen] = useState(false);
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const enLang = locale === 'ko' ? 'en' : undefined;
   const panelId = useId();
   const descId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -84,11 +84,11 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
         aria-describedby={descId}
       >
         <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-        <span>AI-Generated</span>
+        <span>{t('ai.generated')}</span>
         <span className="opacity-60" aria-hidden="true">
           ·
         </span>
-        <span className="font-mono-num">{provenance.modelId}</span>
+        <span className="font-mono-num" lang={enLang}>{provenance.modelId}</span>
       </button>
       <span id={descId} className="sr-only">
         {t('ai.provenanceDesc')}
@@ -107,7 +107,7 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
           <div className="flex items-center justify-between mb-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--accent-ai)' }}>
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              EU AI Act Art. 50 Provenance
+              {t('ai.euProvenanceTitle')}
             </span>
             <button
               type="button"
@@ -115,21 +115,24 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
               className="inline-flex items-center justify-center min-h-[24px] min-w-[24px] px-2 py-1 text-xs rounded cursor-pointer"
               style={{ color: 'var(--ink-muted)' }}
             >
-              Close
+              {t('ai.close')}
             </button>
           </div>
           <div className="text-xs space-y-1.5 mb-3" style={{ color: 'var(--ink-secondary)' }}>
             <div>
-              Model: <span className="font-mono-num font-semibold">{provenance.modelId}</span>
+              {t('ai.model')}{' '}
+              <span className="font-mono-num font-semibold" lang={enLang}>
+                {provenance.modelId}
+              </span>
             </div>
             <div>
-              Generated: <span className="font-mono-num">{utcLabel}</span>
+              {t('ai.generatedAt')} <span className="font-mono-num">{utcLabel}</span>
             </div>
           </div>
           {provenance.sourceUrls.length > 0 && (
             <div className="mb-3">
               <div className="text-[11px] font-semibold uppercase tracking-wider mb-1" style={{ color: 'var(--ink-muted)' }}>
-                Primary Sources
+                {t('ai.primarySources')}
               </div>
               <ul className="space-y-1">
                 {provenance.sourceUrls.slice(0, 4).map((url) => (
@@ -146,7 +149,7 @@ export function AiProvenanceBadge({ provenance }: AiProvenanceBadgeProps) {
             </div>
           )}
           <p className="text-[11px] leading-relaxed pt-2 border-t" style={{ color: 'var(--ink-muted)', borderColor: 'var(--border-subtle)' }}>
-            {PUBLISHER_EXCLUSION_DISCLAIMER}
+            {t('compliance.publisherDisclaimer')}
           </p>
         </div>
       )}

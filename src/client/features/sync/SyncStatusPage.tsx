@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
 import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useSyncHealth } from './useSyncHealth';
@@ -76,10 +76,13 @@ export function SyncStatusPage() {
       <SyncSummaryCards data={data} />
 
       {/* Per-source status, grouped */}
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const groupKey = `sync.group.${group}`;
+        const groupLabel = isTranslationKey(groupKey) ? t(groupKey) : group;
+        return (
         <section key={group} className="space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
-            {group}
+            {groupLabel}
           </h2>
           <div className="grid grid-cols-1 gap-3">
             {data.sources
@@ -89,7 +92,8 @@ export function SyncStatusPage() {
               ))}
           </div>
         </section>
-      ))}
+        );
+      })}
 
       {/* Provider quotas */}
       <SyncQuotaPanel data={data} />

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Layers, PieChart, Globe2 } from 'lucide-react';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n, type TranslationKey } from '@/client/lib/i18n';
 import { fetchJson } from '@/client/lib/api';
 import { formatMultiple } from '@/shared/currency';
 import type { AnchorEtf, PortfolioXRayResult } from '@/shared/types';
@@ -12,12 +12,12 @@ interface PortfolioXRayCardProps {
   etfs: AnchorEtf[];
 }
 
-const XRAY_PRESETS: Array<{ label: string; weights: Record<string, number> }> = [
-  { label: 'Global Core (IWVL 60 / AVDV 40)', weights: { IWVL: 60, AVDV: 40 } },
-  { label: 'US + Intl Deep (VTV 50 / DFIV 50)', weights: { VTV: 50, DFIV: 50 } },
-  { label: 'Enhanced + EAFE (VLUE 45 / EFV 35 / AVDV 20)', weights: { VLUE: 45, EFV: 35, AVDV: 20 } },
+const XRAY_PRESETS: Array<{ labelKey: TranslationKey; weights: Record<string, number> }> = [
+  { labelKey: 'etfs.xrayPreset.globalCore', weights: { IWVL: 60, AVDV: 40 } },
+  { labelKey: 'etfs.xrayPreset.usIntlDeep', weights: { VTV: 50, DFIV: 50 } },
+  { labelKey: 'etfs.xrayPreset.enhancedEafe', weights: { VLUE: 45, EFV: 35, AVDV: 20 } },
   {
-    label: 'Equal 7-ETF',
+    labelKey: 'etfs.xrayPreset.equal7',
     weights: { IWVL: 14, XDEV: 14, EFV: 14, VLUE: 15, VTV: 15, DFIV: 14, AVDV: 14 },
   },
 ];
@@ -75,7 +75,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
         })
         .catch((err: unknown) => {
           if (err instanceof Error && err.name === 'AbortError') return;
-          setXrayError(err instanceof Error ? err.message : 'Portfolio X-Ray calculation failed.');
+          setXrayError(err instanceof Error ? err.message : t('etfs.xrayError'));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -86,7 +86,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [weights]);
+  }, [weights, t]);
 
   const applyPreset = (presetWeights: Record<string, number>) => {
     hasUserInteractedRef.current = true;
@@ -117,7 +117,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
         <div className="flex flex-wrap gap-1.5">
           {XRAY_PRESETS.map((p) => (
             <button
-              key={p.label}
+              key={p.labelKey}
               type="button"
               onClick={() => applyPreset(p.weights)}
               className="px-3 py-1 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
@@ -127,7 +127,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                 color: 'var(--ink-secondary)',
               }}
             >
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
@@ -191,18 +191,19 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
         <div aria-busy={loading} className="space-y-5">
           <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 transition-opacity ${loading ? 'opacity-60' : ''}`}>
             {[
-              { label: 'Weighted TER', value: `${result.weightedTerPct.toFixed(2)}%` },
-              { label: 'Weighted P/E', value: formatMultiple(result.weightedPe) },
-              { label: 'Weighted P/B', value: formatMultiple(result.weightedPb) },
-              { label: 'Weighted F-Score', value: `${result.weightedFScore.toFixed(1)} / 9` },
-              { label: 'Sh. Yield', value: `${result.weightedShareholderYieldPct.toFixed(2)}%` },
+              { key: 'ter', label: t('etfs.xrayKpi.weightedTer'), value: `${result.weightedTerPct.toFixed(2)}%` },
+              { key: 'pe', label: t('etfDetail.weightedPe'), value: formatMultiple(result.weightedPe) },
+              { key: 'pb', label: t('etfDetail.weightedPb'), value: formatMultiple(result.weightedPb) },
+              { key: 'fscore', label: t('etfs.xrayKpi.weightedFScore'), value: `${result.weightedFScore.toFixed(1)} / 9` },
+              { key: 'shYield', label: t('peers.colShYield'), value: `${result.weightedShareholderYieldPct.toFixed(2)}%` },
               {
-                label: 'Top-10 / Unique',
+                key: 'top10',
+                label: t('etfs.xrayKpi.top10Unique'),
                 value: `${result.top10ConcentrationPct.toFixed(1)}% · ${result.uniqueSecuritiesCount}`,
               },
             ].map((kpi) => (
               <div
-                key={kpi.label}
+                key={kpi.key}
                 className="rounded-lg border p-3"
                 style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}
               >
@@ -246,7 +247,10 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                         <span style={{ color: 'var(--ink-primary)' }}>{h.name}</span>
                       </Link>
                       <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        {h.countryCode} · {h.gicsSector} ·{' '}
+                        {h.countryCode} · {(() => {
+                          const key = `sector.${h.gicsSector}`;
+                          return isTranslationKey(key) ? t(key) : h.gicsSector;
+                        })()} ·{' '}
                         {h.contributingEtfs.map((c) => `${c.etfTicker} ${c.contributionPct.toFixed(1)}%`).join(' + ')}
                       </div>
                     </div>
@@ -268,7 +272,10 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                   <div key={s.sector} className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="truncate pr-2" style={{ color: 'var(--ink-secondary)' }}>
-                        {s.sector}
+                        {(() => {
+                          const key = `sector.${s.sector}`;
+                          return isTranslationKey(key) ? t(key) : s.sector;
+                        })()}
                       </span>
                       <span className="font-mono-num font-semibold shrink-0">{s.weightPct.toFixed(1)}%</span>
                     </div>
@@ -300,7 +307,10 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                     <div className="flex justify-between text-xs">
                       <span style={{ color: 'var(--ink-secondary)' }}>
                         <span className="font-mono-num font-bold mr-1">{c.countryCode}</span>
-                        {c.region}
+                        {(() => {
+                          const key = `region.${c.region}`;
+                          return isTranslationKey(key) ? t(key) : c.region;
+                        })()}
                       </span>
                       <span className="font-mono-num font-semibold">{c.weightPct.toFixed(1)}%</span>
                     </div>

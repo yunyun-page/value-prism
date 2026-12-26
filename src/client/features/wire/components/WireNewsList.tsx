@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Newspaper } from 'lucide-react';
 import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
 import type { WireResponse } from '../wire.types';
@@ -15,8 +15,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
   const { t } = useI18n();
   const formatCatalyst = (catalystType: string) => {
     const key = `catalyst.${catalystType}`;
-    const label = t(key);
-    return label === key ? catalystType.replace(/_/g, ' ') : label;
+    return isTranslationKey(key) ? t(key) : catalystType.replace(/_/g, ' ');
   };
 
   return (
@@ -30,7 +29,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
           {t('wire.newsClusters')} ({data.newsTotal ?? data.news.length})
           {(data.newsTotal ?? data.news.length) > data.news.length && (
             <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              {' '}· showing {data.news.length}
+              {t('wire.showingCount', { count: data.news.length })}
             </span>
           )}
         </h2>
