@@ -45,268 +45,51 @@ import { MAX_SCREENER_FILTER_TOKENS } from '../schemas';
 import { ensureBarsForListings, ensureDatabaseReady, rebuildFtsSearchIndex, SEED_BARS_END_DATE_ISO } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
+import {
+  buildFilingWhereClause,
+  buildNewsClusterWhereClause,
+  filterSeedFilings,
+  filterSeedNewsClusters,
+  NEWS_CLUSTER_COLUMNS,
+  NEWS_SOURCE_ARTICLE_COLUMNS,
+  normalizeFilingQuery,
+  normalizeNewsClusterQuery,
+  REGULATORY_FILING_COLUMNS,
+  SOURCE_ARTICLE_CHUNK_SIZE,
+  type FilingFacets,
+  type FilingQuery,
+  type NewsClusterQuery,
+  type ScreenerQuery,
+  type ScreenerRow,
+  type SearchHit,
+} from './queries';
+import {
+  IN_MEMORY_ALERTS,
+  IN_MEMORY_PORTFOLIOS,
+  IN_MEMORY_SAVED_SCREENS,
+  IN_MEMORY_WATCHLISTS,
+} from './fallbackStore';
+import type { RepositoryPort } from './ports';
+import {
+  chunkItems,
+  D1_MAX_BIND_PARAMS,
+  escapeLikePattern,
+  loadSeedData,
+  runBatchedStatements,
+  sqlPlaceholders,
+} from './utils';
 
-let seedDataPromise: Promise<typeof import('./seedData')> | null = null;
+export { escapeLikePattern } from './utils';
+export type {
+  FilingFacets,
+  FilingQuery,
+  NewsClusterQuery,
+  ScreenerQuery,
+  ScreenerRow,
+  SearchHit,
+} from './queries';
 
-function loadSeedData(): Promise<typeof import('./seedData')> {
-  if (!seedDataPromise) {
-    seedDataPromise = import('./seedData').catch((err) => {
-      seedDataPromise = null;
-      throw err;
-    });
-  }
-  return seedDataPromise;
-}
-
-export interface ScreenerQuery {
-  countries?: string[];
-  sectors?: string[];
-  regions?: RegionGroup[];
-  etfs?: string[];
-  styles?: ValueStyleTag[];
-  minOverlap?: number;
-  minFScore?: number;
-  maxFwdPe?: number;
-  maxPb?: number;
-  minFcfYield?: number;
-  minShareholderYield?: number;
-  thesisStatus?: ThesisStatus;
-  currency?: 'NATIVE' | 'USD';
-  sortBy?: 'marketCapUsdBillions' | 'fwdPe' | 'pbRatio' | 'evToCfo' | 'fcfYieldPct' | 'shareholderYieldPct' | 'piotroskiFScore' | 'etfOverlapCount' | 'dayChangePct';
-  sortDir?: 'asc' | 'desc';
-  q?: string;
-  watchlistOnly?: boolean;
-  watchlistFigis?: string[];
-  limit?: number;
-  offset?: number;
-}
-
-export interface NewsClusterQuery {
-  securityId?: string;
-  catalystType?: string;
-  country?: string;
-  sentiment?: NewsEventCluster['fundamentalImpact'];
-  q?: string;
-  limit?: number;
-}
-
-export interface FilingQuery {
-  securityId?: string;
-  regime?: RegulatoryFiling['regime'];
-  catalystType?: string;
-  country?: string;
-  q?: string;
-  limit?: number;
-}
-
-export interface FilingFacets {
-  regimes: Record<string, number>;
-  catalystTypes: Record<string, number>;
-  countries: Record<string, number>;
-}
-
-const NEWS_CLUSTER_COLUMNS = [
-  'id',
-  'primary_security_id',
-  'primary_ticker',
-  'security_name',
-  'share_class_figi',
-  'country_code',
-  'english_headline',
-  'catalyst_type',
-  'sentiment_score',
-  'fundamental_impact',
-  'value_factor_affected',
-  'ai_summary_bullets_json',
-  'ai_provenance_json',
-  'first_seen_at',
-  'last_updated_at',
-].join(', ');
-
-const NEWS_SOURCE_ARTICLE_COLUMNS = [
-  'id',
-  'cluster_id',
-  'title',
-  'short_snippet',
-  'canonical_url',
-  'source_domain',
-  'language',
-  'published_at',
-].join(', ');
-
-const REGULATORY_FILING_COLUMNS = [
-  'id',
-  'security_id',
-  'share_class_figi',
-  'primary_ticker',
-  'security_name',
-  'country_code',
-  'regime',
-  'doc_code',
-  'title',
-  'filed_at',
-  'source_url',
-  'catalyst_tag',
-  'insider_cluster_count',
-  'ai_summary',
-  'ai_provenance_json',
-].join(', ');
-
-const SOURCE_ARTICLE_CHUNK_SIZE = 500;
-const D1_MAX_BIND_PARAMS = 100;
 const MAX_SCREENER_WHERE_BINDINGS = D1_MAX_BIND_PARAMS - 2; // Reserve 2 slots for LIMIT ? OFFSET ?
-
-export function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, '\\$&');
-}
-
-function normalizeNewsClusterQuery(filterOrSecurityId?: string | NewsClusterQuery): NewsClusterQuery {
-  if (typeof filterOrSecurityId === 'string') {
-    return { securityId: filterOrSecurityId };
-  }
-  return filterOrSecurityId ?? {};
-}
-
-function normalizeFilingQuery(filterOrSecurityId?: string | FilingQuery, limitArg?: number): FilingQuery {
-  if (typeof filterOrSecurityId === 'string' || filterOrSecurityId === undefined) {
-    return { securityId: filterOrSecurityId, limit: limitArg };
-  }
-  return { ...filterOrSecurityId, limit: filterOrSecurityId.limit ?? limitArg };
-}
-
-function buildNewsClusterWhereClause(query: NewsClusterQuery): { whereSql: string; params: unknown[] } {
-  const clauses: string[] = [];
-  const params: unknown[] = [];
-  if (query.securityId) {
-    clauses.push('primary_security_id = ?');
-    params.push(query.securityId);
-  }
-  if (query.catalystType) {
-    clauses.push('catalyst_type = ?');
-    params.push(query.catalystType);
-  }
-  const country = query.country?.trim();
-  if (country) {
-    clauses.push('country_code = ?');
-    params.push(country.toUpperCase());
-  }
-  if (query.sentiment) {
-    clauses.push('fundamental_impact = ?');
-    params.push(query.sentiment);
-  }
-  const needle = query.q?.trim();
-  if (needle) {
-    clauses.push("LOWER(english_headline || ' ' || security_name || ' ' || primary_ticker) LIKE ? ESCAPE '\\'");
-    params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
-  }
-  return {
-    whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
-    params,
-  };
-}
-
-function buildFilingWhereClause(
-  query: FilingQuery,
-  omit?: 'regime' | 'catalystType' | 'country',
-): { whereSql: string; params: unknown[] } {
-  const clauses: string[] = [];
-  const params: unknown[] = [];
-  if (query.securityId) {
-    clauses.push('security_id = ?');
-    params.push(query.securityId);
-  }
-  if (query.regime && omit !== 'regime') {
-    clauses.push('regime = ?');
-    params.push(query.regime);
-  }
-  if (query.catalystType && omit !== 'catalystType') {
-    clauses.push('catalyst_tag = ?');
-    params.push(query.catalystType);
-  }
-  const country = query.country?.trim();
-  if (country && omit !== 'country') {
-    clauses.push('country_code = ?');
-    params.push(country.toUpperCase());
-  }
-  const needle = query.q?.trim();
-  if (needle) {
-    const tokens = needle.split(/[^a-zA-Z0-9]+/).filter(Boolean);
-    if (tokens.length > 0) {
-      // Track B4: FTS5 MATCH over regulatory_filings_fts (title/summary/ticker/
-      // issuer/country/regime/docCode/catalyst) instead of a LIKE table scan.
-      const ftsExpr = tokens.map((tok) => `"${tok}"*`).join(' AND ');
-      clauses.push('id IN (SELECT filing_id FROM regulatory_filings_fts WHERE regulatory_filings_fts MATCH ?)');
-      params.push(ftsExpr);
-    } else {
-      clauses.push("LOWER(title || ' ' || security_name || ' ' || primary_ticker || ' ' || doc_code) LIKE ? ESCAPE '\\'");
-      params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
-    }
-  }
-  return {
-    whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
-    params,
-  };
-}
-
-async function filterSeedNewsClusters(query: NewsClusterQuery): Promise<NewsEventCluster[]> {
-  const { SEED_NEWS_CLUSTERS } = await loadSeedData();
-  const country = query.country?.trim().toUpperCase();
-  const needle = query.q?.trim().toLowerCase();
-  return SEED_NEWS_CLUSTERS.filter((n) => {
-    if (query.securityId && n.primarySecurityId !== query.securityId) return false;
-    if (query.catalystType && n.catalystType !== query.catalystType) return false;
-    if (country && n.countryCode !== country) return false;
-    if (query.sentiment && n.fundamentalImpact !== query.sentiment) return false;
-    if (needle && !`${n.englishHeadline} ${n.securityName} ${n.primaryTicker}`.toLowerCase().includes(needle)) {
-      return false;
-    }
-    return true;
-  }).sort((a, b) => b.lastUpdatedAt.localeCompare(a.lastUpdatedAt));
-}
-
-function ftsTokens(value: string): string[] {
-  return value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-}
-
-async function filterSeedFilings(query: FilingQuery): Promise<RegulatoryFiling[]> {
-  const { SEED_FILINGS } = await loadSeedData();
-  const country = query.country?.trim().toUpperCase();
-  const needle = query.q?.trim();
-  // Mirror the SQLite FTS5 prefix-match semantics (every token must prefix-match
-  // a token in the indexed filing columns) so seed and D1 results stay identical.
-  const tokens = needle ? ftsTokens(needle) : [];
-  return SEED_FILINGS.filter((f) => {
-    if (query.securityId && f.securityId !== query.securityId) return false;
-    if (query.regime && f.regime !== query.regime) return false;
-    if (query.catalystType && f.catalystTag !== query.catalystType) return false;
-    if (country && f.countryCode !== country) return false;
-    if (tokens.length > 0) {
-      const haystack = ftsTokens(
-        `${f.title} ${f.aiSummary} ${f.primaryTicker} ${f.securityName} ${f.countryCode} ${f.regime} ${f.docCode} ${f.catalystTag}`,
-      );
-      if (!tokens.every((tok) => haystack.some((h) => h.startsWith(tok)))) return false;
-    } else if (needle) {
-      const rawHay = `${f.title} ${f.primaryTicker} ${f.securityName} ${f.docCode}`.toLowerCase();
-      if (!rawHay.includes(needle.toLowerCase())) return false;
-    }
-    return true;
-  }).sort((a, b) => b.filedAt.localeCompare(a.filedAt));
-}
-
-export interface SearchHit {
-  securityId: string;
-  shareClassFigi: string;
-  isin: string;
-  name: string;
-  countryCode: string;
-  gicsSector: string;
-  primaryTicker: string;
-  primaryMic: string;
-  etfOverlapCount: number;
-  piotroskiFScore: number;
-}
-
-export type { PulseTreemapSecurity };
 
 interface SearchSecurityRow {
   id: string;
@@ -332,38 +115,7 @@ const SEARCH_SECURITY_COLUMNS =
 const SEARCH_SECURITY_COLUMNS_ALIASED =
   's.id, s.share_class_figi, s.isin, s.name, s.country_code, s.gics_sector, s.etf_overlap_count, s.piotroski_f_score';
 
-export interface ScreenerRow extends Security {
-  primaryListing: ExchangeListing;
-  etfMemberships: Array<{ etfTicker: string; weightPct: number }>;
-  thesisStatus: ThesisStatus;
-  displayPrice: number;
-  displayCurrency: string;
-  normalizedGbpPrice?: number;
-}
-
-/**
- * Seed-mode (no D1) watchlist fallback. A repository instance is created per request, so the store
- * must live at module level — previously the no-DB path silently discarded adds (`return []`) and
- * watchlists appeared empty in local/dev runs without D1. Production always uses D1 watchlist_items.
- */
-const IN_MEMORY_WATCHLISTS = new Map<string, string[]>();
-const IN_MEMORY_SAVED_SCREENS = new Map<string, SavedScreen[]>();
-const IN_MEMORY_PORTFOLIOS = new Map<string, StoredPortfolioPosition[]>();
-const IN_MEMORY_ALERTS = new Map<
-  string,
-  Array<{
-    id: string;
-    shareClassFigi: string;
-    alertType: 'price_above' | 'price_below';
-    threshold: number;
-    currency: string;
-    active: number;
-    createdAt: string;
-    lastTriggeredAt: string | null;
-  }>
->();
-
-export class ValuePrismRepository {
+export class ValuePrismRepository implements RepositoryPort {
   constructor(
     private readonly db?: D1Database,
     private readonly env?: { ENVIRONMENT?: string },
@@ -522,15 +274,12 @@ export class ValuePrismRepository {
 
     await this.init();
     const uniqueIdentifiers = Array.from(new Set(identifiers));
-    const chunks: string[][] = [];
-    for (let i = 0; i < uniqueIdentifiers.length; i += 50) {
-      chunks.push(uniqueIdentifiers.slice(i, i + 50));
-    }
+    const chunks = chunkItems(uniqueIdentifiers, 50);
 
     const db = this.db;
     const chunkResults = await Promise.all(
       chunks.map((chunk) => {
-        const placeholders = chunk.map(() => '?').join(',');
+        const placeholders = sqlPlaceholders(chunk.length);
         return db
           .prepare(
             `SELECT * FROM securities WHERE share_class_figi IN (${placeholders}) OR id IN (${placeholders})`,
@@ -568,9 +317,8 @@ export class ValuePrismRepository {
     }
     await this.init();
     const found: Security[] = [];
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT * FROM securities WHERE id IN (${placeholders})`)
         .bind(...chunk)
@@ -623,9 +371,8 @@ export class ValuePrismRepository {
     }
     await this.init();
     const found: ExchangeListing[] = [];
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT * FROM exchange_listings WHERE security_id IN (${placeholders})`)
         .bind(...chunk)
@@ -999,9 +746,8 @@ export class ValuePrismRepository {
     }
     await this.init();
     const found: EtfHoldingSnapshot[] = [];
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT * FROM etf_holding_snapshots WHERE security_id IN (${placeholders})`)
         .bind(...chunk)
@@ -1062,14 +808,11 @@ export class ValuePrismRepository {
     // Fetch source articles only for the bounded set of returned clusters: a single
     // IN (...) query for default page sizes, or parallel bounded chunks when larger.
     const clusterIds = clusterRows.map((r) => String(r.id));
-    const chunks: string[][] = [];
-    for (let i = 0; i < clusterIds.length; i += SOURCE_ARTICLE_CHUNK_SIZE) {
-      chunks.push(clusterIds.slice(i, i + SOURCE_ARTICLE_CHUNK_SIZE));
-    }
+    const chunks = chunkItems(clusterIds, SOURCE_ARTICLE_CHUNK_SIZE);
     const db = this.db;
     const chunkResults = await Promise.all(
       chunks.map((chunk) => {
-        const placeholders = chunk.map(() => '?').join(',');
+        const placeholders = sqlPlaceholders(chunk.length);
         return db
           .prepare(`SELECT ${NEWS_SOURCE_ARTICLE_COLUMNS} FROM news_source_articles WHERE cluster_id IN (${placeholders})`)
           .bind(...chunk)
@@ -1244,9 +987,8 @@ export class ValuePrismRepository {
       return map;
     }
     await this.init();
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT security_id, report_json FROM value_trap_reports WHERE security_id IN (${placeholders})`)
         .bind(...chunk)
@@ -1299,9 +1041,8 @@ export class ValuePrismRepository {
       return map;
     }
 
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT security_id, thesis_status FROM value_trap_reports WHERE security_id IN (${placeholders})`)
         .bind(...chunk)
@@ -1516,15 +1257,12 @@ export class ValuePrismRepository {
         barsByListing.set(id, []);
       }
 
-      const chunks: string[][] = [];
-      for (let i = 0; i < listingIds.length; i += 50) {
-        chunks.push(listingIds.slice(i, i + 50));
-      }
+      const chunks = chunkItems(listingIds, 50);
 
       const db = this.db;
       const chunkResults = await Promise.all(
         chunks.map((chunk) => {
-          const placeholders = chunk.map(() => '?').join(',');
+          const placeholders = sqlPlaceholders(chunk.length);
           return db
             .prepare(
               `SELECT * FROM daily_bars WHERE listing_id IN (${placeholders}) ORDER BY listing_id ASC, timestamp_sec ASC`,
@@ -1913,9 +1651,8 @@ export class ValuePrismRepository {
   private async getSearchSecuritiesByIds(securityIds: string[]): Promise<SearchSecurityRow[]> {
     if (!this.db || securityIds.length === 0) return [];
     const found: SearchSecurityRow[] = [];
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(`SELECT ${SEARCH_SECURITY_COLUMNS} FROM securities WHERE id IN (${placeholders})`)
         .bind(...chunk)
@@ -1928,9 +1665,8 @@ export class ValuePrismRepository {
   private async getSearchListingsBySecurityIds(securityIds: string[]): Promise<SearchListing[]> {
     if (!this.db || securityIds.length === 0) return [];
     const found: SearchListing[] = [];
-    for (let i = 0; i < securityIds.length; i += 500) {
-      const chunk = securityIds.slice(i, i + 500);
-      const placeholders = chunk.map(() => '?').join(',');
+    for (const chunk of chunkItems(securityIds, 500)) {
+      const placeholders = sqlPlaceholders(chunk.length);
       const { results } = await this.db
         .prepare(
           `SELECT security_id, local_ticker, mic, is_primary FROM exchange_listings WHERE security_id IN (${placeholders})`,
@@ -2111,9 +1847,7 @@ export class ValuePrismRepository {
       );
     }
 
-    for (let i = 0; i < updateStmts.length; i += 50) {
-      await this.db.batch(updateStmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, updateStmts, 50);
     return updateStmts.length;
   }
 
@@ -2190,9 +1924,7 @@ export class ValuePrismRepository {
       );
     }
 
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
 
     if (!deferDerivedRebuilds) {
       await this.recalculateSecurityOverlapAndStyleTags();
@@ -2591,9 +2323,7 @@ export class ValuePrismRepository {
           ),
       ),
     ];
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     return stored;
   }
 
@@ -2800,9 +2530,7 @@ export class ValuePrismRepository {
           .bind(u.dayChangePct, u.updatedAt, u.mic, u.ticker),
       );
     }
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     return updates.length;
   }
 
@@ -2826,9 +2554,7 @@ export class ValuePrismRepository {
         )
         .bind(b.listingId, b.timestampSec, b.open, b.high, b.low, b.close, b.volume),
     );
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     return bars.length;
   }
 
@@ -2850,9 +2576,7 @@ export class ValuePrismRepository {
           .bind(b.listingId, b.timestampSec, b.open, b.high, b.low, b.close, b.volume),
       ),
     ];
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     return bars.length;
   }
 
@@ -2940,9 +2664,7 @@ export class ValuePrismRepository {
         );
       }
     }
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     return validated.length;
   }
 
@@ -2974,9 +2696,7 @@ export class ValuePrismRepository {
           JSON.stringify(f.aiProvenance),
         ),
     );
-    for (let i = 0; i < stmts.length; i += 50) {
-      await this.db.batch(stmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, stmts, 50);
     // Keep the Track B4 filings FTS index in lockstep with the upserted rows.
     const ftsStmts = filings.flatMap((f) => [
       this.db!.prepare('DELETE FROM regulatory_filings_fts WHERE filing_id = ?').bind(f.id),
@@ -2997,9 +2717,7 @@ export class ValuePrismRepository {
           f.catalystTag,
         ),
     ]);
-    for (let i = 0; i < ftsStmts.length; i += 50) {
-      await this.db.batch(ftsStmts.slice(i, i + 50));
-    }
+    await runBatchedStatements(this.db, ftsStmts, 50);
     return filings.length;
   }
 

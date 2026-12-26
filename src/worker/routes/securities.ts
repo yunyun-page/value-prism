@@ -3,7 +3,7 @@ import { PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
 import { fetchEcbFxRates } from '../services/fx/frankfurter';
 import { buildPrimaryListingMap } from '../lib/listings';
 import { BarsParamsSchema, CompareParamsSchema, SearchParamsSchema } from '../schemas';
-import { cacheOf, repoOf, type ApiApp } from './helpers';
+import { cacheOf, portsOf, type ApiApp } from './helpers';
 
 export function registerSecurityRoutes(app: ApiApp): void {
   app.get('/api/compare', async (c) => {
@@ -23,8 +23,8 @@ export function registerSecurityRoutes(app: ApiApp): void {
       return c.json({ error: 'Provide between 2 and 4 unique security FIGIs to compare' }, 400);
     }
 
-    const repo = repoOf(c);
-    const items = await repo.getCompareBundle(figis, parsed.data.range);
+    const { securities } = portsOf(c);
+    const items = await securities.getCompareBundle(figis, parsed.data.range);
     if (items.length !== figis.length || items.length < 2) {
       return c.json({ error: 'One or more requested developed-market securities were not found' }, 404);
     }
@@ -42,10 +42,10 @@ export function registerSecurityRoutes(app: ApiApp): void {
     if (!parsed.success) {
       return c.json({ error: 'Invalid search parameters', issues: parsed.error.issues }, 400);
     }
-    const repo = repoOf(c);
+    const { securities } = portsOf(c);
     const [hits, etfs] = await Promise.all([
-      repo.searchSecurities(parsed.data.q, parsed.data.limit),
-      repo.getAnchorEtfs(),
+      securities.searchSecurities(parsed.data.q, parsed.data.limit),
+      securities.getAnchorEtfs(),
     ]);
     const needle = parsed.data.q.trim().toLowerCase();
     const etfHits = (
@@ -73,32 +73,32 @@ export function registerSecurityRoutes(app: ApiApp): void {
 
   app.get('/api/stocks/:figi', async (c) => {
     const figi = c.req.param('figi');
-    const repo = repoOf(c);
+    const { securities: securitiesPort, holdings, research, news, filings } = portsOf(c);
     const cache = cacheOf(c);
-    const security = await repo.getSecurityByIdentifier(figi);
+    const security = await securitiesPort.getSecurityByIdentifier(figi);
     if (!security) {
       return c.json({ error: `Security not found in developed value universe: ${figi}` }, 404);
     }
 
     const [secListings, secHoldings, valueTrapReport, secNews, secFilings, fx, sectorSecurities] =
       await Promise.all([
-        repo.getListingsForSecurity(security.id),
-        repo.getHoldingsForSecurity(security.id),
-        repo.getValueTrapReport(security.id),
-        repo.getNewsClusters(security.id),
-        repo.getFilings(security.id),
+        securitiesPort.getListingsForSecurity(security.id),
+        holdings.getHoldingsForSecurity(security.id),
+        research.getValueTrapReport(security.id),
+        news.getNewsClusters(security.id),
+        filings.getFilings(security.id),
         fetchEcbFxRates(cache),
-        repo.getSecuritiesBySector(security.gicsSector),
+        securitiesPort.getSecuritiesBySector(security.gicsSector),
       ]);
     const securities = [...sectorSecurities].sort(
       (a, b) => b.marketCapUsdBillions - a.marketCapUsdBillions,
     );
     // Percentile fallback sample is only needed when the sector cohort is too small.
-    const allUniverse = securities.length >= 4 ? securities : await repo.getAllSecurities();
+    const allUniverse = securities.length >= 4 ? securities : await securitiesPort.getAllSecurities();
     const peerIds = securities.map((p) => p.id);
     const [listings, thesisStatuses] = await Promise.all([
-      repo.getListingsForSecurities(peerIds),
-      repo.getThesisStatusMap(peerIds),
+      securitiesPort.getListingsForSecurities(peerIds),
+      research.getThesisStatusMap(peerIds),
     ]);
 
     const primaryBySec = buildPrimaryListingMap(listings);
@@ -143,8 +143,8 @@ export function registerSecurityRoutes(app: ApiApp): void {
     if (!parsed.success) {
       return c.json({ error: 'Invalid bars query parameters', issues: parsed.error.issues }, 400);
     }
-    const repo = repoOf(c);
-    const result = await repo.getBarsAndMarkers(
+    const { securities } = portsOf(c);
+    const result = await securities.getBarsAndMarkers(
       figi,
       parsed.data.listingId,
       parsed.data.range,

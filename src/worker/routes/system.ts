@@ -8,20 +8,20 @@ import {
   MARKETAUX_DAILY_REQUEST_CAP,
   readMarketauxDailyUsage,
 } from '../services/news/marketauxAdapter';
-import { cacheOf, repoOf, type ApiApp } from './helpers';
+import { cacheOf, portsOf, type ApiApp } from './helpers';
 
 export function registerSystemRoutes(app: ApiApp): void {
   app.get('/api/health', async (c) => {
-    const repo = repoOf(c);
+    const { securities, sync } = portsOf(c);
     const cache = cacheOf(c);
     // Provider keys live in GitHub Actions now; this endpoint only reports the
     // shared KV quota counters the batch maintains, at the default caps.
     const [audit, geminiUsage, marketDataQuota, marketauxRequestsUsedToday, recentRuns] = await Promise.all([
-      repo.auditAllowlistCompliance(),
+      securities.auditAllowlistCompliance(),
       readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]),
       readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
       readMarketauxDailyUsage(cache),
-      repo.getRecentSyncRuns(1).catch(() => []),
+      sync.getRecentSyncRuns(1).catch(() => []),
     ]);
     const geminiEnabled = isGeminiEnabled(c.env);
     // Track C7: the batch's recorded AI stages are the source of truth for whether live
@@ -62,14 +62,14 @@ export function registerSystemRoutes(app: ApiApp): void {
   });
 
   app.get('/api/pulse', async (c) => {
-    const repo = repoOf(c);
+    const { securities, research, news, filings } = portsOf(c);
     const cache = cacheOf(c);
-    const [etfs, rows, briefing, news, filings, fx] = await Promise.all([
-      repo.getAnchorEtfs(),
-      repo.getPulseTreemapSecurities(),
-      repo.getGlobalBriefing(),
-      repo.getNewsClusters({ limit: 24 }),
-      repo.getFilings(undefined, 6),
+    const [etfs, rows, briefing, newsRows, filingRows, fx] = await Promise.all([
+      securities.getAnchorEtfs(),
+      research.getPulseTreemapSecurities(),
+      research.getGlobalBriefing(),
+      news.getNewsClusters({ limit: 24 }),
+      filings.getFilings(undefined, 6),
       fetchEcbFxRates(cache),
     ]);
 
@@ -78,8 +78,8 @@ export function registerSystemRoutes(app: ApiApp): void {
       exchangeSessions: getAllExchangeSessionStatuses(),
       briefing,
       treemapSecurities: rows,
-      catalystWire: news,
-      recentFilings: filings,
+      catalystWire: newsRows,
+      recentFilings: filingRows,
       fx,
       compliance: {
         disclaimer: PUBLISHER_EXCLUSION_DISCLAIMER,

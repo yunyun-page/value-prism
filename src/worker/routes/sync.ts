@@ -4,7 +4,7 @@ import { DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP, readMark
 import { getGeminiMode, isGeminiEnabled } from '../services/gemini/runtime';
 import { ALL_SYNC_STAGES } from '../services/sync/stages';
 import { buildSyncHealthReport } from '../services/sync/health';
-import { cacheOf, repoOf, type ApiApp } from './helpers';
+import { cacheOf, portsOf, type ApiApp } from './helpers';
 
 /**
  * Read-only sync status for the /sync page and Wire strip.
@@ -46,10 +46,10 @@ function derivedMarketDataProvider(runs: SyncRunRecord[]): string {
 
 export function registerSyncRoutes(app: ApiApp): void {
   app.get('/api/sync/status', async (c) => {
-    const repo = repoOf(c);
+    const { sync } = portsOf(c);
     const cache = cacheOf(c);
     const [recentRuns, latestCachedRaw, marketDataQuota] = await Promise.all([
-      repo.getRecentSyncRuns(8),
+      sync.getRecentSyncRuns(8),
       cache.get('sync:latest'),
       readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
     ]);
@@ -97,10 +97,10 @@ export function registerSyncRoutes(app: ApiApp): void {
   // / KV sync:latest) plus latest stored-data evidence; performs no live outbound API pings so
   // metered providers (Twelve Data, Gemini) are never drained by a status check.
   app.get('/api/sync/health', async (c) => {
-    const repo = repoOf(c);
+    const { sync } = portsOf(c);
     const cache = cacheOf(c);
 
-    const emptyEvidence = (): Awaited<ReturnType<typeof repo.getSyncEvidence>> => ({
+    const emptyEvidence = (): Awaited<ReturnType<typeof sync.getSyncEvidence>> => ({
       fxAsOfDate: null,
       latestFilingAtByRegime: {},
       filingCountByRegime: {},
@@ -115,13 +115,13 @@ export function registerSyncRoutes(app: ApiApp): void {
 
     const loadD1State = async () => {
       try {
-        const [runs, ev] = await Promise.all([repo.getRecentSyncRuns(10), repo.getSyncEvidence()]);
+        const [runs, ev] = await Promise.all([sync.getRecentSyncRuns(10), sync.getSyncEvidence()]);
         return { recentRuns: runs, evidence: ev, storageError: undefined as string | undefined };
       } catch {
         // A broken store must surface as a degraded source on this page, not a bare 500.
         logStructured('error', 'sync_health_evidence_failed', { hasDb: Boolean(c.env?.DB) });
         return {
-          recentRuns: [] as Awaited<ReturnType<typeof repo.getRecentSyncRuns>>,
+          recentRuns: [] as Awaited<ReturnType<typeof sync.getRecentSyncRuns>>,
           evidence: emptyEvidence(),
           storageError: 'storage-evidence-unavailable' as string | undefined,
         };

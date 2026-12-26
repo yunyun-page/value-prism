@@ -2,7 +2,7 @@ import type { RegionGroup, ThesisStatus, ValueStyleTag } from '@/shared/types';
 import { fetchEcbFxRates } from '../services/fx/frankfurter';
 import { getAuthenticatedUser } from '../lib/requestAuth';
 import { parseCsvFilterTokens, ScreenerParamsSchema } from '../schemas';
-import { cacheOf, repoOf, type ApiApp } from './helpers';
+import { cacheOf, portsOf, type ApiApp } from './helpers';
 
 function parseUniqueFilterList(
   raw: string | undefined,
@@ -21,17 +21,17 @@ export function registerScreenerRoutes(app: ApiApp): void {
       return c.json({ error: 'Invalid screener query parameters', issues: parsed.error.issues }, 400);
     }
     const p = parsed.data;
-    const repo = repoOf(c);
+    const { users, securities } = portsOf(c);
     const cache = cacheOf(c);
     const fx = await fetchEcbFxRates(cache);
 
     let watchlistFigis: string[] | undefined;
     if (p.watchlistOnly) {
       const user = await getAuthenticatedUser(c);
-      watchlistFigis = user ? await repo.getWatchlistFigis(user.userId) : [];
+      watchlistFigis = user ? await users.getWatchlistFigis(user.userId) : [];
     }
 
-    const { rows: pagedRows, totalCount } = await repo.queryScreenerSql(
+    const { rows: pagedRows, totalCount } = await securities.queryScreenerSql(
       {
         countries: parseUniqueFilterList(p.countries, (s) => s.toUpperCase()),
         sectors: parseUniqueFilterList(p.sectors),

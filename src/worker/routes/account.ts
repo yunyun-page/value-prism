@@ -12,7 +12,7 @@ import { isGeminiEnabled } from '../services/gemini/runtime';
 import { AuthSessionBodySchema, PortfolioImportBodySchema, SavedScreensBodySchema } from '../schemas';
 import { parsePortfolioCsv } from '@/shared/portfolioCsv';
 import { buildPortfolioResponse, resolvePortfolioRows } from '../services/portfolio';
-import { repoOf, type ApiApp, type ApiContext } from './helpers';
+import { portsOf, type ApiApp, type ApiContext } from './helpers';
 
 /** Benchmark Track A8: best-effort per-client request budget for credential-ish endpoints. */
 const AUTH_RATE_LIMIT_PER_MINUTE = 30;
@@ -125,8 +125,8 @@ export function registerAccountRoutes(app: ApiApp): void {
     const tierResolution = resolveRequestedTier(c.env, parsed.data.tier, email);
     const tier = tierResolution.tier;
     const userId = await deriveUserId(email);
-    const repo = repoOf(c);
-    await repo.upsertUser({
+    const { users } = portsOf(c);
+    await users.upsertUser({
       id: userId,
       email,
       displayName,
@@ -158,8 +158,8 @@ export function registerAccountRoutes(app: ApiApp): void {
   app.get('/api/watchlist', async (c) => {
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ authenticated: false, figis: [] });
-    const repo = repoOf(c);
-    const figis = await repo.getWatchlistFigis(user.userId);
+    const { users } = portsOf(c);
+    const figis = await users.getWatchlistFigis(user.userId);
     return c.json({ authenticated: true, figis });
   });
 
@@ -169,10 +169,10 @@ export function registerAccountRoutes(app: ApiApp): void {
     }
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required to save Watchlist items', code: 'AUTH_REQUIRED' }, 401);
-    const repo = repoOf(c);
-    const ok = await repo.addWatchlistItem(user.userId, c.req.param('figi'));
+    const { users } = portsOf(c);
+    const ok = await users.addWatchlistItem(user.userId, c.req.param('figi'));
     if (!ok) return c.json({ error: 'Security not found in developed universe' }, 404);
-    const figis = await repo.getWatchlistFigis(user.userId);
+    const figis = await users.getWatchlistFigis(user.userId);
     return c.json({ saved: true, figis });
   });
 
@@ -182,9 +182,9 @@ export function registerAccountRoutes(app: ApiApp): void {
     }
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
-    const repo = repoOf(c);
-    await repo.removeWatchlistItem(user.userId, c.req.param('figi'));
-    const figis = await repo.getWatchlistFigis(user.userId);
+    const { users } = portsOf(c);
+    await users.removeWatchlistItem(user.userId, c.req.param('figi'));
+    const figis = await users.getWatchlistFigis(user.userId);
     return c.json({ removed: true, figis });
   });
 
@@ -192,8 +192,8 @@ export function registerAccountRoutes(app: ApiApp): void {
   app.get('/api/screener/screens', async (c) => {
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ authenticated: false, screens: [] });
-    const repo = repoOf(c);
-    const screens = await repo.getSavedScreens(user.userId);
+    const { users } = portsOf(c);
+    const screens = await users.getSavedScreens(user.userId);
     return c.json({ authenticated: true, screens });
   });
 
@@ -208,8 +208,8 @@ export function registerAccountRoutes(app: ApiApp): void {
     if (!parsed.success) {
       return c.json({ error: 'Invalid saved screens payload', issues: parsed.error.issues }, 400);
     }
-    const repo = repoOf(c);
-    const screens = await repo.setSavedScreens(user.userId, parsed.data.screens);
+    const { users } = portsOf(c);
+    const screens = await users.setSavedScreens(user.userId, parsed.data.screens);
     return c.json({ saved: true, screens });
   });
 
@@ -219,9 +219,9 @@ export function registerAccountRoutes(app: ApiApp): void {
     if (!user) {
       return c.json({ authenticated: false, positions: [], virtualAllocations: [], equityCurve: [] });
     }
-    const repo = repoOf(c);
-    const rows = await repo.getPortfolioPositions(user.userId);
-    const enriched = await buildPortfolioResponse(repo, rows);
+    const ports = portsOf(c);
+    const rows = await ports.users.getPortfolioPositions(user.userId);
+    const enriched = await buildPortfolioResponse(ports, rows);
     return c.json({ authenticated: true, ...enriched });
   });
 
@@ -236,7 +236,7 @@ export function registerAccountRoutes(app: ApiApp): void {
     if (!parsed.success) {
       return c.json({ error: 'Invalid portfolio payload', issues: parsed.error.issues }, 400);
     }
-    const repo = repoOf(c);
+    const ports = portsOf(c);
     let rows: Array<{ ticker: string; shares: number; costBasis?: number }> = [];
     const errors: string[] = [];
     if (typeof parsed.data.csv === 'string') {
@@ -253,9 +253,9 @@ export function registerAccountRoutes(app: ApiApp): void {
         ...(p.costBasis !== undefined ? { costBasis: p.costBasis } : {}),
       }));
     }
-    const { resolved, unrecognized } = await resolvePortfolioRows(repo, rows);
-    const stored = await repo.replacePortfolioPositions(user.userId, resolved);
-    const enriched = await buildPortfolioResponse(repo, stored);
+    const { resolved, unrecognized } = await resolvePortfolioRows(ports, rows);
+    const stored = await ports.users.replacePortfolioPositions(user.userId, resolved);
+    const enriched = await buildPortfolioResponse(ports, stored);
     return c.json({ saved: true, ...enriched, unrecognized, errors });
   });
 
@@ -263,8 +263,8 @@ export function registerAccountRoutes(app: ApiApp): void {
   app.get('/api/alerts', async (c) => {
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
-    const repo = repoOf(c);
-    const alerts = await repo.getWatchlistAlerts(user.userId);
+    const { users } = portsOf(c);
+    const alerts = await users.getWatchlistAlerts(user.userId);
     return c.json({ alerts });
   });
 
@@ -291,8 +291,8 @@ export function registerAccountRoutes(app: ApiApp): void {
     ) {
       return c.json({ error: 'Invalid alert request: figi, type (price_above|price_below) and positive threshold are required' }, 400);
     }
-    const repo = repoOf(c);
-    const ok = await repo.addWatchlistAlert({
+    const { users } = portsOf(c);
+    const ok = await users.addWatchlistAlert({
       id: crypto.randomUUID(),
       userId: user.userId,
       shareClassFigi: body.shareClassFigi.trim(),
@@ -301,7 +301,7 @@ export function registerAccountRoutes(app: ApiApp): void {
       currency: typeof body.currency === 'string' ? body.currency : undefined,
     });
     if (!ok) return c.json({ error: 'Security not found in developed universe' }, 404);
-    const alerts = await repo.getWatchlistAlerts(user.userId);
+    const alerts = await users.getWatchlistAlerts(user.userId);
     return c.json({ saved: true, alerts });
   });
 
@@ -311,8 +311,8 @@ export function registerAccountRoutes(app: ApiApp): void {
     }
     const user = await getAuthenticatedUser(c);
     if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
-    const repo = repoOf(c);
-    const removed = await repo.removeWatchlistAlert(c.req.param('alertId'), user.userId);
+    const { users } = portsOf(c);
+    const removed = await users.removeWatchlistAlert(c.req.param('alertId'), user.userId);
     return c.json({ removed });
   });
 }

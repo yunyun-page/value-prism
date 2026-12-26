@@ -6,7 +6,7 @@ import type {
   StoredPortfolioPosition,
 } from '@/shared/types';
 import { buildPrimaryListingMap } from '../lib/listings';
-import type { ValuePrismRepository } from '../db/repository';
+import type { RepositoryPorts } from '../db/repositories';
 
 export interface EnrichedPortfolio {
   positions: PortfolioPosition[];
@@ -20,7 +20,7 @@ export interface EnrichedPortfolio {
  * holding weight), and a 12-month equity curve.
  */
 export async function buildPortfolioResponse(
-  repo: ValuePrismRepository,
+  ports: Pick<RepositoryPorts, 'securities' | 'holdings' | 'users'>,
   rows: StoredPortfolioPosition[],
 ): Promise<EnrichedPortfolio> {
   if (rows.length === 0) {
@@ -28,10 +28,10 @@ export async function buildPortfolioResponse(
   }
   const securityIds = Array.from(new Set(rows.map((r) => r.securityId)));
   const [securities, listings, holdings, equityCurve] = await Promise.all([
-    repo.getSecuritiesByIds(securityIds),
-    repo.getListingsForSecurities(securityIds),
-    repo.getHoldingsForSecurities(securityIds),
-    repo.getPortfolioEquityCurve(rows.map((r) => ({ securityId: r.securityId, shares: r.shares }))),
+    ports.securities.getSecuritiesByIds(securityIds),
+    ports.securities.getListingsForSecurities(securityIds),
+    ports.holdings.getHoldingsForSecurities(securityIds),
+    ports.users.getPortfolioEquityCurve(rows.map((r) => ({ securityId: r.securityId, shares: r.shares }))),
   ]);
   const secById = new Map(securities.map((s) => [s.id, s]));
   const primaryBySec = buildPrimaryListingMap(listings);
@@ -89,10 +89,10 @@ export interface ResolvedPortfolioRows {
  * ticker, merging duplicate rows by ShareClass FIGI.
  */
 export async function resolvePortfolioRows(
-  repo: ValuePrismRepository,
+  ports: Pick<RepositoryPorts, 'securities'>,
   rows: ParsedPortfolioRow[],
 ): Promise<ResolvedPortfolioRows> {
-  const listingRefs = await repo.getAllPrimaryListingRefs();
+  const listingRefs = await ports.securities.getAllPrimaryListingRefs();
   const tickerToSec = new Map<string, string>();
   for (const ref of listingRefs) {
     const ticker = ref.localTicker.toUpperCase();
@@ -107,7 +107,7 @@ export async function resolvePortfolioRows(
         .filter((value): value is string => Boolean(value)),
     ),
   );
-  const securities = await repo.getSecuritiesByIdentifiers(candidateIds);
+  const securities = await ports.securities.getSecuritiesByIdentifiers(candidateIds);
   const secById = new Map(securities.map((s) => [s.id, s]));
 
   const byFigi = new Map<string, Omit<StoredPortfolioPosition, 'id' | 'createdAt'>>();

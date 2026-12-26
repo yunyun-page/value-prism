@@ -2,25 +2,25 @@ import { computePairwiseEtfOverlap, computePortfolioXRay } from '@/shared/analyt
 import { UNIVERSE_ATTRIBUTION_NOTICE, PUBLISHER_EXCLUSION_DISCLAIMER } from '@/shared/compliance';
 import { buildPrimaryListingMap, buildPrimaryTickerMap } from '../lib/listings';
 import { PortfolioXRayBodySchema } from '../schemas';
-import { repoOf, type ApiApp } from './helpers';
+import { portsOf, type ApiApp } from './helpers';
 
 // Registration order matters: static segments (/api/etfs/overlap, POST /api/etfs/xray)
 // must be registered before the /api/etfs/:ticker param route so Hono does not shadow them.
 export function registerEtfRoutes(app: ApiApp): void {
   app.get('/api/anchor-etfs', async (c) => {
-    const repo = repoOf(c);
-    const etfs = await repo.getAnchorEtfRibbon();
+    const { holdings } = portsOf(c);
+    const etfs = await holdings.getAnchorEtfRibbon();
     return c.json({ etfs, universeNotice: UNIVERSE_ATTRIBUTION_NOTICE });
   });
 
   app.get('/api/etfs', async (c) => {
-    const repo = repoOf(c);
+    const { holdings, securities } = portsOf(c);
     const [etfs, sectorBreakdownByEtfRaw, consensusSecurities, holdingsCounts, diffs] = await Promise.all([
-      repo.getAnchorEtfs(),
-      repo.getEtfSectorBreakdown(),
-      repo.getConsensusSecurities(3),
-      repo.getEtfHoldingsCounts(),
-      repo.getRebalancingDiffs(),
+      securities.getAnchorEtfs(),
+      holdings.getEtfSectorBreakdown(),
+      holdings.getConsensusSecurities(3),
+      holdings.getEtfHoldingsCounts(),
+      holdings.getRebalancingDiffs(),
     ]);
 
     const sectorBreakdownByEtf: Record<string, Array<{ sector: string; weightPct: number }>> = {};
@@ -30,8 +30,8 @@ export function registerEtfRoutes(app: ApiApp): void {
 
     const consensusIds = consensusSecurities.map((s) => s.id);
     const [consensusListings, consensusHoldingsRows] = await Promise.all([
-      repo.getListingsForSecurities(consensusIds),
-      repo.getHoldingsForSecurities(consensusIds),
+      securities.getListingsForSecurities(consensusIds),
+      holdings.getHoldingsForSecurities(consensusIds),
     ]);
     const primaryListingMap = buildPrimaryTickerMap(consensusListings);
     const holdingsBySecurity = new Map<string, Array<{ etfTicker: string; weightPct: number }>>();
@@ -62,15 +62,15 @@ export function registerEtfRoutes(app: ApiApp): void {
   });
 
   app.get('/api/etfs/overlap', async (c) => {
-    const repo = repoOf(c);
-    const [etfs, holdings, securities, listings] = await Promise.all([
-      repo.getAnchorEtfAnalytics(),
-      repo.getAllHoldingWeights(),
-      repo.getAllOverlapSecurities(),
-      repo.getAllPrimaryListingRefs(),
+    const { holdings, securities } = portsOf(c);
+    const [etfs, holdingWeights, overlapSecurities, listings] = await Promise.all([
+      holdings.getAnchorEtfAnalytics(),
+      holdings.getAllHoldingWeights(),
+      holdings.getAllOverlapSecurities(),
+      securities.getAllPrimaryListingRefs(),
     ]);
     const primaryTickerBySecId = buildPrimaryTickerMap(listings);
-    const overlap = computePairwiseEtfOverlap(etfs, holdings, securities, primaryTickerBySecId);
+    const overlap = computePairwiseEtfOverlap(etfs, holdingWeights, overlapSecurities, primaryTickerBySecId);
     return c.json({
       ...overlap,
       universeNotice: UNIVERSE_ATTRIBUTION_NOTICE,
@@ -97,19 +97,19 @@ export function registerEtfRoutes(app: ApiApp): void {
       ),
     ];
 
-    const repo = repoOf(c);
-    const [etfs, holdings, securities, listings] = await Promise.all([
-      repo.getAnchorEtfAnalytics(),
-      repo.getHoldingsWeightsForEtfs(requestedTickers),
-      repo.getXRaySecuritiesForEtfs(requestedTickers),
-      repo.getPrimaryListingsForEtfs(requestedTickers),
+    const { holdings, securities } = portsOf(c);
+    const [etfs, holdingWeights, xraySecurities, listings] = await Promise.all([
+      holdings.getAnchorEtfAnalytics(),
+      holdings.getHoldingsWeightsForEtfs(requestedTickers),
+      holdings.getXRaySecuritiesForEtfs(requestedTickers),
+      securities.getPrimaryListingsForEtfs(requestedTickers),
     ]);
     const primaryTickerBySecId = buildPrimaryTickerMap(listings);
     const result = computePortfolioXRay(
       parsed.data.allocations,
       etfs,
-      holdings,
-      securities,
+      holdingWeights,
+      xraySecurities,
       primaryTickerBySecId,
     );
     if (result.normalizedAllocations.length === 0) {
@@ -126,29 +126,29 @@ export function registerEtfRoutes(app: ApiApp): void {
 
   app.get('/api/etfs/:ticker', async (c) => {
     const ticker = c.req.param('ticker').trim().toUpperCase();
-    const repo = repoOf(c);
-    const etf = await repo.getAnchorEtfByTicker(ticker);
+    const { securities, holdings, research } = portsOf(c);
+    const etf = await securities.getAnchorEtfByTicker(ticker);
     if (!etf) {
       return c.json({ error: `Anchor ETF not found: ${ticker}` }, 404);
     }
 
-    const [peerEtfs, holdings, diffs] = await Promise.all([
-      repo.getAnchorEtfs(),
-      repo.getHoldingsForEtf(ticker),
-      repo.getRebalancingDiffs(ticker),
+    const [peerEtfs, holdingsRows, diffs] = await Promise.all([
+      securities.getAnchorEtfs(),
+      holdings.getHoldingsForEtf(ticker),
+      holdings.getRebalancingDiffs(ticker),
     ]);
-    const securityIds = [...new Set(holdings.map((h) => h.securityId))];
-    const [securities, listings, thesisStatuses] = await Promise.all([
-      repo.getSecuritiesByIds(securityIds),
-      repo.getListingsForSecurities(securityIds),
-      repo.getThesisStatusMap(securityIds),
+    const securityIds = [...new Set(holdingsRows.map((h) => h.securityId))];
+    const [secRows, listings, thesisStatuses] = await Promise.all([
+      securities.getSecuritiesByIds(securityIds),
+      securities.getListingsForSecurities(securityIds),
+      research.getThesisStatusMap(securityIds),
     ]);
 
-    const secMap = new Map(securities.map((s) => [s.id, s]));
+    const secMap = new Map(secRows.map((s) => [s.id, s]));
     const primaryBySec = buildPrimaryListingMap(listings);
 
     // Repository returns this ETF's holdings pre-sorted by weight (descending).
-    const etfHoldingsRaw = holdings;
+    const etfHoldingsRaw = holdingsRows;
 
     const sectorTotals = new Map<string, number>();
     const countryTotals = new Map<string, { region: string; count: number; weight: number }>();

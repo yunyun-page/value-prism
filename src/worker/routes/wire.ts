@@ -1,5 +1,5 @@
 import { WireParamsSchema } from '../schemas';
-import { repoOf, type ApiApp } from './helpers';
+import { portsOf, type ApiApp } from './helpers';
 
 export function registerWireRoutes(app: ApiApp): void {
   app.get('/api/wire', async (c) => {
@@ -8,7 +8,7 @@ export function registerWireRoutes(app: ApiApp): void {
       return c.json({ error: 'Invalid wire query parameters', issues: parsed.error.issues }, 400);
     }
     const p = parsed.data;
-    const repo = repoOf(c);
+    const { news: newsPort, filings: filingsPort } = portsOf(c);
     const newsQuery = {
       catalystType: p.catalystType,
       country: p.country,
@@ -25,11 +25,11 @@ export function registerWireRoutes(app: ApiApp): void {
     };
 
     const [news, newsTotal, filings, filingsTotal, facets] = await Promise.all([
-      repo.getNewsClusters(newsQuery),
-      repo.countNewsClusters(newsQuery),
-      repo.getFilings(filingQuery),
-      repo.countFilings(filingQuery),
-      repo.getFilingFacets(filingQuery),
+      newsPort.getNewsClusters(newsQuery),
+      newsPort.countNewsClusters(newsQuery),
+      filingsPort.getFilings(filingQuery),
+      filingsPort.countFilings(filingQuery),
+      filingsPort.getFilingFacets(filingQuery),
     ]);
 
     return c.json({
