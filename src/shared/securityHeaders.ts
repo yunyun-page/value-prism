@@ -44,6 +44,8 @@ export function buildContentSecurityPolicy(options: { production: boolean }): st
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,
+    // Same-origin service worker for the offline shell (Track C3); worker scripts never load cross-origin.
+    "worker-src 'self'",
     // React inline style attributes need style-src-attr. The TradingView attribution logo
     // (layout.attributionLogo, required by the Lightweight Charts licence) injects a <style>
     // element at runtime, which style-src-elem governs, so style elements need 'unsafe-inline';

@@ -146,14 +146,14 @@ export function ScreenerTable({
                       disabled={!compareFigis.includes(row.shareClassFigi) && compareFigis.length >= 4}
                       onChange={() => onToggleCompareFigi(row.shareClassFigi)}
                       aria-label={t('screener.selectForComparison', { name: row.name })}
-                      className="mt-1.5 rounded cursor-pointer accent-blue-600 w-5 h-5"
+                      className="mt-1.5 rounded cursor-pointer accent-blue-600 w-6 h-6"
                       style={{ accentColor: 'var(--ink-primary)' }}
                     />
                     <button
                       type="button"
                       aria-pressed={watchlistFigis.has(row.shareClassFigi)}
                       onClick={() => void onToggleWatchlist(row.shareClassFigi)}
-                      className="mt-0.5 p-1 rounded cursor-pointer min-h-6 min-w-6 inline-flex items-center justify-center"
+                      className="mt-0.5 p-1 rounded cursor-pointer min-h-11 min-w-11 sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
                       style={{ color: watchlistFigis.has(row.shareClassFigi) ? 'var(--warning)' : 'var(--ink-muted)' }}
                       aria-label={`${t('screener.watchlist')}: ${row.name}`}
                     >

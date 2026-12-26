@@ -1,10 +1,11 @@
 import { useId, useRef, type RefObject } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Search, Sun, Moon, UserCheck, type LucideIcon } from 'lucide-react';
+import { Search, Sun, Moon, UserCheck, Menu, X, type LucideIcon } from 'lucide-react';
 import type { ThemeMode } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { useStickyScrollPadding } from '@/client/lib/useStickyScrollPadding';
 import { AnchorRibbon } from './AnchorRibbon';
+import { ModalDialog } from './ModalDialog';
 
 /**
  * Global header chrome: Option B single-row sticky navigation bar on desktop
@@ -31,6 +32,8 @@ export interface ShellChromeState {
   readonly tierActive: boolean;
   readonly onToggleLocale: () => void;
   readonly onToggleTheme: () => void;
+  readonly onOpenMenu: () => void;
+  readonly mobileNavOpen: boolean;
 }
 
 /** Value Prism refracted-ray brand mark (emerald, blue, and theme ink). */
@@ -108,7 +111,7 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
       <a
         href="https://yunyun.page"
         draggable={false}
-        className="inline-flex items-center shrink-0 select-none [-webkit-user-drag:none] opacity-[0.78] hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+        className="hidden sm:inline-flex items-center shrink-0 select-none [-webkit-user-drag:none] opacity-[0.78] hover:opacity-100 focus-visible:opacity-100 transition-opacity"
       >
         <HubMark
           theme={theme}
@@ -119,7 +122,7 @@ export function BrandLockup({ theme }: { readonly theme: ThemeMode }) {
       </a>
       <span
         aria-hidden="true"
-        className="h-4 sm:h-[18px] shrink-0 select-none"
+        className="hidden sm:block h-4 sm:h-[18px] shrink-0 select-none"
         style={{ width: '1px', background: 'currentColor', opacity: 0.2 }}
       />
       <Link
@@ -163,6 +166,8 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
     tierActive,
     onToggleLocale,
     onToggleTheme,
+    onOpenMenu,
+    mobileNavOpen,
   } = chrome;
   const boxStyle = {
     background: 'var(--bg-surface)',
@@ -172,7 +177,19 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
   const tierTitle = t('shell.tierTitle');
 
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-label={t('shell.openMenu')}
+        aria-haspopup="dialog"
+        aria-expanded={mobileNavOpen}
+        aria-controls="vp-mobile-nav-drawer"
+        className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
+      >
+        <Menu className="w-4 h-4" aria-hidden="true" />
+      </button>
       <button
         ref={searchTriggerRef}
         type="button"
@@ -180,7 +197,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         aria-describedby={searchDescId}
         aria-keyshortcuts="Control+K Meta+K"
         onClick={onOpenSearch}
-        className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
+        className="inline-flex items-center gap-1.5 h-11 min-w-11 px-2.5 sm:h-9 sm:min-w-0 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           background: 'var(--bg-surface-subtle)',
           borderColor: 'var(--border-default)',
@@ -206,7 +223,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
       <button
         type="button"
         onClick={onCycleTier}
-        className="inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
+        className="hidden sm:inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-3.5 rounded-full border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           ...boxStyle,
           color: tierActive ? 'var(--accent-blue-ink)' : 'var(--ink-secondary)',
@@ -222,7 +239,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleLocale}
         aria-describedby={localeDescId}
-        className="inline-flex items-center justify-center h-9 px-2.5 sm:px-3 rounded-full border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        className="hidden sm:inline-flex items-center justify-center h-9 px-2.5 sm:px-3 rounded-full border text-xs font-mono-num font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
         style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         <span>{locale === 'en' ? 'EN' : 'KO'}</span>
@@ -234,7 +251,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleTheme}
         aria-label={t(theme === 'light' ? 'shell.switchToDark' : 'shell.switchToLight')}
-        className="inline-flex items-center justify-center w-9 h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        className="inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
         style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -258,39 +275,117 @@ const getNavLinkStyle = ({ isActive }: { isActive: boolean }) =>
         borderColor: 'transparent',
       };
 
-export interface TopNavProps {
+export interface MobileNavDrawerProps {
+  readonly open: boolean;
+  readonly onClose: () => void;
   readonly chrome: ShellChromeState;
 }
 
 /**
- * Secondary horizontal-scroll navigation row shown below the header bar on
- * viewports smaller than `lg` (tablet/mobile). Desktop (`lg+`) renders the
- * same links inline inside the single 56px GlobalHeader row.
+ * Mobile/tablet navigation drawer (shown below `lg` where the inline desktop
+ * nav is hidden). Built on the native `<dialog>` ModalDialog for focus trapping,
+ * Escape dismissal, and background inertness. All links and utility actions
+ * meet the 44px touch-target minimum.
  */
-export function TopNav({ chrome }: TopNavProps) {
+export function MobileNavDrawer({ open, onClose, chrome }: MobileNavDrawerProps) {
   const { t } = useI18n();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const { locale, onToggleLocale, onCycleTier, tierLabel, tierActive } = chrome;
+
   return (
-    <nav
-      aria-label={t('shell.mainNav')}
-      className="lg:hidden border-t"
-      style={{ borderColor: 'var(--border-subtle)' }}
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      ariaLabel={t('shell.mainNav')}
+      initialFocusRef={closeButtonRef}
+      className="vp-mobile-nav-drawer"
+      panelClassName="h-full flex flex-col"
     >
-      <div className="max-w-[1560px] mx-auto px-3 sm:px-6 h-11 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden scrollbar-none">
-        {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            title={label}
-            className={`${navLinkClassName} hover:bg-[var(--bg-surface-subtle)]`}
-            style={getNavLinkStyle}
+      <div
+        id="vp-mobile-nav-drawer"
+        className="h-full flex flex-col"
+        style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
+      >
+        <div
+          className="flex items-center justify-between px-4 h-16 border-b shrink-0"
+          style={{ borderColor: 'var(--border-default)' }}
+        >
+          <span className="font-display text-base font-bold">{t('shell.menuTitle')}</span>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            aria-label={t('shell.closeMenu')}
+            className="inline-flex items-center justify-center w-11 h-11 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            style={{
+              background: 'var(--bg-surface-subtle)',
+              borderColor: 'var(--border-default)',
+              color: 'var(--ink-secondary)',
+            }}
           >
-            <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{label}</span>
-          </NavLink>
-        ))}
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+        <nav aria-label={t('shell.mainNav')} className="flex-1 overflow-y-auto p-3 space-y-1">
+          {chrome.navItems.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={onClose}
+              className="flex items-center gap-3 min-h-11 px-3 rounded-lg border text-sm font-medium transition-colors"
+              style={({ isActive }) =>
+                isActive
+                  ? {
+                      background: 'var(--brand-cobalt)',
+                      color: '#FFFFFF',
+                      borderColor: 'var(--brand-cobalt)',
+                    }
+                  : {
+                      color: 'var(--ink-secondary)',
+                      borderColor: 'transparent',
+                    }
+              }
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div
+          className="border-t p-3 flex flex-col gap-2 shrink-0"
+          style={{ borderColor: 'var(--border-default)' }}
+        >
+          <button
+            type="button"
+            onClick={onToggleLocale}
+            className="inline-flex items-center justify-between min-h-11 px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            style={{
+              background: 'var(--bg-surface-subtle)',
+              borderColor: 'var(--border-default)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <span>{t('shell.localeToggleDesc')}</span>
+            <span className="font-mono-num">{locale === 'en' ? 'EN' : 'KO'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onCycleTier}
+            className="inline-flex items-center justify-between min-h-11 px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            style={{
+              background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
+              borderColor: tierActive ? 'var(--accent-blue-border)' : 'var(--border-default)',
+              color: tierActive ? 'var(--accent-blue-ink)' : 'var(--ink-secondary)',
+            }}
+            title={t('shell.tierTitle')}
+          >
+            <span>{t('shell.tierTitle')}</span>
+            <span className="font-mono-num">{tierLabel}</span>
+          </button>
+        </div>
       </div>
-    </nav>
+    </ModalDialog>
   );
 }
 
@@ -301,7 +396,8 @@ export interface GlobalHeaderProps {
 /**
  * Unified sticky global header (Option B Precision Research Workstation):
  * - Desktop (`lg+`): single 56px row (lockup + inline nav + utilities).
- * - Tablet/Mobile (`<lg`): 56px lockup/utilities row + 40px scrollable nav row.
+ * - Tablet/Mobile (`<lg`): 64px lockup/utilities row with a 44px menu button
+ *   that opens the MobileNavDrawer instead of a horizontal-scroll nav row.
  */
 export function GlobalHeader({ chrome }: GlobalHeaderProps) {
   const { t } = useI18n();
@@ -340,7 +436,6 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
         </div>
         <HeaderUtilities chrome={chrome} />
       </div>
-      <TopNav chrome={chrome} />
     </header>
   );
 }

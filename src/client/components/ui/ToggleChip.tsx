@@ -54,7 +54,7 @@ export function ToggleChip({
   const stateClass = pressed
     ? 'border-2 px-2 py-0.5'
     : 'border px-[9px] py-[3px]';
-  const baseClass = `inline-flex items-center gap-1 rounded text-[11px] font-mono-num font-semibold cursor-pointer transition-colors ${stateClass}`;
+  const baseClass = `inline-flex items-center gap-1 min-h-11 sm:min-h-6 rounded text-[11px] font-mono-num font-semibold cursor-pointer transition-colors ${stateClass}`;
 
   return (
     <button

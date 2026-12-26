@@ -17,7 +17,7 @@ import { TRADINGVIEW_ATTRIBUTION_URL } from '@/shared/compliance';
 import { QuickSearchModal } from './QuickSearchModal';
 import { useQuickSearch } from './useQuickSearch';
 import { AnchorRibbon } from './AnchorRibbon';
-import { GlobalHeader, type ShellChromeState } from './ShellChrome';
+import { GlobalHeader, MobileNavDrawer, type ShellChromeState } from './ShellChrome';
 
 /**
  * One global navigation bar (the Pulse header form, sticky on every route)
@@ -91,6 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     title: string;
   } | null>(null);
   const [routeAnnouncement, setRouteAnnouncement] = useState('');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const setPageTitle = useCallback(
     (title: string | null) => {
@@ -193,6 +194,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
   }, [path, known, isEtfDetail, isStockDetail, etfTicker, pageTitle, t]);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [location.pathname]);
+
   // On client-side route transitions (after initial mount), scroll to top and
   // move keyboard focus to the main landmark without scrolling again.
   useEffect(() => {
@@ -254,6 +259,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     tierActive: authenticated,
     onToggleLocale: toggleLocale,
     onToggleTheme: toggleTheme,
+    onOpenMenu: () => setMobileNavOpen(true),
+    mobileNavOpen,
   };
 
   const variant = shellVariantFor(path);
@@ -323,6 +330,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <PageTitleContext.Provider value={pageTitleContextValue}>
       {shell}
       <QuickSearchModal controls={quickSearch} />
+      <MobileNavDrawer
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        chrome={chrome}
+      />
     </PageTitleContext.Provider>
   );
 }

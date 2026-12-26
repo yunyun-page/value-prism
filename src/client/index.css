@@ -246,6 +246,18 @@ dialog.vp-modal-dialog {
   overflow: visible;
 }
 
+dialog.vp-mobile-nav-drawer {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(20rem, 88vw);
+  max-width: none;
+  overflow: hidden;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  border-left: 1px solid var(--border-default);
+}
+
 dialog.vp-modal-dialog::backdrop {
   background: rgba(6, 13, 28, 0.55);
 }

@@ -91,7 +91,7 @@ export function AccessibleChartFrame({
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => onRangeChange(r)}
-                className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors min-h-6 min-w-6 inline-flex items-center justify-center"
+                className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors min-h-11 min-w-11 sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
                 style={{
                   background: range === r ? 'var(--brand-cobalt)' : 'transparent',
                   color: range === r ? '#FFFFFF' : 'var(--ink-muted)',
@@ -128,7 +128,7 @@ export function AccessibleChartFrame({
           aria-expanded={isTableOpen}
           aria-controls={tablePanelId}
           onClick={() => setIsTableOpen((open) => !open)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold cursor-pointer shrink-0 transition-colors"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 min-h-11 sm:min-h-0 rounded-md border text-xs font-semibold cursor-pointer shrink-0 transition-colors"
           style={{
             background: isTableOpen ? 'var(--accent-blue-soft)' : 'var(--bg-surface)',
             borderColor: isTableOpen ? 'var(--accent-blue-border)' : 'var(--border-default)',

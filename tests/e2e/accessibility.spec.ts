@@ -488,7 +488,7 @@ test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () 
       ).toEqual([]);
     }
 
-    // 2. Mobile viewport (375x812) where TopNav adds the secondary navigation row
+    // 2. Mobile viewport (375x812): single header row + off-canvas nav drawer
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/screener');
     await expect(page.locator('table tbody input[type="checkbox"]').first()).toBeVisible();
@@ -501,9 +501,24 @@ test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () 
         headerHeight: header ? header.getBoundingClientRect().height : 0,
       };
     });
-    expect(mobileMetrics.headerHeight).toBeGreaterThanOrEqual(106);
-    expect(mobileMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(118);
+    expect(mobileMetrics.headerHeight).toBeGreaterThanOrEqual(64);
+    expect(mobileMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(76);
     expect(mobileMetrics.scrollPaddingTop).toBeGreaterThanOrEqual(Math.ceil(mobileMetrics.headerHeight) + 12);
+
+    // Mobile navigation opens as an accessible drawer with 44px targets and closes on navigation
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const drawer = page.locator('dialog.vp-mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+    const wireLink = drawer.getByRole('link', { name: 'Wire' });
+    await expect(wireLink).toBeVisible();
+    const wireBox = await wireLink.boundingBox();
+    expect(wireBox).not.toBeNull();
+    expect(wireBox!.height).toBeGreaterThanOrEqual(44);
+    await wireLink.click();
+    await expect(drawer).not.toBeVisible();
+    await expect(page).toHaveURL(/\/wire$/);
+    await page.goto('/screener');
+    await expect(page.locator('table tbody input[type="checkbox"]').first()).toBeVisible();
 
     await page.evaluate(() => {
       window.scrollTo(0, document.documentElement.scrollHeight);
