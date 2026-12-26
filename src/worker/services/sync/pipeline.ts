@@ -47,9 +47,11 @@ import {
   createGeminiClients,
   getGeminiMode,
   isGeminiEnabled,
+  withDeadline,
   withGeminiKvBatch,
   type GeminiClients,
 } from '@/worker/services/gemini/client';
+import { GeminiBatchOrchestrator } from '@/worker/services/gemini/batchWorker';
 import { evaluateNewsMateriality } from '@/worker/services/gemini/gate';
 import { triageNewsItem } from '@/worker/services/gemini/triage';
 import { clusterNewsEvents, embedText } from '@/worker/services/gemini/embeddings';
@@ -96,6 +98,10 @@ export interface SyncPipelineOptions {
   syntheticHoldingsCsvByEtf?: Record<string, string>;
   enableLiveEtfCsvFetch?: boolean;
   updateExistingOnly?: boolean;
+  /** Optional injected triage Batch API orchestrator (tests); production derives one from env. */
+  triageBatchOrchestrator?: GeminiBatchOrchestrator | null;
+  triageBatchDeadlineMs?: number;
+  triageBatchPollIntervalMs?: number;
 }
 
 const FALLBACK_QUOTE_CONCURRENCY = 8;
@@ -182,6 +188,15 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         ? options.geminiClients
         : null
       : createGeminiClients(options.env.GEMINI_API_KEY, geminiEnabled);
+  // Track C4: scheduled news triage uses the 50%-discounted Batch API in live mode
+  // (when real clients are constructed from env); injected test clients and the
+  // kill-switch keep the per-article path. Any batch failure falls back per article.
+  const triageBatchOrchestrator =
+    options.triageBatchOrchestrator !== undefined
+      ? options.triageBatchOrchestrator
+      : options.geminiClients === undefined && geminiMode === 'live-api'
+        ? new GeminiBatchOrchestrator(geminiEnabled, options.env.GEMINI_API_KEY, fetchImpl)
+        : null;
 
   await repo.init();
 
@@ -1043,40 +1058,133 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         }
 
         const newsConcurrency = options.newsGeminiConcurrency ?? DEFAULT_NEWS_GEMINI_CONCURRENCY;
-        const processedCandidates = await withGeminiKvBatch(cache, () =>
-          mapWithConcurrency(eligibleArticles, newsConcurrency, async ({ article, sec, ticker }): Promise<TriagedCandidate | null> => {
-            // Tier 0: gemini-decision-1 materiality gate (0 output tokens)
-            const gate = await evaluateNewsMateriality(`${article.title}\n${article.shortSnippet}`, clients, cache);
-            if (!gate.isFundamentalCatalyst) {
-              return null;
+        const buildTriagedCandidate = async (
+          { article, sec, ticker }: EligibleNewsArticle,
+          triage: TriagedCandidate['triage'],
+          provenance: TriagedCandidate['provenance'],
+        ): Promise<TriagedCandidate> => {
+          // Tier 4: gemini-embedding-2 semantic vector
+          const embedding = await embedText(
+            `${triage.englishHeadline} ${triage.aiSummaryBullets.join(' ')}`,
+            clients,
+            cache,
+          );
+          return {
+            article,
+            sec,
+            ticker,
+            triage,
+            provenance,
+            embedding,
+            publishedAtMs: Date.parse(article.publishedAt) || Date.now(),
+          };
+        };
+
+        let processedCandidates: Array<TriagedCandidate | null>;
+
+        if (triageBatchOrchestrator && eligibleArticles.length > 0) {
+          // Track C4: Tier 0 gate first, then submit all passing articles to the
+          // discounted Batch API in one job; missing/failed items fall back per article.
+          const gateResults = await withGeminiKvBatch(cache, () =>
+            mapWithConcurrency(eligibleArticles, newsConcurrency, async (entry) => ({
+              entry,
+              gate: await evaluateNewsMateriality(
+                `${entry.article.title}\n${entry.article.shortSnippet}`,
+                clients,
+                cache,
+              ),
+            })),
+          );
+          const gatedIn = gateResults.filter((r) => r.gate.isFundamentalCatalyst).map((r) => r.entry);
+          newsGatedOut += gateResults.length - gatedIn.length;
+
+          const batchOutputs = new Map<string, TriagedCandidate['triage']>();
+          let batchModelId = 'gemini-3.5-flash-lite' as const;
+          if (gatedIn.length > 0) {
+            try {
+              const batchRun = await withDeadline(
+                withGeminiKvBatch(cache, () =>
+                  triageBatchOrchestrator.runTriageBatch(
+                    gatedIn.map(({ article }) => ({
+                      id: article.externalId,
+                      headline: article.title,
+                      shortSnippet: article.shortSnippet,
+                      language: article.language,
+                      canonicalUrl: article.canonicalUrl,
+                    })),
+                    {
+                      cache,
+                      deadlineMs: options.triageBatchDeadlineMs,
+                      pollIntervalMs: options.triageBatchPollIntervalMs,
+                    },
+                  ),
+                ),
+                options.triageBatchDeadlineMs ?? 90_000,
+                'Gemini triage batch',
+              );
+              if (batchRun.status === 'completed') {
+                batchModelId = batchRun.modelId;
+                for (const [id, output] of batchRun.outputs) {
+                  batchOutputs.set(id, output);
+                }
+              }
+            } catch {
+              // Deadline or transport failure: fall back to per-article triage below.
             }
+          }
 
-            // Tier 1: gemini-3.5-flash-lite structured triage & translation
-            const { triage, provenance } = await triageNewsItem(
-              {
-                id: article.externalId,
-                headline: article.title,
-                shortSnippet: article.shortSnippet,
-                language: article.language,
-                canonicalUrl: article.canonicalUrl,
-              },
-              clients,
-              cache,
-            );
+          const gatedCandidates = await withGeminiKvBatch(cache, () =>
+            mapWithConcurrency(gatedIn, newsConcurrency, async (entry): Promise<TriagedCandidate> => {
+              const { article } = entry;
+              const batchOutput = batchOutputs.get(article.externalId);
+              if (batchOutput) {
+                return buildTriagedCandidate(
+                  entry,
+                  batchOutput,
+                  buildAiProvenance(batchModelId, [article.canonicalUrl]),
+                );
+              }
+              const { triage, provenance } = await triageNewsItem(
+                {
+                  id: article.externalId,
+                  headline: article.title,
+                  shortSnippet: article.shortSnippet,
+                  language: article.language,
+                  canonicalUrl: article.canonicalUrl,
+                },
+                clients,
+                cache,
+              );
+              return buildTriagedCandidate(entry, triage, provenance);
+            }),
+          );
+          processedCandidates = gatedCandidates;
+        } else {
+          processedCandidates = await withGeminiKvBatch(cache, () =>
+            mapWithConcurrency(eligibleArticles, newsConcurrency, async (entry): Promise<TriagedCandidate | null> => {
+              const { article } = entry;
+              // Tier 0: gemini-decision-1 materiality gate (0 output tokens)
+              const gate = await evaluateNewsMateriality(`${article.title}\n${article.shortSnippet}`, clients, cache);
+              if (!gate.isFundamentalCatalyst) {
+                return null;
+              }
 
-            // Tier 4: gemini-embedding-2 semantic vector
-            const embedding = await embedText(`${triage.englishHeadline} ${triage.aiSummaryBullets.join(' ')}`, clients, cache);
-            return {
-              article,
-              sec,
-              ticker,
-              triage,
-              provenance,
-              embedding,
-              publishedAtMs: Date.parse(article.publishedAt) || Date.now(),
-            };
-          }),
-        );
+              // Tier 1: gemini-3.5-flash-lite structured triage & translation
+              const { triage, provenance } = await triageNewsItem(
+                {
+                  id: article.externalId,
+                  headline: article.title,
+                  shortSnippet: article.shortSnippet,
+                  language: article.language,
+                  canonicalUrl: article.canonicalUrl,
+                },
+                clients,
+                cache,
+              );
+              return buildTriagedCandidate(entry, triage, provenance);
+            }),
+          );
+        }
 
         for (const candidate of processedCandidates) {
           if (candidate === null) {

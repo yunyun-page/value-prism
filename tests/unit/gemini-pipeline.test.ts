@@ -337,6 +337,108 @@ describe('Google Gemini pipeline with free-tier cascade routing', () => {
     expect(sub.status).toBe('disabled_dry_run');
   });
 
+  it('runs triage through the Batch API JSONL submission, parses inline rows, and records model usage', async () => {
+    const validTriage = {
+      englishHeadline: 'Shell announces buyback',
+      catalystType: 'buyback',
+      sentimentScore: 0.7,
+      fundamentalImpact: 'positive',
+      aiSummaryBullets: ['Shell commenced a buyback.'],
+      valueFactorAffected: 'shareholder_yield',
+    };
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.method).toBe('POST');
+      const body = JSON.parse(String(init?.body)) as {
+        batch: { input_config: { jsonl: string } };
+      };
+      expect(body.batch.input_config.jsonl).toContain('gemini-3.5-flash-lite');
+      expect(body.batch.input_config.jsonl).toContain('"key":"b1"');
+      return new Response(
+        JSON.stringify({
+          name: 'batches/inline-1',
+          done: true,
+          inlinedResponses: [
+            { metadata: { key: 'b1' }, response: { text: JSON.stringify(validTriage) } },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+    const cache = new InMemoryCacheStore();
+    const batch = new GeminiBatchOrchestrator(true, 'dummy-key', fetchMock as unknown as typeof fetch);
+    const result = await batch.runTriageBatch(
+      [
+        { id: 'b1', headline: 'Shell buyback', shortSnippet: 'Buyback', language: 'en', canonicalUrl: 'https://example.com/1' },
+      ],
+      { cache },
+    );
+    expect(result.status).toBe('completed');
+    expect(result.outputs.get('b1')?.catalystType).toBe('buyback');
+    expect(result.outputs.size).toBe(1);
+    expect(await cache.get(modelUsageKey('gemini-3.5-flash-lite'))).toBe('1');
+  });
+
+  it('polls an async Batch API job until results arrive and falls back when submission or polling fails', async () => {
+    const validTriage = {
+      englishHeadline: 'Toyota buyback',
+      catalystType: 'buyback',
+      sentimentScore: 0.6,
+      fundamentalImpact: 'positive',
+      aiSummaryBullets: ['Toyota repurchased shares.'],
+      valueFactorAffected: 'shareholder_yield',
+    };
+    const pollFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return new Response(JSON.stringify({ name: 'batches/async-1', done: false }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          done: true,
+          outputJsonl: JSON.stringify({ key: 'p1', response: { text: JSON.stringify(validTriage) } }),
+        }),
+        { status: 200 },
+      );
+    });
+    const cache = new InMemoryCacheStore();
+    const pollingBatch = new GeminiBatchOrchestrator(true, 'dummy-key', pollFetch as unknown as typeof fetch);
+    const polled = await pollingBatch.runTriageBatch(
+      [{ id: 'p1', headline: 'Toyota buyback', shortSnippet: 'Buyback', language: 'ja', canonicalUrl: 'https://example.com/p1' }],
+      { cache, pollIntervalMs: 1, sleep: async () => {}, deadlineMs: 1_000 },
+    );
+    expect(polled.status).toBe('completed');
+    expect(polled.outputs.get('p1')?.catalystType).toBe('buyback');
+    expect(pollFetch).toHaveBeenCalledTimes(2);
+
+    const failingBatch = new GeminiBatchOrchestrator(
+      true,
+      'dummy-key',
+      vi.fn(async () => new Response('upstream error', { status: 500 })) as unknown as typeof fetch,
+    );
+    const failed = await failingBatch.runTriageBatch(
+      [{ id: 'f1', headline: 'Fail', shortSnippet: 'Fail', language: 'en', canonicalUrl: 'https://example.com/f1' }],
+      { cache },
+    );
+    expect(failed.status).toBe('fallback');
+    expect(failed.outputs.size).toBe(0);
+    expect(failed.errors.length).toBeGreaterThan(0);
+  });
+
+  it('returns fallback when an async Batch API job never completes before its deadline', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return new Response(JSON.stringify({ name: 'batches/slow-1', done: false }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ done: false }), { status: 200 });
+    });
+    const batch = new GeminiBatchOrchestrator(true, 'dummy-key', fetchMock as unknown as typeof fetch);
+    const result = await batch.runTriageBatch(
+      [{ id: 's1', headline: 'Slow', shortSnippet: 'Slow', language: 'en', canonicalUrl: 'https://example.com/s1' }],
+      { pollIntervalMs: 2, deadlineMs: 20 },
+    );
+    expect(result.status).toBe('fallback');
+    expect(result.outputs.size).toBe(0);
+  });
+
   it('serializes concurrent same-model attempts behind the per-model pacing mutex while overlapping outbound API calls', async () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
     try {

@@ -11,6 +11,7 @@ import {
 } from '@/worker/services/gemini/client';
 import type { MarketauxSanitizedItem } from '@/worker/services/news/marketauxAdapter';
 import { runDailyUniverseSync } from '@/worker/services/sync/pipeline';
+import type { GeminiBatchOrchestrator } from '@/worker/services/gemini/batchWorker';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 
 describe('6-Stage Daily Batch Sync Orchestrator', () => {
@@ -1604,4 +1605,153 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
       vi.useRealTimers();
     }
   });
-});
+
+  it('routes news triage through the Batch API orchestrator and falls back per article for missing items', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const articles = makeSyntheticArticles(2);
+      const triageOutput = {
+        englishHeadline: 'Fallback Shell buyback',
+        catalystType: 'buyback',
+        sentimentScore: 0.7,
+        fundamentalImpact: 'positive',
+        aiSummaryBullets: ['Shell commenced a buyback.'],
+        valueFactorAffected: 'shareholder_yield',
+      };
+      const triageCreate = vi.fn(async () => ({ output_text: JSON.stringify(triageOutput) }));
+      let embedCalls = 0;
+      const clients = {
+        isLive: true,
+        v1beta: {
+          decisions: {
+            create: vi.fn(async () => ({
+              answers: {
+                is_fundamental_catalyst: { type: 'noul', noul: 0.95, confidence: 0.9 },
+                catalyst_priority: { type: 'choice', choice: 'high' },
+              },
+            })),
+          },
+        },
+        v1: {
+          interactions: { create: triageCreate },
+          models: {
+            embedContent: vi.fn(async () => {
+              const vec = embedCalls === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0];
+              embedCalls += 1;
+              return { embeddings: [{ values: vec }] };
+            }),
+          },
+        },
+      } as unknown as GeminiClients;
+
+      const runTriageBatch = vi.fn(async (items: Array<{ id: string }>) => ({
+        status: 'completed' as const,
+        modelId: 'gemini-3.5-flash-lite' as const,
+        itemCount: items.length,
+        outputs: new Map([
+          [
+            items[0].id,
+            {
+              englishHeadline: 'Batch Shell buyback',
+              catalystType: 'buyback' as const,
+              sentimentScore: 0.8,
+              fundamentalImpact: 'positive' as const,
+              aiSummaryBullets: ['Batched triage bullet.'],
+              valueFactorAffected: 'shareholder_yield' as const,
+            },
+          ],
+        ]),
+        errors: [],
+      }));
+      const orchestrator = { runTriageBatch } as unknown as GeminiBatchOrchestrator;
+
+      const runPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        geminiClients: clients,
+        cacheOverride: new InMemoryCacheStore(),
+        syntheticNewsBatch: articles,
+        triageBatchOrchestrator: orchestrator,
+      });
+      await vi.runAllTimersAsync();
+      const record = await runPromise;
+
+      expect(record.status).toBe('completed');
+      expect(runTriageBatch).toHaveBeenCalledTimes(1);
+      expect(runTriageBatch.mock.calls[0][0].map((i: { id: string }) => i.id)).toEqual([
+        'bench-art-1',
+        'bench-art-2',
+      ]);
+      // Only the item missing from the batch response falls back to per-article triage.
+      expect(triageCreate).toHaveBeenCalledTimes(1);
+      expect(record.newsClustersUpserted).toBe(2);
+      expect(record.newsGatedOut).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to per-article triage when the Batch API job exceeds its deadline', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+    try {
+      const articles = makeSyntheticArticles(2);
+      const triageOutput = {
+        englishHeadline: 'Deadline fallback Shell buyback',
+        catalystType: 'buyback',
+        sentimentScore: 0.7,
+        fundamentalImpact: 'positive',
+        aiSummaryBullets: ['Shell commenced a buyback.'],
+        valueFactorAffected: 'shareholder_yield',
+      };
+      const triageCreate = vi.fn(async () => ({ output_text: JSON.stringify(triageOutput) }));
+      let embedCalls = 0;
+      const clients = {
+        isLive: true,
+        v1beta: {
+          decisions: {
+            create: vi.fn(async () => ({
+              answers: {
+                is_fundamental_catalyst: { type: 'noul', noul: 0.95, confidence: 0.9 },
+                catalyst_priority: { type: 'choice', choice: 'high' },
+              },
+            })),
+          },
+        },
+        v1: {
+          interactions: { create: triageCreate },
+          models: {
+            embedContent: vi.fn(async () => {
+              const vec = embedCalls === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0];
+              embedCalls += 1;
+              return { embeddings: [{ values: vec }] };
+            }),
+          },
+        },
+      } as unknown as GeminiClients;
+
+      const orchestrator = {
+        runTriageBatch: vi.fn(() => new Promise(() => {})),
+      } as unknown as GeminiBatchOrchestrator;
+
+      const runPromise = runDailyUniverseSync({
+        env: { GEMINI_ENABLED: 'true', GEMINI_API_KEY: 'test-key' },
+        triggerSource: 'github_actions',
+        stages: ['news_gemini'],
+        geminiClients: clients,
+        cacheOverride: new InMemoryCacheStore(),
+        syntheticNewsBatch: articles,
+        triageBatchOrchestrator: orchestrator,
+        triageBatchDeadlineMs: 25,
+      });
+      await vi.runAllTimersAsync();
+      const record = await runPromise;
+
+      expect(record.status).toBe('completed');
+      expect(triageCreate).toHaveBeenCalledTimes(2);
+      expect(record.newsClustersUpserted).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+})
