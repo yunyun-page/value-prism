@@ -1122,7 +1122,9 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
             fundamentalImpact: rep.triage.fundamentalImpact,
             valueFactorAffected: rep.triage.valueFactorAffected,
             aiSummaryBullets: rep.triage.aiSummaryBullets,
-            aiProvenance: buildAiProvenance('gemini-3.5-flash-lite', sourceUrls),
+            // Record the model that actually served the triage (cascade result) rather than a
+            // hardcoded model id, while keeping every cluster source in the provenance list.
+            aiProvenance: buildAiProvenance(rep.provenance.modelId, sourceUrls),
             firstSeenAt: members[0].article.publishedAt,
             lastUpdatedAt: members[members.length - 1].article.publishedAt,
             embedding: rep.embedding,

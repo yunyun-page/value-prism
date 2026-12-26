@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
+import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { useI18n } from '@/client/lib/i18n';
 import type { ValueTrapReport } from '@/shared/types';
@@ -112,6 +113,30 @@ export function ValueTrapCard({ report: valueTrapReport }: ValueTrapCardProps) {
             ))}
           </div>
         </div>
+
+        {valueTrapReport.citations.length > 0 && (
+          <div className="space-y-1.5">
+            <SectionHeading as="h3" variant="eyebrow" style={{ color: 'var(--ink-muted)' }}>
+              {t('ai.primarySources')}
+            </SectionHeading>
+            <ul className="space-y-1">
+              {valueTrapReport.citations.map((citation) => (
+                <li key={`${citation.label}-${citation.sourceUrl}`}>
+                  <ExternalSourceLink
+                    href={citation.sourceUrl}
+                    label={citation.label}
+                    context={citation.asOfDate}
+                    className="inline-flex items-center gap-1 min-h-[24px] min-w-[24px] py-0.5 text-xs hover:underline break-all"
+                    style={{ color: 'var(--accent-blue)' }}
+                  />
+                  <span className="ml-1.5 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
+                    {citation.asOfDate}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {valueTrapReport.missingContextFlags.length > 0 && (
           <div

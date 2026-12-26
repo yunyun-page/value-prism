@@ -414,6 +414,10 @@ describe('Universe, Market Data, FX, News & Official Filings Adapters', () => {
     );
     expect(filings).toHaveLength(1);
     expect(filings[0].form).toBe('8-K');
+    // Track B5: filing links deep-link to the EDGAR filing index (CIK/accession path).
+    expect(filings[0].sourceUrl).toBe(
+      'https://www.sec.gov/Archives/edgar/data/723125/0001260001/0001-26-0001-index.htm',
+    );
   });
 
   it('enforces Twelve Data minute/daily credit circuit breaker and auto-skips plan-restricted non-US MICs', async () => {

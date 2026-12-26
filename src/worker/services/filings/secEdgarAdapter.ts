@@ -187,6 +187,8 @@ export async function fetchUniverseSecFilings(
       const form = recent.form[i];
       if (!PRIORITY_SEC_FORMS.has(form)) continue;
       const acc = recent.accessionNumber[i];
+      const cikPath = String(Number(cik10));
+      const accessionPath = acc.replace(/-/g, '');
       results.push({
         accessionNumber: acc,
         ticker,
@@ -194,7 +196,8 @@ export async function fetchUniverseSecFilings(
         form,
         filingDate: recent.filingDate[i],
         description: recent.primaryDocDescription?.[i] || `SEC Form ${form}`,
-        sourceUrl: `https://www.sec.gov/edgar/browse/?CIK=${cik10}`,
+        // Deep-link straight to the EDGAR filing index instead of the issuer browse page.
+        sourceUrl: `https://www.sec.gov/Archives/edgar/data/${cikPath}/${accessionPath}/${acc}-index.htm`,
       });
       count += 1;
     }
