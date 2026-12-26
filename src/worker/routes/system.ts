@@ -16,18 +16,27 @@ export function registerSystemRoutes(app: ApiApp): void {
     const cache = cacheOf(c);
     // Provider keys live in GitHub Actions now; this endpoint only reports the
     // shared KV quota counters the batch maintains, at the default caps.
-    const [audit, geminiUsage, marketDataQuota, marketauxRequestsUsedToday] = await Promise.all([
+    const [audit, geminiUsage, marketDataQuota, marketauxRequestsUsedToday, recentRuns] = await Promise.all([
       repo.auditAllowlistCompliance(),
       readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]),
       readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
       readMarketauxDailyUsage(cache),
+      repo.getRecentSyncRuns(1).catch(() => []),
     ]);
     const geminiEnabled = isGeminiEnabled(c.env);
+    // Track C7: the batch's recorded AI stages are the source of truth for whether live
+    // Gemini ran today; KV usage counters alone can read zero on a fresh isolate.
+    const latestTrap = recentRuns[0]?.stepSummary.find((s) => s.stage === 'value_trap_refresh');
+    const latestBriefing = recentRuns[0]?.stepSummary.find((s) => s.stage === 'daily_briefing');
     const geminiMode = !geminiEnabled
       ? 'disabled'
-      : geminiUsage.some((row) => row.usedToday > 0)
+      : latestTrap?.status === 'ok' || latestBriefing?.status === 'ok'
         ? 'live-api'
-        : 'deterministic-fallback';
+        : latestTrap || latestBriefing
+          ? 'deterministic-fallback'
+          : geminiUsage.some((row) => row.usedToday > 0)
+            ? 'live-api'
+            : 'deterministic-fallback';
 
     return c.json({
       service: 'value-prism',
