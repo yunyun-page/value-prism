@@ -696,7 +696,7 @@ export function ValuePrismChart({
                 type="button"
                 aria-pressed={chartMode === m}
                 onClick={() => setChartMode(m)}
-                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer capitalize transition-colors"
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer capitalize transition-colors min-h-6 min-w-6 inline-flex items-center justify-center"
                 style={{
                   background: chartMode === m ? 'var(--brand-cobalt)' : 'transparent',
                   color: chartMode === m ? '#FFFFFF' : 'var(--ink-muted)',

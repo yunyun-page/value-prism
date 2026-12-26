@@ -91,7 +91,7 @@ export function AccessibleChartFrame({
                 type="button"
                 aria-pressed={range === r}
                 onClick={() => onRangeChange(r)}
-                className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors"
+                className="px-3 py-1 rounded-full text-xs font-mono-num font-semibold cursor-pointer transition-colors min-h-6 min-w-6 inline-flex items-center justify-center"
                 style={{
                   background: range === r ? 'var(--brand-cobalt)' : 'transparent',
                   color: range === r ? '#FFFFFF' : 'var(--ink-muted)',

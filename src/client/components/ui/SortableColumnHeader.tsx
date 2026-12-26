@@ -37,7 +37,7 @@ export function SortableColumnHeader({
       <button
         type="button"
         onClick={() => onSort(column)}
-        className="inline-flex items-center gap-1 cursor-pointer"
+        className="inline-flex items-center gap-1 cursor-pointer min-h-6 min-w-6"
       >
         {label} <ArrowUpDown className="w-3 h-3" aria-hidden="true" />
       </button>

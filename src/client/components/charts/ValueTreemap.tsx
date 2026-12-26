@@ -213,6 +213,14 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                         fScore: row.piotroskiFScore,
                         etfs: row.etfOverlapCount,
                       })}
+                      aria-label={t('pulse.treemapTileTitle', {
+                        name: row.name,
+                        country: row.countryCode,
+                        change: formatPct(row.dayChangePct),
+                        pe: row.fwdPe,
+                        fScore: row.piotroskiFScore,
+                        etfs: row.etfOverlapCount,
+                      })}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono-num text-[15px] font-extrabold tracking-tight" style={{ color: colors.ink }}>
