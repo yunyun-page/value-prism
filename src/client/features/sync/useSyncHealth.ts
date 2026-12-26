@@ -194,6 +194,7 @@ export function useSyncHealth() {
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [paused, setPaused] = useState<boolean>(() => readPausedPreference());
   const initialPausedRef = useRef(paused);
+  const pausedRef = useRef(paused);
   const controllerRef = useRef<SyncHealthController | null>(null);
 
   useEffect(() => {
@@ -223,12 +224,14 @@ export function useSyncHealth() {
   }, []);
 
   const togglePaused = useCallback(() => {
-    setPaused((prev) => {
-      const next = !prev;
-      writePausedPreference(next);
-      controllerRef.current?.setPaused(next);
-      return next;
-    });
+    // Side effects stay outside the state updater: React StrictMode invokes
+    // updater functions twice in dev, which would double-fire controller.setPaused
+    // and issue duplicate /api/sync/health loads on resume.
+    const next = !pausedRef.current;
+    pausedRef.current = next;
+    writePausedPreference(next);
+    controllerRef.current?.setPaused(next);
+    setPaused(next);
   }, []);
 
   return { data, loading, refreshing, error, nowTick, paused, togglePaused, load };

@@ -287,7 +287,7 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
       await expect(sliderKo(ticker)).toHaveAttribute('aria-valuetext', '포트폴리오 비중 0%');
     }
 
-    await page.getByRole('button', { name: 'Equal 7-ETF' }).click();
+    await page.getByRole('button', { name: '7대 ETF 균등 배분' }).click();
     for (const [ticker, expected] of Object.entries(equalExpected)) {
       await expect(sliderKo(ticker)).toHaveValue(expected);
       await expect(sliderKo(ticker)).toHaveAttribute('aria-valuetext', `포트폴리오 비중 ${expected}%`);
@@ -329,7 +329,12 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
 
     await page.goto('/sync');
     await expect(page.getByRole('heading', { name: 'API Sync & Health Status' })).toBeVisible();
-    expect(syncHealthRequests).toBe(1);
+    // Dev server runs under React StrictMode, which mounts effects twice: the first
+    // request is aborted on simulated unmount and the second settles. Treat the settled
+    // count as the baseline so the pause/resume assertions track only new requests.
+    expect(syncHealthRequests).toBeGreaterThanOrEqual(1);
+    expect(syncHealthRequests).toBeLessThanOrEqual(2);
+    const initialRequests = syncHealthRequests;
 
     const pauseBtn = page.getByRole('button', { name: 'Pause auto-refresh' });
     await expect(pauseBtn).toBeVisible();
@@ -378,7 +383,7 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await manualRefreshResponse;
     await expect(refreshBtn).toBeEnabled();
-    expect(syncHealthRequests).toBe(2);
+    expect(syncHealthRequests).toBe(initialRequests + 1);
 
     // Resume via keyboard (Space)
     await resumeBtn.focus();
@@ -387,7 +392,7 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
     await expect(page.getByRole('button', { name: 'Pause auto-refresh' })).toBeVisible();
     await expect(page.getByText('Auto-refresh: 60s')).toBeVisible();
     await expect(liveStatus).toHaveText('Auto-refresh resumed every 60 seconds.');
-    await expect.poll(() => syncHealthRequests).toBe(3);
+    await expect.poll(() => syncHealthRequests).toBe(initialRequests + 2);
 
     const afterResume = await page.evaluate(
       () =>
@@ -675,6 +680,8 @@ test.describe('Overflow-aware DataTable scroll regions & ScreenerTable semantics
 
     const screenerTable = page.getByRole('table', { name: 'Multi-Exchange Developed Value Screener' });
     await expect(screenerTable).toBeVisible();
+    // Wait for the first data row: the table shell renders before /api/screener resolves.
+    await expect(screenerTable.locator('tbody th[scope="row"]').first()).toBeVisible();
 
     // Verify ScreenerTable renders sr-only caption and <th scope="row"> row headers
     const screenerSemantics = await screenerTable.evaluate((table) => {

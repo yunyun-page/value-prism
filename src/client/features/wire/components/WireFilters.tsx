@@ -30,6 +30,7 @@ export function WireFilters({
       className="vp-card rounded-2xl p-4 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(180px,auto)_minmax(180px,auto)] gap-3 items-end"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
+      <h2 className="sr-only">{t('wire.filterLabel')}</h2>
       <div className="min-w-0">
         <label
           htmlFor={queryId}
