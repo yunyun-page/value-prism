@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, fetchJson } from './api';
+import { useI18n } from './i18n';
 
 export interface AuthUser {
   userId: string;
@@ -56,6 +57,7 @@ function isSafeRedirectUrl(url: string | null | undefined): url is string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
   const [authenticated, setAuthenticated] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [geminiEnabled, setGeminiEnabled] = useState(false);
@@ -83,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       // Surface connectivity/auth failures instead of silently staying a guest.
-      setAuthError(err instanceof Error ? err.message : 'Unable to reach the session service.');
+      setAuthError(err instanceof Error ? err.message : t('auth.error.unreachable'));
     }
   }, []);
 
@@ -122,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           window.location.assign(signInUrl);
           return false;
         }
-        setAuthError(err instanceof Error ? err.message : 'Sign-in failed.');
+        setAuthError(err instanceof Error ? err.message : t('auth.error.signInFailed'));
         return false;
       }
       await refreshAuth();
@@ -142,7 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await fetchJson('/api/auth/session', { method: 'DELETE' });
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Sign-out failed.');
+      setAuthError(err instanceof Error ? err.message : t('auth.error.signOutFailed'));
       return;
     }
     await refreshAuth();
@@ -162,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setWatchlistFigis(new Set(data.figis ?? []));
         setAuthError(null);
       } catch (err) {
-        setAuthError(err instanceof Error ? err.message : 'Watchlist update failed.');
+        setAuthError(err instanceof Error ? err.message : t('auth.error.watchlistFailed'));
       }
     },
     [attemptSignInAsTier, authenticated, watchlistFigis],
