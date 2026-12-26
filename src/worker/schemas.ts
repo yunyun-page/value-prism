@@ -1,21 +1,59 @@
 import * as z from 'zod/mini';
 import { isAllowedCountry } from '@/shared/allowlist';
+import { REGION_GROUPS, VALUE_STYLE_TAGS } from '@/shared/types';
 
-const ALLOWED_REGIONS = new Set(['North America', 'Western Europe', 'Asia-Pacific']);
-const ALLOWED_VALUE_STYLES = new Set([
-  'sector_relative_value',
-  'deep_absolute_value',
-  'small_cap_value',
-  'cap_weighted_value',
-  'consensus_global_value',
-]);
+export const SCREENER_FILTER_LIMITS = {
+  countries: { maxLength: 160, maxItems: 25 },
+  sectors: { maxLength: 400, maxItems: 15 },
+  regions: { maxLength: 120, maxItems: 5 },
+  etfs: { maxLength: 120, maxItems: 10 },
+  styles: { maxLength: 200, maxItems: 10 },
+} as const;
+
+export const MAX_SCREENER_FILTER_TOKENS = 50;
+
+const REGION_GROUP_SET: ReadonlySet<string> = new Set(REGION_GROUPS);
+const VALUE_STYLE_TAG_SET: ReadonlySet<string> = new Set(VALUE_STYLE_TAGS);
 const ETF_TICKER_RE = /^[A-Za-z0-9.-]{1,10}$/;
 
-function splitNonEmptyCsv(raw: string): string[] {
+export function parseCsvFilterTokens(raw: string): string[] {
   return raw
     .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+    .map((token) => token.trim())
+    .filter((token) => token.length > 0);
+}
+
+function boundedCsvFilterSchema(opts: {
+  name: string;
+  maxLength: number;
+  maxItems: number;
+  allowlist?: ReadonlySet<string>;
+  validateToken?: (token: string) => boolean;
+}) {
+  return z.optional(
+    z.string().check(
+      z.maxLength(opts.maxLength),
+      z.refine(
+        (raw) => {
+          const tokens = parseCsvFilterTokens(raw);
+          if (tokens.length > opts.maxItems) return false;
+          if (opts.allowlist && tokens.some((token) => !opts.allowlist!.has(token))) {
+            return false;
+          }
+          if (opts.validateToken && tokens.some((token) => !opts.validateToken!(token))) {
+            return false;
+          }
+          return true;
+        },
+        {
+          message:
+            opts.allowlist || opts.validateToken
+              ? `${opts.name} must contain at most ${opts.maxItems} allowlisted values`
+              : `${opts.name} must contain at most ${opts.maxItems} values`,
+        },
+      ),
+    ),
+  );
 }
 
 /** Request/response query & body schemas for the edge API (single source of truth). */
@@ -25,65 +63,81 @@ export const AuthSessionBodySchema = z.object({
   tier: z._default(z.enum(['free', 'pro']), 'free'),
 });
 
-export const ScreenerParamsSchema = z.object({
-  countries: z.optional(
-    z.string().check(
-      z.maxLength(120),
-      z.refine((v) => splitNonEmptyCsv(v).every((code) => isAllowedCountry(code)), 'Invalid developed-market country code'),
-    ),
-  ),
-  sectors: z.optional(z.string().check(z.maxLength(250))),
-  regions: z.optional(
-    z.string().check(
-      z.maxLength(100),
-      z.refine((v) => splitNonEmptyCsv(v).every((r) => ALLOWED_REGIONS.has(r)), 'Invalid region group'),
-    ),
-  ),
-  etfs: z.optional(
-    z.string().check(
-      z.maxLength(80),
-      z.refine((v) => splitNonEmptyCsv(v).every((t) => ETF_TICKER_RE.test(t)), 'Invalid ETF ticker'),
-    ),
-  ),
-  styles: z.optional(
-    z.string().check(
-      z.maxLength(160),
-      z.refine((v) => splitNonEmptyCsv(v).every((s) => ALLOWED_VALUE_STYLES.has(s)), 'Invalid value style tag'),
-    ),
-  ),
-  minOverlap: z.optional(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(7))),
-  minFScore: z.optional(z.coerce.number().check(z.int(), z.minimum(0), z.maximum(9))),
-  maxFwdPe: z.optional(z.coerce.number().check(z.positive())),
-  maxPb: z.optional(z.coerce.number().check(z.positive())),
-  minFcfYield: z.optional(z.coerce.number()),
-  minShareholderYield: z.optional(z.coerce.number()),
-  thesisStatus: z.optional(z.enum(['strengthening', 'intact', 'watch_caution', 'value_trap_risk'])),
-  currency: z._default(z.enum(['NATIVE', 'USD']), 'NATIVE'),
-  sortBy: z._default(
-    z.enum([
+export const ScreenerParamsSchema = z
+  .object({
+    countries: boundedCsvFilterSchema({
+      name: 'countries',
+      ...SCREENER_FILTER_LIMITS.countries,
+      validateToken: (code) => isAllowedCountry(code),
+    }),
+    sectors: boundedCsvFilterSchema({
+      name: 'sectors',
+      ...SCREENER_FILTER_LIMITS.sectors,
+    }),
+    regions: boundedCsvFilterSchema({
+      name: 'regions',
+      ...SCREENER_FILTER_LIMITS.regions,
+      allowlist: REGION_GROUP_SET,
+    }),
+    etfs: boundedCsvFilterSchema({
+      name: 'etfs',
+      ...SCREENER_FILTER_LIMITS.etfs,
+      validateToken: (ticker) => ETF_TICKER_RE.test(ticker),
+    }),
+    styles: boundedCsvFilterSchema({
+      name: 'styles',
+      ...SCREENER_FILTER_LIMITS.styles,
+      allowlist: VALUE_STYLE_TAG_SET,
+    }),
+    minOverlap: z.optional(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(7))),
+    minFScore: z.optional(z.coerce.number().check(z.int(), z.minimum(0), z.maximum(9))),
+    maxFwdPe: z.optional(z.coerce.number().check(z.positive())),
+    maxPb: z.optional(z.coerce.number().check(z.positive())),
+    minFcfYield: z.optional(z.coerce.number()),
+    minShareholderYield: z.optional(z.coerce.number()),
+    thesisStatus: z.optional(z.enum(['strengthening', 'intact', 'watch_caution', 'value_trap_risk'])),
+    currency: z._default(z.enum(['NATIVE', 'USD']), 'NATIVE'),
+    sortBy: z._default(
+      z.enum([
+        'marketCapUsdBillions',
+        'fwdPe',
+        'pbRatio',
+        'evToCfo',
+        'fcfYieldPct',
+        'shareholderYieldPct',
+        'piotroskiFScore',
+        'etfOverlapCount',
+        'dayChangePct',
+      ]),
       'marketCapUsdBillions',
-      'fwdPe',
-      'pbRatio',
-      'evToCfo',
-      'fcfYieldPct',
-      'shareholderYieldPct',
-      'piotroskiFScore',
-      'etfOverlapCount',
-      'dayChangePct',
-    ]),
-    'marketCapUsdBillions',
-  ),
-  sortDir: z._default(z.enum(['asc', 'desc']), 'desc'),
-  q: z.optional(z.string().check(z.maxLength(80))),
-  // NOTE: z.coerce.boolean() would parse the string "false" as true (Boolean("false") === true),
-  // silently filtering anonymous screener results to an empty watchlist. Parse explicitly instead.
-  watchlistOnly: z.pipe(
-    z.optional(z.string()),
-    z.transform((v) => (v === undefined ? undefined : ['true', '1', 'yes'].includes(v.trim().toLowerCase()))),
-  ),
-  limit: z._default(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(200)), 100),
-  offset: z._default(z.coerce.number().check(z.int(), z.minimum(0), z.maximum(10000)), 0),
-});
+    ),
+    sortDir: z._default(z.enum(['asc', 'desc']), 'desc'),
+    q: z.optional(z.string().check(z.maxLength(80))),
+    // NOTE: z.coerce.boolean() would parse the string "false" as true (Boolean("false") === true),
+    // silently filtering anonymous screener results to an empty watchlist. Parse explicitly instead.
+    watchlistOnly: z.pipe(
+      z.optional(z.string()),
+      z.transform((v) => (v === undefined ? undefined : ['true', '1', 'yes'].includes(v.trim().toLowerCase()))),
+    ),
+    limit: z._default(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(200)), 100),
+    offset: z._default(z.coerce.number().check(z.int(), z.minimum(0), z.maximum(10000)), 0),
+  })
+  .check(
+    z.refine(
+      (data) => {
+        const totalTokens =
+          (data.countries ? parseCsvFilterTokens(data.countries).length : 0) +
+          (data.sectors ? parseCsvFilterTokens(data.sectors).length : 0) +
+          (data.regions ? parseCsvFilterTokens(data.regions).length : 0) +
+          (data.etfs ? parseCsvFilterTokens(data.etfs).length : 0) +
+          (data.styles ? parseCsvFilterTokens(data.styles).length : 0);
+        return totalTokens <= MAX_SCREENER_FILTER_TOKENS;
+      },
+      {
+        message: `Combined screener filter list values must not exceed ${MAX_SCREENER_FILTER_TOKENS} items`,
+      },
+    ),
+  );
 
 export const SearchParamsSchema = z.object({
   q: z._default(z.string().check(z.maxLength(80)), ''),

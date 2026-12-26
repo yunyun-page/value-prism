@@ -34,6 +34,7 @@ import type {
   ValueTrapReport,
 } from '@/shared/types';
 import { buildPrimaryListingMap, buildPrimaryTickerMap } from '../lib/listings';
+import { MAX_SCREENER_FILTER_TOKENS } from '../schemas';
 import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
@@ -139,6 +140,8 @@ const REGULATORY_FILING_COLUMNS = [
 ].join(', ');
 
 const SOURCE_ARTICLE_CHUNK_SIZE = 500;
+const D1_MAX_BIND_PARAMS = 100;
+const MAX_SCREENER_WHERE_BINDINGS = D1_MAX_BIND_PARAMS - 2; // Reserve 2 slots for LIMIT ? OFFSET ?
 
 export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, '\\$&');
@@ -1700,28 +1703,45 @@ export class ValuePrismRepository {
     const whereClauses: string[] = [];
     const bindings: unknown[] = [];
 
-    if (query.countries && query.countries.length > 0) {
-      whereClauses.push(`s.country_code IN (${query.countries.map(() => '?').join(',')})`);
-      bindings.push(...query.countries);
-    }
-    if (query.sectors && query.sectors.length > 0) {
-      whereClauses.push(`s.gics_sector IN (${query.sectors.map(() => '?').join(',')})`);
-      bindings.push(...query.sectors);
-    }
-    if (query.regions && query.regions.length > 0) {
-      whereClauses.push(`s.region IN (${query.regions.map(() => '?').join(',')})`);
-      bindings.push(...query.regions);
-    }
-    if (query.etfs && query.etfs.length > 0) {
-      whereClauses.push(
-        `EXISTS (SELECT 1 FROM etf_holding_snapshots h WHERE h.security_id = s.id AND h.etf_ticker IN (${query.etfs.map(() => '?').join(',')}))`,
+    const dedupeList = (values?: string[]): string[] =>
+      values ? Array.from(new Set(values.map((v) => v.trim()).filter(Boolean))) : [];
+
+    const countries = dedupeList(query.countries);
+    const sectors = dedupeList(query.sectors);
+    const regions = dedupeList(query.regions);
+    const etfs = dedupeList(query.etfs);
+    const styles = dedupeList(query.styles);
+
+    const totalFilterTokens =
+      countries.length + sectors.length + regions.length + etfs.length + styles.length;
+    if (totalFilterTokens > MAX_SCREENER_FILTER_TOKENS) {
+      throw new RangeError(
+        `Screener filter list token count (${totalFilterTokens}) exceeds maximum allowed (${MAX_SCREENER_FILTER_TOKENS})`,
       );
-      bindings.push(...query.etfs);
     }
-    if (query.styles && query.styles.length > 0) {
-      const styleConds = query.styles.map(() => `s.value_style_tags_json LIKE ?`);
+
+    if (countries.length > 0) {
+      whereClauses.push(`s.country_code IN (${countries.map(() => '?').join(',')})`);
+      bindings.push(...countries);
+    }
+    if (sectors.length > 0) {
+      whereClauses.push(`s.gics_sector IN (${sectors.map(() => '?').join(',')})`);
+      bindings.push(...sectors);
+    }
+    if (regions.length > 0) {
+      whereClauses.push(`s.region IN (${regions.map(() => '?').join(',')})`);
+      bindings.push(...regions);
+    }
+    if (etfs.length > 0) {
+      whereClauses.push(
+        `EXISTS (SELECT 1 FROM etf_holding_snapshots h WHERE h.security_id = s.id AND h.etf_ticker IN (${etfs.map(() => '?').join(',')}))`,
+      );
+      bindings.push(...etfs);
+    }
+    if (styles.length > 0) {
+      const styleConds = styles.map(() => `s.value_style_tags_json LIKE ? ESCAPE '\\'`);
       whereClauses.push(`(${styleConds.join(' OR ')})`);
-      for (const st of query.styles) bindings.push(`%"${st}"%`);
+      for (const st of styles) bindings.push(`%"${escapeLikePattern(st)}"%`);
     }
     if (query.minOverlap !== undefined) {
       whereClauses.push('s.etf_overlap_count >= ?');
@@ -1763,6 +1783,12 @@ export class ValuePrismRepository {
         whereClauses.push('s.id IN (SELECT security_id FROM securities_fts WHERE securities_fts MATCH ?)');
         bindings.push(tokens.map((t) => `"${t}"*`).join(' AND '));
       }
+    }
+
+    if (bindings.length > MAX_SCREENER_WHERE_BINDINGS) {
+      throw new RangeError(
+        `Screener query bound parameter count (${bindings.length + 2}) exceeds D1 limit (${D1_MAX_BIND_PARAMS})`,
+      );
     }
 
     const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';

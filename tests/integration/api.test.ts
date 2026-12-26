@@ -1,4 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ALLOWED_COUNTRY_CODES } from '@/shared/allowlist';
+import { REGION_GROUPS, VALUE_STYLE_TAGS } from '@/shared/types';
+import { ValuePrismRepository } from '@/worker/db/repository';
 import { createApp, type Env } from '@/worker/index';
 import { clearAccessJwksCache } from '@/worker/lib/accessJwt';
 import { deriveUserId, signSessionToken } from '@/worker/lib/auth';
@@ -1432,5 +1435,185 @@ describe('CSRF Protection Middleware (Origin, Sec-Fetch-Site, and JSON Content-T
     expect(getRes.status).toBe(200);
     // Ensure no permissive CORS header is emitted.
     expect(getRes.headers.get('access-control-allow-origin')).toBeNull();
+  });
+});
+
+describe('Screener filter list parameter bounds (CWE-770 / D1 100-param limit)', () => {
+  function createBoundedD1Mock() {
+    const recorded: Array<{ sql: string; params: unknown[] }> = [];
+    const makeStmt = (sql: string, params: unknown[] = []): D1PreparedStatement =>
+      ({
+        bind: (...args: unknown[]) => {
+          if (args.length > 100) {
+            throw new Error(`D1_ERROR: too many SQL variables (${args.length} > 100)`);
+          }
+          return makeStmt(sql, args);
+        },
+        first: async () => {
+          recorded.push({ sql, params });
+          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45 };
+          if (sql.includes('SELECT COUNT(*) as cnt')) return { cnt: 0 };
+          return null;
+        },
+        all: async () => {
+          recorded.push({ sql, params });
+          return { results: [], success: true, meta: {} };
+        },
+        run: async () => {
+          recorded.push({ sql, params });
+          return { results: [], success: true, meta: {} };
+        },
+      }) as unknown as D1PreparedStatement;
+
+    const db = {
+      prepare: (sql: string) => makeStmt(sql),
+      batch: async (stmts: D1PreparedStatement[]) => Promise.all(stmts.map((s) => s.run())),
+    } as unknown as NonNullable<Env['DB']>;
+
+    return { db, recorded };
+  }
+
+  it('rejects >100 countries or styles tokens with HTTP 400 before hitting D1', async () => {
+    const app = createApp();
+    const { db, recorded } = createBoundedD1Mock();
+    const env = { DB: db } as Env;
+
+    const countriesList = Array.from({ length: 105 }, () => 'US').join(',');
+    const countriesRes = await app.fetch(
+      new Request(`http://localhost/api/screener?countries=${countriesList}`),
+      env,
+    );
+    expect(countriesRes.status).toBe(400);
+
+    const stylesList = Array.from({ length: 105 }, () => 'deep_absolute_value').join(',');
+    const stylesRes = await app.fetch(
+      new Request(`http://localhost/api/screener?styles=${stylesList}`),
+      env,
+    );
+    expect(stylesRes.status).toBe(400);
+
+    expect(recorded).toHaveLength(0);
+  });
+
+  it('rejects combined filter lists exceeding the 50-token budget even when each parameter is within its individual cap', async () => {
+    const app = createApp();
+    const { db, recorded } = createBoundedD1Mock();
+    const env = { DB: db } as Env;
+
+    // 25 countries + 15 sectors + 3 regions + 7 etfs + 5 styles = 55 > 50
+    const countries = [...ALLOWED_COUNTRY_CODES, 'US', 'GB'].join(',');
+    const sectors = Array.from({ length: 15 }, (_, i) => `Sector${i}`).join(',');
+    const regions = REGION_GROUPS.join(',');
+    const etfs = ['IWVL', 'XDEV', 'EFV', 'VLUE', 'VTV', 'DFIV', 'AVDV'].join(',');
+    const styles = VALUE_STYLE_TAGS.join(',');
+
+    const qs = new URLSearchParams({ countries, sectors, regions, etfs, styles });
+    const res = await app.fetch(new Request(`http://localhost/api/screener?${qs.toString()}`), env);
+    expect(res.status).toBe(400);
+    expect(recorded).toHaveLength(0);
+  });
+
+  it('rejects invalid regions and styles values including wildcard injection attempts with HTTP 400', async () => {
+    const app = createApp();
+    const { db, recorded } = createBoundedD1Mock();
+    const env = { DB: db } as Env;
+
+    const badRegionRes = await app.fetch(
+      new Request('http://localhost/api/screener?regions=Emerging%20Markets'),
+      env,
+    );
+    expect(badRegionRes.status).toBe(400);
+
+    const badStyleRes = await app.fetch(
+      new Request('http://localhost/api/screener?styles=unknown_style'),
+      env,
+    );
+    expect(badStyleRes.status).toBe(400);
+
+    const wildcardStyleRes = await app.fetch(
+      new Request('http://localhost/api/screener?styles=%25'),
+      env,
+    );
+    expect(wildcardStyleRes.status).toBe(400);
+
+    expect(recorded).toHaveLength(0);
+  });
+
+  it('deduplicates repeated tokens, ignores trailing commas cleanly, and escapes LIKE wildcards for styles', async () => {
+    const app = createApp();
+    const { db, recorded } = createBoundedD1Mock();
+    const env = { DB: db } as Env;
+
+    const res = await app.fetch(
+      new Request(
+        'http://localhost/api/screener?countries=US,us,US,GB,&styles=deep_absolute_value,deep_absolute_value,&regions=North%20America,North%20America,',
+      ),
+      env,
+    );
+    expect(res.status).toBe(200);
+
+    const countQuery = recorded.find((q) => q.sql.includes('SELECT COUNT(*) as cnt FROM securities'));
+    expect(countQuery).toBeDefined();
+    expect(countQuery!.sql).toContain('s.country_code IN (?,?)');
+    expect(countQuery!.sql).toContain('s.region IN (?)');
+    expect(countQuery!.sql).toContain(`(s.value_style_tags_json LIKE ? ESCAPE '\\')`);
+    expect(countQuery!.params).toEqual(['US', 'GB', 'North America', '%"deep\\_absolute\\_value"%']);
+    expect(countQuery!.params.length).toBeLessThanOrEqual(100);
+  });
+
+  it('allows valid full multi-select UI filter combinations and keeps D1 bound parameters within 100', async () => {
+    const app = createApp();
+    const { db, recorded } = createBoundedD1Mock();
+    const env = { DB: db } as Env;
+
+    const sectors = [
+      'Financials',
+      'Energy',
+      'Industrials',
+      'Information Technology',
+      'Health Care',
+      'Consumer Discretionary',
+      'Consumer Staples',
+      'Materials',
+      'Communication Services',
+      'Utilities',
+    ];
+    const etfs = ['IWVL', 'XDEV', 'EFV', 'VLUE', 'VTV', 'DFIV', 'AVDV'];
+
+    // 23 countries + 10 sectors + 3 regions + 7 etfs + 5 styles = 48 <= 50
+    const qs = new URLSearchParams({
+      countries: ALLOWED_COUNTRY_CODES.join(','),
+      sectors: sectors.join(','),
+      regions: REGION_GROUPS.join(','),
+      etfs: etfs.join(','),
+      styles: VALUE_STYLE_TAGS.join(','),
+      minOverlap: '1',
+      minFScore: '5',
+      maxFwdPe: '15',
+      maxPb: '2',
+      minFcfYield: '3',
+      minShareholderYield: '2',
+      thesisStatus: 'intact',
+    });
+
+    const d1Res = await app.fetch(new Request(`http://localhost/api/screener?${qs.toString()}`), env);
+    expect(d1Res.status).toBe(200);
+    for (const q of recorded) {
+      expect(q.params.length).toBeLessThanOrEqual(100);
+    }
+
+    // Also verify against in-memory seed data to ensure identical HTTP 200 behavior.
+    const memRes = await app.request(`/api/screener?${qs.toString()}`);
+    expect(memRes.status).toBe(200);
+  });
+
+  it('enforces defensive binding cap directly in ValuePrismRepository.queryScreenerSql', async () => {
+    const { db, recorded } = createBoundedD1Mock();
+    const repo = new ValuePrismRepository(db);
+
+    const oversizedCountries = Array.from({ length: 60 }, (_, i) => `C${i}`);
+    await expect(repo.queryScreenerSql({ countries: oversizedCountries })).rejects.toThrow(RangeError);
+    // Count/data queries must not have been issued with oversized bindings.
+    expect(recorded.some((q) => q.sql.includes('SELECT COUNT(*) as cnt'))).toBe(false);
   });
 });
