@@ -25,8 +25,8 @@ export function registerSecurityRoutes(app: ApiApp): void {
 
     const repo = repoOf(c);
     const items = await repo.getCompareBundle(figis, parsed.data.range);
-    if (items.length < 2) {
-      return c.json({ error: 'At least 2 valid developed-market securities are required' }, 404);
+    if (items.length !== figis.length || items.length < 2) {
+      return c.json({ error: 'One or more requested developed-market securities were not found' }, 404);
     }
     return c.json({
       range: parsed.data.range,

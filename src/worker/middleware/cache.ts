@@ -14,6 +14,8 @@ export const L1_HTTP_CACHE_TTL_SECONDS = 60;
 export const PUBLIC_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
 export const HTTP_CACHE_KEY_PREFIX = 'http-cache:';
 
+const ETF_DETAIL_PATH_RE = /^\/api\/etfs\/[^/]+$/;
+const STOCK_DETAIL_PATH_RE = /^\/api\/stocks\/[^/]+$/;
 const STOCK_BARS_PATH_RE = /^\/api\/stocks\/[^/]+\/bars$/;
 
 const ALLOWED_QUERY_PARAMS_BY_ROUTE: Readonly<Record<string, readonly string[]>> = {
@@ -25,7 +27,41 @@ const ALLOWED_QUERY_PARAMS_BY_ROUTE: Readonly<Record<string, readonly string[]>>
 
 const BARS_ALLOWED_QUERY_PARAMS: readonly string[] = Object.keys(BarsParamsSchema.shape).sort();
 
-const FREE_TEXT_L2_BYPASS_PATHS = new Set(['/api/search', '/api/wire', '/api/screener']);
+const PARAMETERLESS_L2_EXACT_PATHS = new Set([
+  '/api/pulse',
+  '/api/anchor-etfs',
+  '/api/etfs',
+  '/api/etfs/overlap',
+]);
+
+type BoundedEnumParamAllowlist = Readonly<Record<string, ReadonlySet<string>>>;
+
+const L2_ALLOWED_ENUM_PARAMS_BY_ROUTE: Readonly<Record<string, BoundedEnumParamAllowlist>> = {
+  '/api/screener': {
+    currency: new Set(['NATIVE', 'USD']),
+    sortBy: new Set([
+      'marketCapUsdBillions',
+      'fwdPe',
+      'pbRatio',
+      'evToCfo',
+      'fcfYieldPct',
+      'shareholderYieldPct',
+      'piotroskiFScore',
+      'etfOverlapCount',
+      'dayChangePct',
+    ]),
+    sortDir: new Set(['asc', 'desc']),
+  },
+  '/api/wire': {
+    regime: new Set(['SEC_EDGAR', 'JP_EDINET', 'UK_RNS', 'EU_ESAP']),
+    sentiment: new Set(['positive', 'negative', 'mixed', 'neutral']),
+  },
+  '/api/search': {},
+};
+
+const BARS_L2_ALLOWED_ENUM_PARAMS: BoundedEnumParamAllowlist = {
+  range: new Set(['1M', '3M', '6M', '1Y']),
+};
 
 function getAllowedQueryParamsForPath(path: string): readonly string[] {
   const exact = ALLOWED_QUERY_PARAMS_BY_ROUTE[path];
@@ -34,15 +70,33 @@ function getAllowedQueryParamsForPath(path: string): readonly string[] {
   return [];
 }
 
+function normalizeCachePath(path: string): string {
+  if (path !== '/api/etfs/overlap' && ETF_DETAIL_PATH_RE.test(path)) {
+    const segment = path.slice('/api/etfs/'.length);
+    try {
+      const normalized = decodeURIComponent(segment).trim().toUpperCase();
+      if (normalized.length > 0) {
+        return `/api/etfs/${encodeURIComponent(normalized)}`;
+      }
+    } catch {
+      // Malformed percent-encoding falls back to raw uppercasing.
+    }
+    return `/api/etfs/${segment.toUpperCase()}`;
+  }
+  return path;
+}
+
 /**
- * Builds a canonical cache key for an eligible public read path by keeping only
- * schema-defined query parameters for that route, sorted alphabetically and trimmed.
+ * Builds a canonical cache key for an eligible public read path by normalizing
+ * case-insensitive path parameters and keeping only schema-defined query
+ * parameters for that route, sorted alphabetically and trimmed.
  * Routes that accept no query parameters drop the entire query string.
  */
 export function buildCanonicalCacheKey(path: string, url: URL): string {
-  const allowedParams = getAllowedQueryParamsForPath(path);
+  const normalizedPath = normalizeCachePath(path);
+  const allowedParams = getAllowedQueryParamsForPath(normalizedPath);
   if (allowedParams.length === 0) {
-    return `${HTTP_CACHE_KEY_PREFIX}${path}`;
+    return `${HTTP_CACHE_KEY_PREFIX}${normalizedPath}`;
   }
 
   const canonical = new URLSearchParams();
@@ -54,16 +108,47 @@ export function buildCanonicalCacheKey(path: string, url: URL): string {
     }
   }
   const query = canonical.toString();
-  return query ? `${HTTP_CACHE_KEY_PREFIX}${path}?${query}` : `${HTTP_CACHE_KEY_PREFIX}${path}`;
+  return query ? `${HTTP_CACHE_KEY_PREFIX}${normalizedPath}?${query}` : `${HTTP_CACHE_KEY_PREFIX}${normalizedPath}`;
 }
 
 /**
- * High-cardinality free-text queries (non-empty `q` on /api/search, /api/wire, or /api/screener)
- * bypass L2 Cloudflare KV to prevent unbounded KV write quota exhaustion.
+ * Explicit L2 Cloudflare KV allowlist: only parameterless public routes and
+ * query routes whose present schema parameters belong to small finite enum sets
+ * may read/write L2 KV. All other routes and high-cardinality/free-form queries
+ * bypass L2 (served via bounded isolate-local L1 LRU only) to protect KV write quota.
  */
 export function shouldBypassL2Cache(path: string, url: URL): boolean {
-  if (!FREE_TEXT_L2_BYPASS_PATHS.has(path)) return false;
-  return url.searchParams.getAll('q').some((value) => value.trim().length > 0);
+  if (
+    PARAMETERLESS_L2_EXACT_PATHS.has(path) ||
+    ETF_DETAIL_PATH_RE.test(path) ||
+    STOCK_DETAIL_PATH_RE.test(path)
+  ) {
+    return false;
+  }
+
+  const l2EnumParams = STOCK_BARS_PATH_RE.test(path)
+    ? BARS_L2_ALLOWED_ENUM_PARAMS
+    : L2_ALLOWED_ENUM_PARAMS_BY_ROUTE[path];
+  if (!l2EnumParams) {
+    return true;
+  }
+
+  const schemaParams = getAllowedQueryParamsForPath(path);
+  for (const key of schemaParams) {
+    if (!url.searchParams.has(key)) continue;
+    const values = url.searchParams
+      .getAll(key)
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+    if (values.length === 0) continue;
+
+    const allowedValues = l2EnumParams[key];
+    if (!allowedValues || values.length > 1 || !allowedValues.has(values[0])) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
