@@ -19,6 +19,10 @@
   },
   "assets": {
     "directory": "./dist/client",
+    // Required so the Worker can delegate non-API requests to the asset layer via
+    // `env.ASSETS` (both on Cloudflare and in Vite dev mode). Without it the binding
+    // is absent and every non-API path would 404.
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application",
     // The worker intercepts every path: /api/* is handled by Hono, while non-API requests
     // are passed through to ASSETS with unknown SPA fallbacks rewritten to 404 + noindex
