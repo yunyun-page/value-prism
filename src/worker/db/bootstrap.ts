@@ -103,6 +103,11 @@ const INIT_STATEMENTS: string[] = [
     security_id UNINDEXED, share_class_figi, isin, name, tickers, country_code, gics_sector, gics_industry,
     tokenize='unicode61'
   )`,
+  `CREATE VIRTUAL TABLE IF NOT EXISTS regulatory_filings_fts USING fts5(
+    filing_id UNINDEXED, title, ai_summary, primary_ticker, security_name,
+    country_code, regime, doc_code, catalyst_tag,
+    tokenize='unicode61'
+  )`,
   `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
     tier TEXT NOT NULL CHECK (tier IN ('free', 'pro')), created_at TEXT NOT NULL
@@ -192,6 +197,39 @@ export async function rebuildFtsSearchIndex(db: D1Database): Promise<number> {
   return secRows.length;
 }
 
+/** Rebuilds the regulatory_filings_fts index from the current regulatory_filings rows. */
+export async function rebuildFilingsFtsIndex(db: D1Database): Promise<number> {
+  const { results } = await db
+    .prepare(
+      'SELECT id, title, ai_summary, primary_ticker, security_name, country_code, regime, doc_code, catalyst_tag FROM regulatory_filings',
+    )
+    .all<Record<string, unknown>>();
+  const insertStmts = results.map((r) =>
+    db
+      .prepare(
+        `INSERT INTO regulatory_filings_fts (filing_id, title, ai_summary, primary_ticker, security_name, country_code, regime, doc_code, catalyst_tag)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        String(r.id),
+        String(r.title),
+        String(r.ai_summary),
+        String(r.primary_ticker),
+        String(r.security_name),
+        String(r.country_code),
+        String(r.regime),
+        String(r.doc_code),
+        String(r.catalyst_tag),
+      ),
+  );
+  const firstChunk = [db.prepare('DELETE FROM regulatory_filings_fts'), ...insertStmts.slice(0, 50)];
+  await db.batch(firstChunk);
+  for (let i = 50; i < insertStmts.length; i += 50) {
+    await db.batch(insertStmts.slice(i, i + 50));
+  }
+  return results.length;
+}
+
 const dbReadyPromises = new WeakMap<D1Database, Promise<void>>();
 const verifiedBarListings = new WeakMap<D1Database, Set<string>>();
 
@@ -218,12 +256,15 @@ async function runEnsureDatabaseReady(db: D1Database): Promise<void> {
   try {
     const counts = await db
       .prepare(
-        'SELECT (SELECT COUNT(*) FROM securities) AS sec_cnt, (SELECT COUNT(*) FROM securities_fts) AS fts_cnt',
+        'SELECT (SELECT COUNT(*) FROM securities) AS sec_cnt, (SELECT COUNT(*) FROM securities_fts) AS fts_cnt, (SELECT COUNT(*) FROM regulatory_filings) AS fil_cnt, (SELECT COUNT(*) FROM regulatory_filings_fts) AS fil_fts_cnt',
       )
-      .first<{ sec_cnt: number; fts_cnt: number }>();
+      .first<{ sec_cnt: number; fts_cnt: number; fil_cnt: number; fil_fts_cnt: number }>();
     if (counts && counts.sec_cnt >= SEED_SECURITY_COUNT) {
       if (!counts.fts_cnt || counts.fts_cnt < counts.sec_cnt) {
         await rebuildFtsSearchIndex(db);
+      }
+      if (!counts.fil_fts_cnt || counts.fil_fts_cnt < counts.fil_cnt) {
+        await rebuildFilingsFtsIndex(db);
       }
       return;
     }
@@ -423,6 +464,7 @@ async function runEnsureDatabaseReady(db: D1Database): Promise<void> {
     .run();
 
   await rebuildFtsSearchIndex(db);
+  await rebuildFilingsFtsIndex(db);
 }
 
 /**

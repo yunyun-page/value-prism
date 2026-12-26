@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useI18n } from '@/client/lib/i18n';
 import type { FilingRegime } from '@/shared/types';
+import type { FilingFacets } from '../wire.types';
 
 interface WireFiltersProps {
   q: string;
@@ -9,6 +10,7 @@ interface WireFiltersProps {
   onCatalystTypeChange: (next: string) => void;
   regime: '' | FilingRegime;
   onRegimeChange: (next: '' | FilingRegime) => void;
+  facets?: FilingFacets;
 }
 
 export function WireFilters({
@@ -18,12 +20,15 @@ export function WireFilters({
   onCatalystTypeChange,
   regime,
   onRegimeChange,
+  facets,
 }: WireFiltersProps) {
   const { t } = useI18n();
   const baseId = useId();
   const queryId = `${baseId}-query`;
   const catalystId = `${baseId}-catalyst`;
   const regimeId = `${baseId}-regime`;
+  const withCount = (label: string, count: number | undefined) =>
+    count !== undefined && count > 0 ? `${label} (${count})` : label;
 
   return (
     <section
@@ -66,13 +71,13 @@ export function WireFilters({
           style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
         >
           <option value="">{t('wire.allCatalysts')}</option>
-          <option value="buyback">{t('catalyst.buyback')}</option>
-          <option value="dividend">{t('catalyst.dividend')}</option>
-          <option value="insider_cluster">{t('catalyst.insider_cluster')}</option>
-          <option value="activist_stake">{t('catalyst.activist_stake')}</option>
-          <option value="governance_reform">{t('catalyst.governance_reform')}</option>
-          <option value="mna_spinoff">{t('catalyst.mna_spinoff')}</option>
-          <option value="earnings_guidance">{t('catalyst.earnings_guidance')}</option>
+          <option value="buyback">{withCount(t('catalyst.buyback'), facets?.catalystTypes.buyback)}</option>
+          <option value="dividend">{withCount(t('catalyst.dividend'), facets?.catalystTypes.dividend)}</option>
+          <option value="insider_cluster">{withCount(t('catalyst.insider_cluster'), facets?.catalystTypes.insider_cluster)}</option>
+          <option value="activist_stake">{withCount(t('catalyst.activist_stake'), facets?.catalystTypes.activist_stake)}</option>
+          <option value="governance_reform">{withCount(t('catalyst.governance_reform'), facets?.catalystTypes.governance_reform)}</option>
+          <option value="mna_spinoff">{withCount(t('catalyst.mna_spinoff'), facets?.catalystTypes.mna_spinoff)}</option>
+          <option value="earnings_guidance">{withCount(t('catalyst.earnings_guidance'), facets?.catalystTypes.earnings_guidance)}</option>
         </select>
       </div>
 
@@ -92,10 +97,10 @@ export function WireFilters({
           style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
         >
           <option value="">{t('wire.allRegimes')}</option>
-          <option value="SEC_EDGAR">{t('wire.regimeOption.SEC_EDGAR')}</option>
-          <option value="JP_EDINET">{t('wire.regimeOption.JP_EDINET')}</option>
-          <option value="UK_RNS">{t('wire.regimeOption.UK_RNS')}</option>
-          <option value="EU_ESAP">{t('wire.regimeOption.EU_ESAP')}</option>
+          <option value="SEC_EDGAR">{withCount(t('wire.regimeOption.SEC_EDGAR'), facets?.regimes.SEC_EDGAR)}</option>
+          <option value="JP_EDINET">{withCount(t('wire.regimeOption.JP_EDINET'), facets?.regimes.JP_EDINET)}</option>
+          <option value="UK_RNS">{withCount(t('wire.regimeOption.UK_RNS'), facets?.regimes.UK_RNS)}</option>
+          <option value="EU_ESAP">{withCount(t('wire.regimeOption.EU_ESAP'), facets?.regimes.EU_ESAP)}</option>
         </select>
       </div>
     </section>

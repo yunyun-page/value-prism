@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { escapeCsvCell, exportScreenerCsv } from '@/client/features/screener/exportCsv';
+import { exportFilingsCsv } from '@/client/features/wire/exportCsv';
 import type { ScreenerRow } from '@/worker/db/repository';
 
 function makeScreenerRow(overrides: Partial<ScreenerRow> = {}): ScreenerRow {
@@ -212,5 +213,56 @@ describe('exportScreenerCsv', () => {
     expect(lines[1]).toContain(`"'\r-1"`);
     expect(lines[1]).toContain(`"' =1+1"`);
     expect(lines[1]).toContain(`"'\t@SUM(1,1)"`);
+  });
+});
+
+describe('exportFilingsCsv (Track B4)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('exports regulatory filings with formula neutralization and expected headers', async () => {
+    let capturedBlob: Blob | null = null;
+    const anchor = { href: '', download: '', click: vi.fn() };
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((obj) => {
+      capturedBlob = obj as Blob;
+      return 'blob:filings-url';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.stubGlobal('document', { createElement: vi.fn(() => anchor) });
+
+    exportFilingsCsv([
+      {
+        id: 'fil-1',
+        securityId: 'sec-1',
+        shareClassFigi: 'BBG001S5N8V8',
+        primaryTicker: 'SHEL',
+        securityName: 'Shell plc',
+        countryCode: 'GB',
+        regime: 'UK_RNS',
+        docCode: 'RNS',
+        title: '=HYPERLINK("https://evil.example")',
+        filedAt: '2026-12-20T00:00:00.000Z',
+        sourceUrl: 'https://example.com/filing',
+        catalystTag: 'buyback',
+        aiSummary: 'Summary, with comma',
+        aiProvenance: {
+          aiGenerated: true,
+          modelId: 'gemini-3.5-flash-lite',
+          generatedAt: '2026-12-20T00:00:00.000Z',
+          sourceUrls: ['https://example.com/filing'],
+          regulation: 'EU_AI_ACT_ART_50',
+          disclosureLabel: 'AI-Generated · gemini-3.5-flash-lite',
+        },
+      },
+    ]);
+
+    expect(anchor.download).toBe('value-prism-filings.csv');
+    const csvText = await capturedBlob!.text();
+    const [headerLine, dataLine] = csvText.split('\n');
+    expect(headerLine).toBe('ID,Regime,Doc_Code,Ticker,Security_Name,Country,Filed_At,Catalyst,Title,AI_Summary,Source_URL');
+    expect(dataLine).toContain(`"'=HYPERLINK(""https://evil.example"")"`);
+    expect(dataLine).toContain('"Summary, with comma"');
   });
 });

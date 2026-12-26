@@ -96,6 +96,12 @@ export interface FilingQuery {
   limit?: number;
 }
 
+export interface FilingFacets {
+  regimes: Record<string, number>;
+  catalystTypes: Record<string, number>;
+  countries: Record<string, number>;
+}
+
 const NEWS_CLUSTER_COLUMNS = [
   'id',
   'primary_security_id',
@@ -196,30 +202,42 @@ function buildNewsClusterWhereClause(query: NewsClusterQuery): { whereSql: strin
   };
 }
 
-function buildFilingWhereClause(query: FilingQuery): { whereSql: string; params: unknown[] } {
+function buildFilingWhereClause(
+  query: FilingQuery,
+  omit?: 'regime' | 'catalystType' | 'country',
+): { whereSql: string; params: unknown[] } {
   const clauses: string[] = [];
   const params: unknown[] = [];
   if (query.securityId) {
     clauses.push('security_id = ?');
     params.push(query.securityId);
   }
-  if (query.regime) {
+  if (query.regime && omit !== 'regime') {
     clauses.push('regime = ?');
     params.push(query.regime);
   }
-  if (query.catalystType) {
+  if (query.catalystType && omit !== 'catalystType') {
     clauses.push('catalyst_tag = ?');
     params.push(query.catalystType);
   }
   const country = query.country?.trim();
-  if (country) {
+  if (country && omit !== 'country') {
     clauses.push('country_code = ?');
     params.push(country.toUpperCase());
   }
   const needle = query.q?.trim();
   if (needle) {
-    clauses.push("LOWER(title || ' ' || security_name || ' ' || primary_ticker || ' ' || doc_code) LIKE ? ESCAPE '\\'");
-    params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
+    const tokens = needle.split(/[^a-zA-Z0-9]+/).filter(Boolean);
+    if (tokens.length > 0) {
+      // Track B4: FTS5 MATCH over regulatory_filings_fts (title/summary/ticker/
+      // issuer/country/regime/docCode/catalyst) instead of a LIKE table scan.
+      const ftsExpr = tokens.map((tok) => `"${tok}"*`).join(' AND ');
+      clauses.push('id IN (SELECT filing_id FROM regulatory_filings_fts WHERE regulatory_filings_fts MATCH ?)');
+      params.push(ftsExpr);
+    } else {
+      clauses.push("LOWER(title || ' ' || security_name || ' ' || primary_ticker || ' ' || doc_code) LIKE ? ESCAPE '\\'");
+      params.push(`%${escapeLikePattern(needle.toLowerCase())}%`);
+    }
   }
   return {
     whereSql: clauses.length > 0 ? ` WHERE ${clauses.join(' AND ')}` : '',
@@ -243,17 +261,30 @@ async function filterSeedNewsClusters(query: NewsClusterQuery): Promise<NewsEven
   }).sort((a, b) => b.lastUpdatedAt.localeCompare(a.lastUpdatedAt));
 }
 
+function ftsTokens(value: string): string[] {
+  return value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
 async function filterSeedFilings(query: FilingQuery): Promise<RegulatoryFiling[]> {
   const { SEED_FILINGS } = await loadSeedData();
   const country = query.country?.trim().toUpperCase();
-  const needle = query.q?.trim().toLowerCase();
+  const needle = query.q?.trim();
+  // Mirror the SQLite FTS5 prefix-match semantics (every token must prefix-match
+  // a token in the indexed filing columns) so seed and D1 results stay identical.
+  const tokens = needle ? ftsTokens(needle) : [];
   return SEED_FILINGS.filter((f) => {
     if (query.securityId && f.securityId !== query.securityId) return false;
     if (query.regime && f.regime !== query.regime) return false;
     if (query.catalystType && f.catalystTag !== query.catalystType) return false;
     if (country && f.countryCode !== country) return false;
-    if (needle && !`${f.title} ${f.securityName} ${f.primaryTicker} ${f.docCode}`.toLowerCase().includes(needle)) {
-      return false;
+    if (tokens.length > 0) {
+      const haystack = ftsTokens(
+        `${f.title} ${f.aiSummary} ${f.primaryTicker} ${f.securityName} ${f.countryCode} ${f.regime} ${f.docCode} ${f.catalystTag}`,
+      );
+      if (!tokens.every((tok) => haystack.some((h) => h.startsWith(tok)))) return false;
+    } else if (needle) {
+      const rawHay = `${f.title} ${f.primaryTicker} ${f.securityName} ${f.docCode}`.toLowerCase();
+      if (!rawHay.includes(needle.toLowerCase())) return false;
     }
     return true;
   }).sort((a, b) => b.filedAt.localeCompare(a.filedAt));
@@ -1136,6 +1167,49 @@ export class ValuePrismRepository {
     const stmt = params.length > 0 ? this.db.prepare(sql).bind(...params) : this.db.prepare(sql);
     const row = await stmt.first<{ cnt: number }>();
     return Number(row?.cnt ?? 0);
+  }
+
+  /**
+   * Track B4: filing facet counts (regime / catalyst / country) for the current
+   * search/filter context. Each facet applies every active filter except its own
+   * dimension so the counts remain useful for switching between facet values.
+   */
+  async getFilingFacets(query: FilingQuery = {}): Promise<FilingFacets> {
+    if (!this.db) {
+      const countBy = async (
+        pick: (f: RegulatoryFiling) => string,
+        omit: 'regime' | 'catalystType' | 'country',
+      ) => {
+        const scoped = await filterSeedFilings({ ...query, [omit]: undefined });
+        const counts: Record<string, number> = {};
+        for (const f of scoped) {
+          const key = pick(f);
+          counts[key] = (counts[key] ?? 0) + 1;
+        }
+        return counts;
+      };
+      return {
+        regimes: await countBy((f) => f.regime, 'regime'),
+        catalystTypes: await countBy((f) => f.catalystTag, 'catalystType'),
+        countries: await countBy((f) => f.countryCode, 'country'),
+      };
+    }
+    await this.init();
+    const groupCounts = async (column: string, omit: 'regime' | 'catalystType' | 'country') => {
+      const { whereSql, params } = buildFilingWhereClause(query, omit);
+      const sql = `SELECT ${column} AS value, COUNT(*) AS facet_cnt FROM regulatory_filings${whereSql} GROUP BY ${column}`;
+      const stmt = params.length > 0 ? this.db!.prepare(sql).bind(...params) : this.db!.prepare(sql);
+      const { results } = await stmt.all<{ value: string; facet_cnt: number }>();
+      const counts: Record<string, number> = {};
+      for (const row of results) counts[String(row.value)] = Number(row.facet_cnt);
+      return counts;
+    };
+    const [regimes, catalystTypes, countries] = await Promise.all([
+      groupCounts('regime', 'regime'),
+      groupCounts('catalyst_tag', 'catalystType'),
+      groupCounts('country_code', 'country'),
+    ]);
+    return { regimes, catalystTypes, countries };
   }
 
   async getValueTrapReports(): Promise<Map<string, ValueTrapReport>> {
@@ -2708,6 +2782,29 @@ export class ValuePrismRepository {
     );
     for (let i = 0; i < stmts.length; i += 50) {
       await this.db.batch(stmts.slice(i, i + 50));
+    }
+    // Keep the Track B4 filings FTS index in lockstep with the upserted rows.
+    const ftsStmts = filings.flatMap((f) => [
+      this.db!.prepare('DELETE FROM regulatory_filings_fts WHERE filing_id = ?').bind(f.id),
+      this.db!
+        .prepare(
+          `INSERT INTO regulatory_filings_fts (filing_id, title, ai_summary, primary_ticker, security_name, country_code, regime, doc_code, catalyst_tag)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          f.id,
+          f.title,
+          f.aiSummary,
+          f.primaryTicker,
+          f.securityName,
+          f.countryCode,
+          f.regime,
+          f.docCode,
+          f.catalystTag,
+        ),
+    ]);
+    for (let i = 0; i < ftsStmts.length; i += 50) {
+      await this.db.batch(ftsStmts.slice(i, i + 50));
     }
     return filings.length;
   }

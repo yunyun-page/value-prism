@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileCheck2 } from 'lucide-react';
+import { Download, FileCheck2, Eye } from 'lucide-react';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
+import type { RegulatoryFiling } from '@/shared/types';
 import type { WireResponse } from '../wire.types';
+import { exportFilingsCsv } from '../exportCsv';
+import { FilingPreviewModal } from './FilingPreviewModal';
 
 interface WireFilingsListProps {
   data: WireResponse;
@@ -12,6 +16,7 @@ interface WireFilingsListProps {
 
 export function WireFilingsList({ data, loading = false }: WireFilingsListProps) {
   const { t } = useI18n();
+  const [previewFiling, setPreviewFiling] = useState<RegulatoryFiling | null>(null);
   const formatRegime = (regime: string) => {
     const key = `regime.${regime}`;
     return isTranslationKey(key) ? t(key) : regime.replace(/_/g, ' ');
@@ -22,16 +27,28 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
       className="lg:col-span-5 vp-card rounded-2xl p-5 space-y-4"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
-      <div className="flex items-center gap-2">
-        <FileCheck2 className="w-4 h-4" style={{ color: 'var(--positive)' }} aria-hidden="true" />
-        <h2 className="font-display text-base font-bold">
-          {t('wire.officialFilings')} ({data.filingsTotal ?? data.filings.length})
-          {(data.filingsTotal ?? data.filings.length) > data.filings.length && (
-            <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              {t('wire.showingCount', { count: data.filings.length })}
-            </span>
-          )}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <FileCheck2 className="w-4 h-4" style={{ color: 'var(--positive)' }} aria-hidden="true" />
+          <h2 className="font-display text-base font-bold">
+            {t('wire.officialFilings')} ({data.filingsTotal ?? data.filings.length})
+            {(data.filingsTotal ?? data.filings.length) > data.filings.length && (
+              <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+                {t('wire.showingCount', { count: data.filings.length })}
+              </span>
+            )}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => exportFilingsCsv(data.filings)}
+          disabled={data.filings.length === 0}
+          className="inline-flex items-center gap-1.5 min-h-[24px] min-w-[24px] px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          style={{ borderColor: 'var(--border-default)', color: 'var(--ink-primary)', background: 'var(--bg-surface)' }}
+        >
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          {t('wire.exportCsv')}
+        </button>
       </div>
 
       <div className="space-y-3">
@@ -61,7 +78,18 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
                 {f.primaryTicker} ({f.countryCode})
               </Link>
             </div>
-            <div className="text-sm font-bold leading-snug">{f.title}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-sm font-bold leading-snug">{f.title}</div>
+              <button
+                type="button"
+                onClick={() => setPreviewFiling(f)}
+                className="inline-flex items-center gap-1 shrink-0 min-h-[24px] min-w-[24px] px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer hover:underline"
+                style={{ borderColor: 'var(--border-default)', color: 'var(--ink-secondary)', background: 'var(--bg-surface)' }}
+              >
+                <Eye className="w-3 h-3" aria-hidden="true" />
+                {t('wire.preview')}
+              </button>
+            </div>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
               {f.aiSummary}
             </p>
@@ -80,6 +108,10 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
           </div>
         ))}
       </div>
+
+      {previewFiling && (
+        <FilingPreviewModal filing={previewFiling} onClose={() => setPreviewFiling(null)} />
+      )}
     </section>
   );
 }

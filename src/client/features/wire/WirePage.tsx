@@ -58,6 +58,7 @@ export function WirePage() {
         onCatalystTypeChange={setCatalystType}
         regime={regime}
         onRegimeChange={setRegime}
+        facets={data.facets}
       />
 
       <div

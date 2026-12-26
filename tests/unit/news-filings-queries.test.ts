@@ -26,7 +26,7 @@ function createRecordingMockD1(handlers: {
       queries.push({ sql, params });
       // Fast-path readiness check inside ensureDatabaseReady
       if (sql.includes('AS sec_cnt') && sql.includes('AS fts_cnt')) {
-        return { sec_cnt: 100, fts_cnt: 100 } as T;
+        return { sec_cnt: 100, fts_cnt: 100, fil_cnt: 100, fil_fts_cnt: 100 } as T;
       }
       const row = handlers.first?.(sql, params) ?? null;
       if (!row) return null;
@@ -224,14 +224,14 @@ describe('News & Filings SQL Query Pushdown, Projection, and Bounds', () => {
     expect(filingsQuery!.sql).toContain('regime = ?');
     expect(filingsQuery!.sql).toContain('catalyst_tag = ?');
     expect(filingsQuery!.sql).toContain('country_code = ?');
-    expect(filingsQuery!.sql).toContain("LOWER(title || ' ' || security_name || ' ' || primary_ticker || ' ' || doc_code) LIKE ? ESCAPE '\\'");
+    expect(filingsQuery!.sql).toContain('id IN (SELECT filing_id FROM regulatory_filings_fts WHERE regulatory_filings_fts MATCH ?)');
     expect(filingsQuery!.sql).toContain('ORDER BY filed_at DESC LIMIT ?');
-    expect(filingsQuery!.params).toEqual(['sec-7203', 'JP_EDINET', 'earnings', 'JP', '%fy\\_2026\\%report%', 15]);
+    expect(filingsQuery!.params).toEqual(['sec-7203', 'JP_EDINET', 'earnings', 'JP', '"FY"* AND "2026"* AND "report"*', 15]);
 
     const filingsCountQuery = queries.find((q) => q.sql.includes('COUNT(*) AS cnt FROM regulatory_filings'));
     expect(filingsCountQuery).toBeDefined();
     expect(filingsCountQuery!.sql).not.toContain('LIMIT');
-    expect(filingsCountQuery!.params).toEqual(['JP_EDINET', 'JP', '%fy\\_2026\\%report%']);
+    expect(filingsCountQuery!.params).toEqual(['JP_EDINET', 'JP', '"FY"* AND "2026"* AND "report"*']);
 
     const newsCountQuery = queries.find((q) => q.sql.includes('COUNT(*) AS cnt FROM news_event_clusters'));
     expect(newsCountQuery).toBeDefined();
@@ -330,6 +330,11 @@ describe('News & Filings SQL Query Pushdown, Projection, and Bounds', () => {
       ]);
       expect(d1Filings.map((f) => f.id)).toEqual(memFilings.map((f) => f.id));
       expect(d1Count).toBe(memCount);
+    }
+
+    // Track B4: facet counts (regime / catalyst / country) stay in parity too.
+    for (const q of [{}, { regime: 'JP_EDINET' as const }, { q: 'buyback' }]) {
+      expect(await d1Repo.getFilingFacets(q)).toEqual(await memRepo.getFilingFacets(q));
     }
 
     // Verify literal LIKE wildcard characters (%, _, \) do not over-match in SQLite

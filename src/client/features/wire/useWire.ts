@@ -15,6 +15,7 @@ export function useWire() {
   const [data, setData] = useState<WireResponse>(
     () => peekCachedJson<WireResponse>('/api/wire?') ?? { news: [], filings: [] },
   );
+  // Facets are always present on fresh responses; keep the cached shape compatible.
   const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
   const [regime, setRegime] = useState<'' | FilingRegime>('');
   const [catalystType, setCatalystType] = useState('');

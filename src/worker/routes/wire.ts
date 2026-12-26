@@ -24,11 +24,12 @@ export function registerWireRoutes(app: ApiApp): void {
       limit: p.limit,
     };
 
-    const [news, newsTotal, filings, filingsTotal] = await Promise.all([
+    const [news, newsTotal, filings, filingsTotal, facets] = await Promise.all([
       repo.getNewsClusters(newsQuery),
       repo.countNewsClusters(newsQuery),
       repo.getFilings(filingQuery),
       repo.countFilings(filingQuery),
+      repo.getFilingFacets(filingQuery),
     ]);
 
     return c.json({
@@ -36,6 +37,7 @@ export function registerWireRoutes(app: ApiApp): void {
       filings,
       newsTotal,
       filingsTotal,
+      facets,
     });
   });
 }
