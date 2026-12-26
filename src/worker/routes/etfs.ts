@@ -64,10 +64,10 @@ export function registerEtfRoutes(app: ApiApp): void {
   app.get('/api/etfs/overlap', async (c) => {
     const repo = repoOf(c);
     const [etfs, holdings, securities, listings] = await Promise.all([
-      repo.getAnchorEtfs(),
-      repo.getAllHoldings(),
-      repo.getAllSecurities(),
-      repo.getAllListings(),
+      repo.getAnchorEtfAnalytics(),
+      repo.getAllHoldingWeights(),
+      repo.getAllOverlapSecurities(),
+      repo.getAllPrimaryListingRefs(),
     ]);
     const primaryTickerBySecId = buildPrimaryTickerMap(listings);
     const overlap = computePairwiseEtfOverlap(etfs, holdings, securities, primaryTickerBySecId);
@@ -88,12 +88,21 @@ export function registerEtfRoutes(app: ApiApp): void {
       return c.json({ error: 'At least one ETF must have a positive allocation weight' }, 400);
     }
 
+    const requestedTickers = [
+      ...new Set(
+        parsed.data.allocations
+          .filter((a) => a.weightPct > 0)
+          .map((a) => a.ticker.trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    ];
+
     const repo = repoOf(c);
     const [etfs, holdings, securities, listings] = await Promise.all([
-      repo.getAnchorEtfs(),
-      repo.getAllHoldings(),
-      repo.getAllSecurities(),
-      repo.getAllListings(),
+      repo.getAnchorEtfAnalytics(),
+      repo.getHoldingsWeightsForEtfs(requestedTickers),
+      repo.getXRaySecuritiesForEtfs(requestedTickers),
+      repo.getPrimaryListingsForEtfs(requestedTickers),
     ]);
     const primaryTickerBySecId = buildPrimaryTickerMap(listings);
     const result = computePortfolioXRay(

@@ -25,10 +25,26 @@ function round1(n: number): number {
 
 const MAX_SHARED_HOLDINGS = 15;
 
+export type AnchorEtfTickerRef = Pick<AnchorEtf, 'ticker'>;
+export type AnchorEtfXRayMetrics = Pick<AnchorEtf, 'ticker' | 'terPct' | 'weightedPe' | 'weightedPb'>;
+export type HoldingWeightProjection = Pick<EtfHoldingSnapshot, 'etfTicker' | 'securityId' | 'weightPct'>;
+export type OverlapSecurityProjection = Pick<Security, 'id' | 'shareClassFigi' | 'name'>;
+export type XRaySecurityProjection = Pick<
+  Security,
+  | 'id'
+  | 'shareClassFigi'
+  | 'name'
+  | 'countryCode'
+  | 'region'
+  | 'gicsSector'
+  | 'piotroskiFScore'
+  | 'shareholderYieldPct'
+>;
+
 /**
  * Computes raw and normalized within-ETF weights (summing to 100%) for indexed holdings.
  */
-function buildNormalizedEtfWeights(holdings: EtfHoldingSnapshot[]): {
+function buildNormalizedEtfWeights(holdings: HoldingWeightProjection[]): {
   rawByEtf: Map<string, Map<string, number>>;
   normalized: Map<string, Map<string, number>>;
 } {
@@ -66,9 +82,9 @@ function buildNormalizedEtfWeights(holdings: EtfHoldingSnapshot[]): {
  * Computes the symmetric N x N pairwise ETF overlap matrix (Count Overlap % and Weight Overlap %).
  */
 export function computePairwiseEtfOverlap(
-  etfs: AnchorEtf[],
-  holdings: EtfHoldingSnapshot[],
-  securities: Security[],
+  etfs: AnchorEtfTickerRef[],
+  holdings: HoldingWeightProjection[],
+  securities: OverlapSecurityProjection[],
   primaryTickerBySecId: Map<string, string>,
 ): { etfTickers: string[]; matrix: Record<string, Record<string, EtfPairOverlap>> } {
   const etfTickers = etfs.map((e) => e.ticker);
@@ -180,9 +196,9 @@ export function computePairwiseEtfOverlap(
  */
 export function computePortfolioXRay(
   allocations: PortfolioXRayAllocation[],
-  etfs: AnchorEtf[],
-  holdings: EtfHoldingSnapshot[],
-  securities: Security[],
+  etfs: AnchorEtfXRayMetrics[],
+  holdings: HoldingWeightProjection[],
+  securities: XRaySecurityProjection[],
   primaryTickerBySecId: Map<string, string>,
 ): PortfolioXRayResult {
   const etfMap = new Map(etfs.map((e) => [e.ticker.toUpperCase(), e]));
