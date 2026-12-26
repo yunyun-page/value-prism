@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layers, PieChart, Globe2 } from 'lucide-react';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
+import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
 import { fetchJson } from '@/client/lib/api';
 import { formatMultiple } from '@/shared/currency';
@@ -35,6 +36,8 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
   const [result, setResult] = useState<PortfolioXRayResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [xrayError, setXrayError] = useState<string | null>(null);
+  const [announcementReady, setAnnouncementReady] = useState(false);
+  const hasUserInteractedRef = useRef(false);
 
   const totalRaw = Object.values(weights).reduce((acc, v) => acc + v, 0);
 
@@ -45,12 +48,17 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
 
     if (allocations.length === 0) {
       setResult(null);
+      setLoading(false);
+      setAnnouncementReady(false);
       return;
     }
 
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
+      if (hasUserInteractedRef.current) {
+        setAnnouncementReady(false);
+      }
       fetchJson<PortfolioXRayResult>('/api/etfs/xray', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -58,8 +66,12 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
         signal: controller.signal,
       })
         .then((data) => {
+          if (controller.signal.aborted) return;
           setResult(data);
           setXrayError(null);
+          if (hasUserInteractedRef.current) {
+            setAnnouncementReady(true);
+          }
         })
         .catch((err: unknown) => {
           if (err instanceof Error && err.name === 'AbortError') return;
@@ -77,6 +89,8 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
   }, [weights]);
 
   const applyPreset = (presetWeights: Record<string, number>) => {
+    hasUserInteractedRef.current = true;
+    setAnnouncementReady(false);
     const next: Record<string, number> = {};
     for (const etf of etfs) {
       next[etf.ticker] = presetWeights[etf.ticker] ?? 0;
@@ -86,6 +100,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
 
   return (
     <section className="vp-card rounded-2xl p-5 space-y-5">
+      <StatusAnnouncer visuallyHidden message={announcementReady ? t('etfs.xrayUpdated') : ''} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -149,7 +164,11 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                 value={val}
                 aria-label={t('etfs.allocationWeightLabel', { ticker: etf.ticker })}
                 aria-valuetext={t('etfs.allocationWeightValueText', { pct: formattedPct })}
-                onChange={(e) => setWeights((prev) => ({ ...prev, [etf.ticker]: Number(e.target.value) }))}
+                onChange={(e) => {
+                  hasUserInteractedRef.current = true;
+                  setAnnouncementReady(false);
+                  setWeights((prev) => ({ ...prev, [etf.ticker]: Number(e.target.value) }));
+                }}
                 className="w-full accent-blue-600 cursor-pointer"
               />
               <div className="text-[11px] font-mono-num flex justify-between" style={{ color: 'var(--ink-muted)' }}>
@@ -169,7 +188,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
 
       {/* KPI Strip */}
       {result && (
-        <>
+        <div aria-busy={loading} className="space-y-5">
           <div className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 transition-opacity ${loading ? 'opacity-60' : ''}`}>
             {[
               { label: 'Weighted TER', value: `${result.weightedTerPct.toFixed(2)}%` },
@@ -296,7 +315,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </section>
   );

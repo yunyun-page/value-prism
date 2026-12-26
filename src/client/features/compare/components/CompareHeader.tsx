@@ -1,4 +1,5 @@
 import { Check, Copy } from 'lucide-react';
+import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
 
 interface CompareHeaderProps {
@@ -26,9 +27,14 @@ export function CompareHeader({ copied, onCopyShareUrl }: CompareHeaderProps) {
         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
       >
-        {copied ? <Check className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} /> : <Copy className="w-3.5 h-3.5" />}
+        {copied ? (
+          <Check className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} aria-hidden="true" />
+        ) : (
+          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+        )}
         {copied ? t('compare.copied') : t('compare.copyLink')}
       </button>
+      <StatusAnnouncer visuallyHidden message={copied ? t('compare.copied') : ''} />
     </div>
   );
 }

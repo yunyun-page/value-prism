@@ -1,5 +1,5 @@
 import { useI18n } from '@/client/lib/i18n';
-import { ErrorState } from '@/client/components/AsyncState';
+import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
 import { CompareReturnChart } from '@/client/components/charts/CompareReturnChart';
 import { useCompare } from './useCompare';
 import { CompareHeader } from './components/CompareHeader';
@@ -49,7 +49,7 @@ export function ComparePage() {
       {compareError && items.length === 0 ? (
         <ErrorState message={compareError.message} onRetry={refetchCompare} />
       ) : loading && items.length === 0 ? (
-        <div className="h-80 rounded-2xl animate-pulse" style={{ background: 'var(--bg-surface-subtle)' }} />
+        <PageSkeleton label={t('compare.loading')} />
       ) : (
         <>
           {/* Normalized Return Chart (TV v5) */}
