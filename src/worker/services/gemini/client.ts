@@ -59,17 +59,192 @@ export function validateModel<T extends AllowedGeminiModel>(modelId: T): T {
 // ---------------------------------------------------------------------------
 
 const USAGE_TTL_SECONDS = 86400 * 2;
+const PACING_TTL_SECONDS = 3600;
+
+interface DirtyUsageEntry {
+  mapKey: string;
+  kvKey: string;
+}
+
+interface GeminiCacheState {
+  pacingLocks: Map<AllowedGeminiModel, Promise<void>>;
+  pacingNextAllowedMs: Map<AllowedGeminiModel, number>;
+  dirtyPacingModels: Set<AllowedGeminiModel>;
+  usageCounts: Map<string, number>;
+  usageHydrations: Map<string, Promise<number>>;
+  dirtyUsageEntries: Map<string, DirtyUsageEntry>;
+  batchDepth: number;
+}
+
+const geminiCacheStates = new WeakMap<CacheStore, GeminiCacheState>();
+
+function getGeminiCacheState(cache: CacheStore): GeminiCacheState {
+  let state = geminiCacheStates.get(cache);
+  if (!state) {
+    state = {
+      pacingLocks: new Map(),
+      pacingNextAllowedMs: new Map(),
+      dirtyPacingModels: new Set(),
+      usageCounts: new Map(),
+      usageHydrations: new Map(),
+      dirtyUsageEntries: new Map(),
+      batchDepth: 0,
+    };
+    geminiCacheStates.set(cache, state);
+  }
+  return state;
+}
+
+function usageStateKey(modelId: AllowedGeminiModel, dateKey: string): string {
+  return `${modelId}:${dateKey}`;
+}
+
+function usageKvKey(modelId: AllowedGeminiModel, dateKey: string): string {
+  return `gemini:model:${modelId}:${dateKey}`;
+}
+
+async function withModelPacingLock<T>(
+  state: GeminiCacheState,
+  modelId: AllowedGeminiModel,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const prev = state.pacingLocks.get(modelId) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.then(() => next);
+  state.pacingLocks.set(modelId, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (state.pacingLocks.get(modelId) === tail) {
+      state.pacingLocks.delete(modelId);
+    }
+  }
+}
+
+async function hydrateModelUsage(
+  cache: CacheStore,
+  state: GeminiCacheState,
+  modelId: AllowedGeminiModel,
+  dateKey: string,
+): Promise<number> {
+  const mapKey = usageStateKey(modelId, dateKey);
+  const existing = state.usageCounts.get(mapKey);
+  if (existing !== undefined) return existing;
+
+  let pending = state.usageHydrations.get(mapKey);
+  if (!pending) {
+    const kvKey = usageKvKey(modelId, dateKey);
+    pending = (async () => {
+      let hydrated = 0;
+      try {
+        hydrated = Number.parseInt((await cache.get(kvKey)) ?? '0', 10) || 0;
+      } catch {
+        // Best-effort hydration: default to 0 when KV read fails.
+      }
+      const current = state.usageCounts.get(mapKey);
+      const finalValue = current !== undefined ? Math.max(current, hydrated) : hydrated;
+      state.usageCounts.set(mapKey, finalValue);
+      state.usageHydrations.delete(mapKey);
+      return finalValue;
+    })();
+    state.usageHydrations.set(mapKey, pending);
+  }
+  return pending;
+}
+
+/**
+ * Flushes any dirty in-memory Gemini usage counters and pacing timestamps
+ * associated with `cache` back to KV in parallel. Best-effort per key.
+ */
+export async function flushGeminiKvState(cache: CacheStore | null | undefined): Promise<void> {
+  if (!cache) return;
+  const state = geminiCacheStates.get(cache);
+  if (!state) return;
+
+  const usageEntries = Array.from(state.dirtyUsageEntries.values());
+  state.dirtyUsageEntries.clear();
+
+  const pacingModels = Array.from(state.dirtyPacingModels);
+  state.dirtyPacingModels.clear();
+
+  const writes: Array<Promise<void>> = [];
+
+  for (const entry of usageEntries) {
+    const count = state.usageCounts.get(entry.mapKey);
+    if (count === undefined) continue;
+    writes.push(
+      cache.put(entry.kvKey, String(count), USAGE_TTL_SECONDS).catch(() => {
+        // Best-effort KV flush: retain in-memory accuracy without failing the stage.
+      }),
+    );
+  }
+
+  for (const modelId of pacingModels) {
+    const nextAllowedMs = state.pacingNextAllowedMs.get(modelId);
+    if (nextAllowedMs === undefined) continue;
+    writes.push(
+      cache.put(modelPacingKey(modelId), String(nextAllowedMs), PACING_TTL_SECONDS).catch(() => {
+        // Best-effort KV flush: pacing is a safety margin, not a correctness gate.
+      }),
+    );
+  }
+
+  if (writes.length > 0) {
+    await Promise.all(writes);
+  }
+}
+
+/**
+ * Executes `fn` with deferred KV batching for Gemini usage counters and pacing
+ * timestamps on `cache`, flushing all dirty keys once in `finally`.
+ */
+export async function withGeminiKvBatch<T>(
+  cache: CacheStore | null | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!cache) return fn();
+  const state = getGeminiCacheState(cache);
+  state.batchDepth += 1;
+  try {
+    return await fn();
+  } finally {
+    state.batchDepth = Math.max(0, state.batchDepth - 1);
+    if (state.batchDepth === 0) {
+      await flushGeminiKvState(cache);
+    }
+  }
+}
 
 export async function recordModelUsage(
   cache: CacheStore | null | undefined,
   modelId: AllowedGeminiModel,
 ): Promise<number> {
   if (!cache) return 0;
-  try {
-    return await cache.increment(modelUsageKey(modelId), USAGE_TTL_SECONDS);
-  } catch {
-    return 0;
+  const state = getGeminiCacheState(cache);
+  const dateKey = pacificDateKey();
+  const mapKey = usageStateKey(modelId, dateKey);
+  const kvKey = usageKvKey(modelId, dateKey);
+
+  await hydrateModelUsage(cache, state, modelId, dateKey);
+  const next = (state.usageCounts.get(mapKey) ?? 0) + 1;
+  state.usageCounts.set(mapKey, next);
+
+  if (state.batchDepth > 0) {
+    state.dirtyUsageEntries.set(mapKey, { mapKey, kvKey });
+    return next;
   }
+
+  try {
+    await cache.put(kvKey, String(next), USAGE_TTL_SECONDS);
+  } catch {
+    // Best-effort persistence: in-memory counter remains authoritative for this cache instance.
+  }
+  return next;
 }
 
 /** Pins a model at its daily cap so later calls cascade without trying it again. */
@@ -78,8 +253,17 @@ export async function markModelExhausted(
   modelId: AllowedGeminiModel,
 ): Promise<void> {
   if (!cache) return;
+  const state = getGeminiCacheState(cache);
+  const dateKey = pacificDateKey();
+  const mapKey = usageStateKey(modelId, dateKey);
+  const kvKey = usageKvKey(modelId, dateKey);
+  const rpd = MODEL_RATE_LIMITS[modelId].rpd;
+
+  state.usageCounts.set(mapKey, rpd);
+  state.dirtyUsageEntries.delete(mapKey);
+
   try {
-    await cache.put(modelUsageKey(modelId), String(MODEL_RATE_LIMITS[modelId].rpd), USAGE_TTL_SECONDS);
+    await cache.put(kvKey, String(rpd), USAGE_TTL_SECONDS);
   } catch {
     // Best-effort: the next call re-discovers the quota error and cascades anyway.
   }
@@ -89,7 +273,11 @@ export async function isModelExhaustedToday(
   cache: CacheStore | null | undefined,
   modelId: AllowedGeminiModel,
 ): Promise<boolean> {
-  return (await readModelUsage(cache, modelId)) >= MODEL_RATE_LIMITS[modelId].rpd;
+  if (!cache) return false;
+  const state = getGeminiCacheState(cache);
+  const dateKey = pacificDateKey();
+  const used = await hydrateModelUsage(cache, state, modelId, dateKey);
+  return used >= MODEL_RATE_LIMITS[modelId].rpd;
 }
 
 /**
@@ -106,8 +294,9 @@ export function modelPacingKey(modelId: AllowedGeminiModel): string {
 }
 
 /**
- * Waits until the model's next pacing slot, then reserves the following slot
- * in KV. KV writes are best-effort: a cache failure never blocks the call.
+ * Waits until the model's next pacing slot behind a per-model in-process mutex,
+ * then reserves the following slot in memory before releasing the mutex for the
+ * outbound Gemini API call. KV writes are batched or asynchronous and best-effort.
  */
 export async function acquirePacingSlot(
   cache: CacheStore | null | undefined,
@@ -115,14 +304,39 @@ export async function acquirePacingSlot(
   sleep: (ms: number) => Promise<void>,
 ): Promise<void> {
   if (!cache) return;
-  try {
-    const raw = await cache.get(modelPacingKey(modelId));
-    const nextAllowedMs = raw ? Number.parseInt(raw, 10) || 0 : 0;
+  const state = getGeminiCacheState(cache);
+  let nextSlotToPersist: number | null = null;
+
+  await withModelPacingLock(state, modelId, async () => {
+    let nextAllowedMs = state.pacingNextAllowedMs.get(modelId);
+    if (nextAllowedMs === undefined) {
+      try {
+        const raw = await cache.get(modelPacingKey(modelId));
+        nextAllowedMs = raw ? Number.parseInt(raw, 10) || 0 : 0;
+      } catch {
+        nextAllowedMs = 0;
+      }
+    }
+
     const waitMs = nextAllowedMs - Date.now();
-    if (waitMs > 0) await sleep(waitMs);
-    await cache.put(modelPacingKey(modelId), String(Date.now() + modelPacingIntervalMs(modelId)), 3600);
-  } catch {
-    // Pacing is a safety margin, not a correctness gate: proceed on KV failure.
+    if (waitMs > 0) {
+      await sleep(waitMs);
+    }
+
+    const nextSlotMs = Date.now() + modelPacingIntervalMs(modelId);
+    state.pacingNextAllowedMs.set(modelId, nextSlotMs);
+
+    if (state.batchDepth > 0) {
+      state.dirtyPacingModels.add(modelId);
+    } else {
+      nextSlotToPersist = nextSlotMs;
+    }
+  });
+
+  if (nextSlotToPersist !== null) {
+    void cache.put(modelPacingKey(modelId), String(nextSlotToPersist), PACING_TTL_SECONDS).catch(() => {
+      // Pacing is a safety margin, not a correctness gate: proceed on KV failure.
+    });
   }
 }
 
@@ -252,7 +466,9 @@ export async function withModelCascade<T>(
     if (cache && (await isModelExhaustedToday(cache, model))) continue;
 
     for (let attempt = 0; attempt <= rateRetries; attempt += 1) {
+      if (cache && attempt > 0 && (await isModelExhaustedToday(cache, model))) break;
       await acquirePacingSlot(cache, model, sleep);
+      if (cache && (await isModelExhaustedToday(cache, model))) break;
       await recordModelUsage(cache, model);
       try {
         const result = await call(model);
