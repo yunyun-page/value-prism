@@ -1079,6 +1079,8 @@ test.describe('Document Heading Outline & WCAG 2.2 SC 1.3.1', () => {
       .withTags(['wcag2a', 'wcag22a'])
       .analyze();
     expect(wireAxe.violations, JSON.stringify(wireAxe.violations, null, 2)).toEqual([]);
+  });
+});
 
 test.describe('WCAG 2.2 SC 4.1.3 Status Messages (PageSkeleton & StatusAnnouncer)', () => {
   test('ComparePage exposes accessible loading skeleton and CompareHeader announces copy confirmation in en and ko', async ({ page }) => {

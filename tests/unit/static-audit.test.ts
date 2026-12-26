@@ -511,7 +511,6 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
       };
 
       visit(sourceFile, false);
->>>>>>> origin/stitch/a11y/localize-ui-strings-static-audit-jm0-0fa42ffb-4d9f-48ff-9c5a-8bc3a14ed5f4
     }
 
     expect(
