@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup-i18n.ts'],
     globals: false,
     // Integration tests exercise live read paths (e.g. the ECB/Frankfurter FX
     // fetch behind /api/stocks/:figi); 5s is flaky under CI network variance.

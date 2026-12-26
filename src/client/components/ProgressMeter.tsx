@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from 'react';
-import { DICTIONARY, formatTranslation, useI18n } from '@/client/lib/i18n';
+import { formatTranslation, useI18n } from '@/client/lib/i18n';
 
 export interface ProgressMeterProps
   extends Omit<
@@ -43,7 +43,7 @@ export function ProgressMeter({
   const translatedValueText = t('progress.valueText', { value, max, pct });
   const defaultValueText =
     translatedValueText === 'progress.valueText'
-      ? formatTranslation(DICTIONARY.en['progress.valueText'], { value, max, pct })
+      ? formatTranslation('{value} of {max} ({pct}%)', { value, max, pct })
       : translatedValueText;
   const computedValueText = valueText ?? defaultValueText;
 

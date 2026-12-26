@@ -6,7 +6,11 @@ import { PageSkeleton } from '@/client/components/AsyncState';
 import { ComparePage } from '@/client/features/compare/ComparePage';
 import { CompareHeader } from '@/client/features/compare/components/CompareHeader';
 import { PortfolioXRayCard } from '@/client/features/etfs/components/PortfolioXRayCard';
-import { DICTIONARY, I18nProvider, type Locale } from '@/client/lib/i18n';
+import { I18nProvider, type Locale, type TranslationKey } from '@/client/lib/i18n';
+import en from '@/client/lib/locales/en';
+import ko from '@/client/lib/locales/ko';
+
+const DICTIONARY: Record<Locale, Record<TranslationKey, string>> = { en, ko };
 import type { AnchorEtf } from '@/shared/types';
 
 function renderWithLocale(locale: Locale, element: ReturnType<typeof createElement>): string {

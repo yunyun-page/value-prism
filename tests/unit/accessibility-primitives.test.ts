@@ -18,7 +18,11 @@ import {
 import { ExternalSourceLink, formatNewsSourceContext } from '@/client/components/ExternalSourceLink';
 import { ProgressMeter } from '@/client/components/ProgressMeter';
 import { StatusIcon } from '@/client/components/StatusIcon';
-import { DICTIONARY, I18nProvider, type Locale } from '@/client/lib/i18n';
+import { I18nProvider, type Locale, type TranslationKey } from '@/client/lib/i18n';
+import en from '@/client/lib/locales/en';
+import ko from '@/client/lib/locales/ko';
+
+const DICTIONARY: Record<Locale, Record<TranslationKey, string>> = { en, ko };
 import { PeersTable } from '@/client/features/stock-workbench/components/PeersTable';
 import { StockDetailTabs } from '@/client/features/stock-workbench/components/StockDetailTabs';
 import { ValueScorecards } from '@/client/features/stock-workbench/components/ValueScorecards';
