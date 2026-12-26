@@ -74,7 +74,7 @@ export function ScreenerToolbar({
                 color: currency === ccy ? '#FFFFFF' : 'var(--ink-muted)',
               }}
             >
-              {ccy === 'NATIVE' ? t('screener.nativeCurrency') : 'USD (ECB FX)'}
+              {ccy === 'NATIVE' ? t('screener.nativeCurrency') : t('screener.currencyUsdEcb')}
             </button>
           ))}
         </div>

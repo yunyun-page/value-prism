@@ -38,7 +38,7 @@ export function PeersTable({ security, peers }: PeersTableProps) {
             <DataTableColumnHeader className="py-2.5 px-4 font-semibold">{t('peers.colPeer')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-3 font-semibold">{t('peers.colCountry')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('pulse.metricFwdPe')}</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">P/B</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('peers.colPb')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('peers.colFcfYield')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-3 font-semibold text-right">{t('peers.colShYield')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-2.5 px-4 font-semibold text-center">{t('pulse.metricFScore')}</DataTableColumnHeader>

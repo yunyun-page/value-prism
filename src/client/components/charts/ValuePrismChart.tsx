@@ -731,7 +731,7 @@ export function ValuePrismChart({
           <option value="">{t('chart.vsEtfOff')}</option>
           {(availableEtfs.length > 0 ? availableEtfs : ['IWVL', 'EFV', 'VTV', 'DFIV']).map((etf) => (
             <option key={etf} value={etf}>
-              vs {etf} (%)
+              {t('chart.vsEtfPercent', { etf })}
             </option>
           ))}
         </select>

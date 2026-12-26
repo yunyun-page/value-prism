@@ -68,7 +68,7 @@ export function ScreenerTable({
     if (prev.sortBy !== sortBy || prev.sortDir !== sortDir) {
       prevSortRef.current = { sortBy, sortDir };
       const colKey = SORT_COLUMN_LABEL_KEYS[sortBy];
-      const columnLabel = colKey ? t(colKey) : sortBy === 'pbRatio' ? 'P/B' : sortBy;
+      const columnLabel = colKey ? t(colKey) : sortBy === 'pbRatio' ? t('screener.colPb') : sortBy;
       const directionLabel = sortDir === 'asc' ? t('screener.sortAsc') : t('screener.sortDesc');
       setSortAnnouncement(t('screener.sortedBy', { column: columnLabel, direction: directionLabel }));
     }
@@ -121,7 +121,7 @@ export function ScreenerTable({
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</DataTableColumnHeader>
             <SortableColumnHeader column="dayChangePct" label={t('pulse.metric1d')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
             <SortableColumnHeader column="fwdPe" label={t('pulse.metricFwdPe')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-            <SortableColumnHeader column="pbRatio" label="P/B" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="pbRatio" label={t('screener.colPb')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
             <SortableColumnHeader column="fcfYieldPct" label={t('screener.colFcfYld')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
             <SortableColumnHeader column="shareholderYieldPct" label={t('screener.colShYield')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
             <SortableColumnHeader column="piotroskiFScore" label={t('pulse.metricFScore')} activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />

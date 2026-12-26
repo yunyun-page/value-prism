@@ -35,10 +35,10 @@ export function AnchorEtfTable({ etfs }: AnchorEtfTableProps) {
             <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">{t('etfs.colStrategyStyle')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold whitespace-nowrap">{t('etfs.colMarketScope')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfDetail.indexedDeclared')}</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">TER</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">AUM</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">P/E</DataTableColumnHeader>
-            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">P/B</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfs.colTer')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfs.colAum')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfs.colPe')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right whitespace-nowrap">{t('etfs.colPb')}</DataTableColumnHeader>
             <DataTableColumnHeader className="py-3 px-4 font-semibold text-right whitespace-nowrap">{t('pulse.metric1d')}</DataTableColumnHeader>
           </DataTableRow>
         </DataTableHead>
