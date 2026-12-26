@@ -27,7 +27,10 @@ describe('routePrefetch', () => {
     prefetchInitialRoute('/');
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(PULSE_API_PATH);
+    expect(fetchMock).toHaveBeenCalledWith(
+      PULSE_API_PATH,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
     // Simulates usePulse() -> useApiResource('/api/pulse') joining the in-flight request
     const joinedPromise = cachedFetchJson<{ ok: boolean }>(PULSE_API_PATH);
