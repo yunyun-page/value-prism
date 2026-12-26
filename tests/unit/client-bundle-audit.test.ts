@@ -44,9 +44,24 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
     expect(assetFiles.filter((file) => file.startsWith('icons-vendor-'))).toEqual([]);
     expect(indexHtml).not.toContain('icons-vendor');
 
-    // 2. index.html references exactly the 4 initial assets (entry JS, rolldown-runtime, react-vendor, entry CSS).
+    // 2. index.html references only the core initial assets (entry JS, rolldown-runtime, react-vendor,
+    // entry CSS, and optionally the tiny shared createLucideIcon helper when PulsePage is statically imported).
     const initialAssetRefs = [...indexHtml.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
-    expect(initialAssetRefs).toHaveLength(4);
+    const allowedInitialPatterns = [
+      /^\/assets\/index-[^/]+\.js$/,
+      /^\/assets\/rolldown-runtime-[^/]+\.js$/,
+      /^\/assets\/react-vendor-[^/]+\.js$/,
+      /^\/assets\/createLucideIcon-[^/]+\.js$/,
+      /^\/assets\/index-[^/]+\.css$/,
+    ];
+    expect(initialAssetRefs.length).toBeGreaterThanOrEqual(4);
+    expect(initialAssetRefs.length).toBeLessThanOrEqual(5);
+    for (const ref of initialAssetRefs) {
+      expect(
+        allowedInitialPatterns.some((re) => re.test(ref)),
+        `Unexpected initial preloaded asset in index.html: ${ref}`,
+      ).toBe(true);
+    }
     expect(initialAssetRefs.some((ref) => /^\/assets\/index-[^/]+\.js$/.test(ref))).toBe(true);
     expect(initialAssetRefs.some((ref) => /^\/assets\/rolldown-runtime-[^/]+\.js$/.test(ref))).toBe(true);
     expect(initialAssetRefs.some((ref) => /^\/assets\/react-vendor-[^/]+\.js$/.test(ref))).toBe(true);
