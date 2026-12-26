@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { useI18n } from '@/client/lib/i18n';
 import type { SyncStatusResponse } from '../wire.types';
 
@@ -29,6 +31,7 @@ const ADAPTER_VALUE_LABELS: Record<string, string> = {
 
 export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
   const { t } = useI18n();
+  const headingId = useId();
 
   const formatAdapterKey = (k: string): string => {
     const key = `wire.adapter.${k}`;
@@ -46,14 +49,20 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
 
   return (
     <section
+      aria-labelledby={headingId}
       className="vp-halftone-cyan rounded-2xl border p-5 space-y-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+          <SectionHeading
+            as="h2"
+            id={headingId}
+            variant="subsection"
+            style={{ color: 'var(--ink-secondary)' }}
+          >
             {t('wire.pipelineTitle')}
-          </span>
+          </SectionHeading>
           <span className="font-mono-num px-2 py-0.5 rounded border" style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}>
             Cron: {syncStatus.cronSchedule} UTC
           </span>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layers, PieChart, Globe2 } from 'lucide-react';
+import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { useI18n } from '@/client/lib/i18n';
 import { fetchJson } from '@/client/lib/api';
 import { formatMultiple } from '@/shared/currency';
@@ -198,10 +199,15 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Top Look-Through Holdings */}
             <div className="lg:col-span-6 space-y-2.5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+              <SectionHeading
+                as="h3"
+                variant="subsection"
+                className="flex items-center gap-2"
+                style={{ color: 'var(--ink-secondary)' }}
+              >
                 <Layers className="w-3.5 h-3.5" style={{ color: 'var(--accent-blue)' }} aria-hidden="true" />
                 {t('etfs.xrayTopHoldings')}
-              </div>
+              </SectionHeading>
               <div className="divide-y rounded-lg border overflow-hidden" style={{ borderColor: 'var(--border-subtle)' }}>
                 {result.topHoldings.slice(0, 8).map((h) => (
                   <div
@@ -233,9 +239,9 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
 
             {/* Look-Through Sectors */}
             <div className="lg:col-span-3 space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+              <SectionHeading as="h3" variant="subsection" style={{ color: 'var(--ink-secondary)' }}>
                 {t('etfs.xraySectors')}
-              </div>
+              </SectionHeading>
               <div className="space-y-2">
                 {result.sectorBreakdown.slice(0, 6).map((s) => (
                   <div key={s.sector} className="space-y-1">
@@ -258,10 +264,15 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
 
             {/* Look-Through Countries */}
             <div className="lg:col-span-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-secondary)' }}>
+              <SectionHeading
+                as="h3"
+                variant="subsection"
+                className="flex items-center gap-1.5"
+                style={{ color: 'var(--ink-secondary)' }}
+              >
                 <Globe2 className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} aria-hidden="true" />
                 {t('etfs.xrayCountries')}
-              </div>
+              </SectionHeading>
               <div className="space-y-2">
                 {result.countryBreakdown.slice(0, 6).map((c) => (
                   <div key={c.countryCode} className="space-y-1">
