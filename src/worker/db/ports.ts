@@ -83,23 +83,12 @@ export interface SecuritiesRepositoryPort {
     fxRates?: Record<string, number>,
   ): Promise<{ rows: ScreenerRow[]; totalCount: number }>;
   searchSecurities(query: string, limit?: number): Promise<SearchHit[]>;
-  rebuildSearchIndex(): Promise<number>;
   auditAllowlistCompliance(): Promise<{
     totalSecurities: number;
     nonAllowlistedCount: number;
     countriesCovered: number;
     ftsIndexedCount: number;
   }>;
-  recalculateSecurityOverlapAndStyleTags(): Promise<number>;
-  upsertUniverseHoldingsSnapshot(params: {
-    etfTicker: string;
-    asOfDate: string;
-    newSecurities: Security[];
-    newListings: ExchangeListing[];
-    holdings: EtfHoldingSnapshot[];
-    diffs: RebalancingDiff[];
-    deferDerivedRebuilds?: boolean;
-  }): Promise<{ holdingsUpserted: number; diffsInserted: number }>;
 }
 
 export interface HoldingsRepositoryPort {
@@ -126,14 +115,12 @@ export interface HoldingsRepositoryPort {
 export interface NewsRepositoryPort {
   getNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<NewsEventCluster[]>;
   countNewsClusters(filterOrSecurityId?: string | NewsClusterQuery): Promise<number>;
-  upsertNewsClusters(clusters: Array<NewsEventCluster & { embedding?: number[] }>): Promise<number>;
 }
 
 export interface FilingsRepositoryPort {
   getFilings(filterOrSecurityId?: string | FilingQuery, limitArg?: number): Promise<RegulatoryFiling[]>;
   countFilings(filterOrSecurityId?: string | FilingQuery): Promise<number>;
   getFilingFacets(query?: FilingQuery): Promise<FilingFacets>;
-  upsertRegulatoryFilings(filings: RegulatoryFiling[]): Promise<number>;
 }
 
 export interface ResearchRepositoryPort {
@@ -143,8 +130,6 @@ export interface ResearchRepositoryPort {
   getThesisStatusMap(securityIds?: string[]): Promise<Map<string, ThesisStatus>>;
   getPulseTreemapSecurities(): Promise<PulseTreemapSecurity[]>;
   getGlobalBriefing(): Promise<DailyBriefing>;
-  upsertValueTrapReport(report: ValueTrapReport): Promise<void>;
-  upsertDailyBriefing(briefing: DailyBriefing): Promise<void>;
 }
 
 export interface UsersRepositoryPort {
@@ -192,6 +177,23 @@ export interface UsersRepositoryPort {
 
 export interface SyncRepositoryPort {
   init(): Promise<void>;
+  getSyncEvidence(): Promise<SyncStoreEvidence>;
+  getRecentSyncRuns(limit?: number): Promise<SyncRunRecord[]>;
+}
+
+/** Batch-pipeline-only writes implemented by `BatchValuePrismRepository`. */
+export interface BatchRepositoryPort {
+  rebuildSearchIndex(): Promise<number>;
+  recalculateSecurityOverlapAndStyleTags(): Promise<number>;
+  upsertUniverseHoldingsSnapshot(params: {
+    etfTicker: string;
+    asOfDate: string;
+    newSecurities: Security[];
+    newListings: ExchangeListing[];
+    holdings: EtfHoldingSnapshot[];
+    diffs: RebalancingDiff[];
+    deferDerivedRebuilds?: boolean;
+  }): Promise<{ holdingsUpserted: number; diffsInserted: number }>;
   upsertFxRates(rates: FxRate[]): Promise<number>;
   updateListingQuotes(
     updates: Array<{ mic: string; ticker: string; price: number; dayChangePct: number; updatedAt: string }>,
@@ -202,9 +204,11 @@ export interface SyncRepositoryPort {
   updateAnchorEtfQuotes(
     updates: Array<{ ticker: string; priceUsd: number; dayChangePct: number; lastSyncedAt: string }>,
   ): Promise<number>;
-  getSyncEvidence(): Promise<SyncStoreEvidence>;
+  upsertNewsClusters(clusters: Array<NewsEventCluster & { embedding?: number[] }>): Promise<number>;
+  upsertRegulatoryFilings(filings: RegulatoryFiling[]): Promise<number>;
+  upsertValueTrapReport(report: ValueTrapReport): Promise<void>;
+  upsertDailyBriefing(briefing: DailyBriefing): Promise<void>;
   recordSyncRun(run: SyncRunRecord): Promise<void>;
-  getRecentSyncRuns(limit?: number): Promise<SyncRunRecord[]>;
 }
 
 /** Combined port implemented by `ValuePrismRepository` (compile-time completeness check). */

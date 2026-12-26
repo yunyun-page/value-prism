@@ -13,7 +13,7 @@ import type {
   SyncStage,
   SyncStageResult,
 } from '@/shared/types';
-import { ValuePrismRepository } from '@/worker/db/repository';
+import { BatchValuePrismRepository } from '@/worker/db/batchRepository';
 import { createCacheStore, type CacheStore } from '@/worker/lib/cache';
 import { logStructured } from '@/worker/lib/logger';
 import { fetchEcbFxRates } from '@/worker/services/fx/frankfurter';
@@ -179,7 +179,7 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
   const enabledStages = new Set<SyncStage>(options.stages && options.stages.length > 0 ? options.stages : ALL_SYNC_STAGES);
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const cache = options.cacheOverride ?? createCacheStore(options.env.VALUE_PRISM_KV);
-  const repo = new ValuePrismRepository(options.env.DB, options.env);
+  const repo = new BatchValuePrismRepository(options.env.DB, options.env);
   const geminiEnabled = isGeminiEnabled(options.env);
   const geminiMode = getGeminiMode(options.env);
   const clients =

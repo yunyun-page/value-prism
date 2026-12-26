@@ -23,6 +23,7 @@ export function createRepositoryPorts(
 }
 
 export type {
+  BatchRepositoryPort,
   FilingsRepositoryPort,
   HoldingsRepositoryPort,
   NewsRepositoryPort,

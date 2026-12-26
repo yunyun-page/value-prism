@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ValuePrismRepository } from '@/worker/db/repository';
+import { BatchValuePrismRepository } from '@/worker/db/batchRepository';
 import { SEED_HOLDINGS, SEED_LISTINGS, SEED_SECURITIES } from '@/worker/db/seedData';
 import { InMemoryCacheStore, type CacheStore } from '@/worker/lib/cache';
 import {
@@ -839,7 +839,7 @@ describe('Deferred overlap and FTS rebuilds in etf_holdings stage', () => {
 
   it('keeps immediate overlap recalculation by default on direct upsertUniverseHoldingsSnapshot calls while skipping FTS when no new entities arrive', async () => {
     const mock = createHoldingsMockD1();
-    const repo = new ValuePrismRepository(mock.db);
+    const repo = new BatchValuePrismRepository(mock.db);
     const targetSec = SEED_SECURITIES.find((s) => s.isin === 'NL0011821202')!;
     const initialEtfs = new Set(
       SEED_HOLDINGS.filter((h) => h.securityId === targetSec.id).map((h) => h.etfTicker),
