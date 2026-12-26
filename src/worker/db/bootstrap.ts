@@ -47,7 +47,8 @@ const INIT_STATEMENTS: string[] = [
     id TEXT PRIMARY KEY, etf_ticker TEXT NOT NULL, security_id TEXT NOT NULL, security_name TEXT NOT NULL,
     share_class_figi TEXT NOT NULL, primary_ticker TEXT NOT NULL, detected_date TEXT NOT NULL,
     change_type TEXT NOT NULL, previous_weight_pct REAL NOT NULL, new_weight_pct REAL NOT NULL,
-    weight_delta_pct REAL NOT NULL, event_cycle TEXT NOT NULL
+    weight_delta_pct REAL NOT NULL, event_cycle TEXT NOT NULL,
+    FOREIGN KEY (security_id) REFERENCES securities(id) ON DELETE CASCADE
   )`,
   `CREATE TABLE IF NOT EXISTS daily_bars (
     listing_id TEXT NOT NULL, timestamp_sec INTEGER NOT NULL, open REAL NOT NULL, high REAL NOT NULL,
@@ -143,6 +144,7 @@ const INIT_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_news_articles_cluster ON news_source_articles(cluster_id)`,
   `CREATE INDEX IF NOT EXISTS idx_news_clusters_updated ON news_event_clusters(last_updated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_filings_filed_at ON regulatory_filings(filed_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_rebalancing_security ON rebalancing_diffs(security_id)`,
 ];
 
 export async function rebuildFtsSearchIndex(db: D1Database): Promise<number> {
