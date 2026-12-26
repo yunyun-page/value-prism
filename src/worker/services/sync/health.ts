@@ -256,7 +256,7 @@ export function buildSyncHealthReport(input: {
       provider: config.hasOpenFigi ? 'openfigi-live' : 'synthetic-figi-fallback',
       stage: null,
       configured: config.hasOpenFigi,
-      status: config.hasOpenFigi ? 'unknown' : 'not_configured',
+      status: config.hasOpenFigi ? 'unknown' : 'not_applicable',
       lastSyncAt: null,
       lastAttemptAt: null,
       lastStageStatus: null,
@@ -410,6 +410,7 @@ export function buildSyncHealthReport(input: {
     error: sources.filter((s) => s.status === 'error').length,
     skipped: sources.filter((s) => s.status === 'skipped').length,
     notConfigured: sources.filter((s) => s.status === 'not_configured').length,
+    notApplicable: sources.filter((s) => s.status === 'not_applicable').length,
     unknown: sources.filter((s) => s.status === 'unknown').length,
   };
 

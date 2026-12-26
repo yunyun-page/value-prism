@@ -38,6 +38,7 @@ function createMockReport(checkedAt = '2026-12-25T04:16:19.000Z'): SyncHealthRep
       error: 0,
       skipped: 0,
       notConfigured: 7,
+      notApplicable: 0,
       unknown: 2,
     },
     sources: [

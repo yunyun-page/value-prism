@@ -30,6 +30,8 @@ export function sourceStatusMeta(status: SyncSourceStatus): StatusMeta {
       return { icon: PauseCircle, color: 'var(--ink-muted)', background: 'var(--bg-surface-subtle)' };
     case 'not_configured':
       return { icon: PowerOff, color: 'var(--ink-muted)', background: 'var(--bg-surface-subtle)' };
+    case 'not_applicable':
+      return { icon: HelpCircle, color: 'var(--ink-muted)', background: 'var(--bg-surface-subtle)' };
     default:
       return { icon: HelpCircle, color: 'var(--ink-muted)', background: 'var(--bg-surface-subtle)' };
   }

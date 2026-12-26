@@ -560,7 +560,7 @@ describe('Migrated tables and widgets accessibility semantics', () => {
           stepSummary: [{ stage: 'fx_ecb', status: 'ok', count: 14, detail: 'Updated', durationMs: 250 }],
         },
       ],
-      summary: { total: 1, operational: 1, fallback: 0, stale: 0, error: 0, skipped: 0, notConfigured: 0, unknown: 0 },
+      summary: { total: 1, operational: 1, fallback: 0, stale: 0, error: 0, skipped: 0, notConfigured: 0, notApplicable: 0, unknown: 0 },
     };
     const html = renderWithProviders(createElement(SyncRunHistory, { data: report, nowTick: Date.parse('2026-12-20T12:00:00Z') }));
 
@@ -592,7 +592,7 @@ describe('Migrated tables and widgets accessibility semantics', () => {
       sources: [],
       latestRun: null,
       recentRuns: [],
-      summary: { total: 1, operational: 1, fallback: 0, stale: 0, error: 0, skipped: 0, notConfigured: 0, unknown: 0 },
+      summary: { total: 1, operational: 1, fallback: 0, stale: 0, error: 0, skipped: 0, notConfigured: 0, notApplicable: 0, unknown: 0 },
       marketDataQuota: {
         dailyUsed: 320,
         dailyCap: 800,

@@ -23,6 +23,7 @@ function makeReport(checkedAt: string): SyncHealthReport {
       error: 0,
       skipped: 0,
       notConfigured: 0,
+      notApplicable: 0,
       unknown: 0,
     },
     marketDataQuota: { dailyUsed: 0, dailyCap: 700, minuteUsed: 0, minuteCap: 7, restrictedExchanges: [] },

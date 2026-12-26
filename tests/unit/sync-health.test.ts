@@ -149,7 +149,7 @@ describe('buildSyncHealthReport', () => {
     expect(source(report, 'quotes').status).toBe('not_configured');
     expect(source(report, 'gemini').status).toBe('not_configured');
     expect(source(report, 'marketaux_news').status).toBe('not_configured');
-    expect(source(report, 'openfigi').status).toBe('not_configured');
+    expect(source(report, 'openfigi').status).toBe('not_applicable');
   });
 
   it('flags a long-completed stage as stale once it exceeds its threshold', () => {

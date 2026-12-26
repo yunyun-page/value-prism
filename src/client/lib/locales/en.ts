@@ -214,6 +214,7 @@ const EN_DICTIONARY = {
     'sync.status.error': 'Error',
     'sync.status.skipped': 'Skipped',
     'sync.status.not_configured': 'Not configured',
+    'sync.status.not_applicable': 'Not applicable',
     'sync.status.unknown': 'Unknown',
     'sync.summaryTotal': 'Sources',
     'sync.summaryOk': 'Operational',

@@ -85,6 +85,7 @@ function makeSyncHealthReport(stepSummary: SyncStageResult[]): SyncHealthReport 
       error: 0,
       skipped: 0,
       notConfigured: 0,
+      notApplicable: 0,
       unknown: 0,
     },
   };

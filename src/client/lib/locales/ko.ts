@@ -216,6 +216,7 @@ const KO_DICTIONARY: Record<TranslationKey, string> = {
     'sync.status.error': '오류',
     'sync.status.skipped': '건너뜀',
     'sync.status.not_configured': '미설정',
+    'sync.status.not_applicable': '해당 없음',
     'sync.status.unknown': '확인 불가',
     'sync.summaryTotal': '연결 소스',
     'sync.summaryOk': '정상',

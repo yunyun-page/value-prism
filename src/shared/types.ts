@@ -314,6 +314,7 @@ export type SyncSourceStatus =
   | 'error'
   | 'skipped'
   | 'not_configured'
+  | 'not_applicable'
   | 'unknown';
 
 export type SyncOverallStatus = 'operational' | 'degraded' | 'outage' | 'unknown';
@@ -372,6 +373,7 @@ export interface SyncHealthSummary {
   error: number;
   skipped: number;
   notConfigured: number;
+  notApplicable: number;
   unknown: number;
 }
 
