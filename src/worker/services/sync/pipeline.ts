@@ -1,6 +1,7 @@
 import { getRegionForCountry, validateDevelopedEquity } from '@/shared/allowlist';
 import { buildAiProvenance } from '@/shared/compliance';
 import type {
+  DailyBar,
   EtfHoldingSnapshot,
   ExchangeListing,
   FxRate,
@@ -21,7 +22,9 @@ import {
   DEFAULT_TWELVE_DATA_DAILY_CAP,
   DEFAULT_TWELVE_DATA_MINUTE_CAP,
   isExchangePlanRestricted,
+  loadRestrictedExchanges,
   readMarketDataQuota,
+  type MarketDataProvider,
 } from '@/worker/services/market-data';
 import { fetchMarketauxNews, type MarketauxSanitizedItem } from '@/worker/services/news/marketauxAdapter';
 import { fetchJapanEdinetDocuments } from '@/worker/services/filings/japanEdinetAdapter';
@@ -82,6 +85,41 @@ export interface SyncPipelineOptions {
   syntheticHoldingsCsvByEtf?: Record<string, string>;
   enableLiveEtfCsvFetch?: boolean;
   updateExistingOnly?: boolean;
+}
+
+const FALLBACK_QUOTE_CONCURRENCY = 8;
+
+async function fetchQuotesWithConcurrencyLimit(
+  listings: ExchangeListing[],
+  provider: MarketDataProvider,
+  nowIso: string,
+  maxConcurrency: number,
+): Promise<Array<{ mic: string; ticker: string; price: number; dayChangePct: number; updatedAt: string }>> {
+  const results: Array<{ mic: string; ticker: string; price: number; dayChangePct: number; updatedAt: string } | null> =
+    new Array(listings.length).fill(null);
+  const workerCount = Math.min(maxConcurrency, listings.length);
+  let nextIndex = 0;
+
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < listings.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      const listing = listings[currentIndex];
+      const quote = await provider.getQuote(listing.mic, listing.localTicker, true);
+      if (quote) {
+        results[currentIndex] = {
+          mic: quote.mic,
+          ticker: quote.ticker,
+          price: quote.price,
+          dayChangePct: quote.dayChangePct,
+          updatedAt: nowIso,
+        };
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  return results.filter((u): u is NonNullable<typeof u> => u !== null);
 }
 
 function mapEdinetDocCodeToCatalyst(docCode: string): RegulatoryFiling['catalystTag'] {
@@ -550,7 +588,10 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
     const t0 = Date.now();
     try {
       const [listings, etfs] = await Promise.all([repo.getAllListings(), repo.getAnchorEtfs()]);
-      const provider = createMarketDataProvider(options.env, cache, fetchImpl);
+      const restrictedExchanges = options.env.TWELVE_DATA_API_KEY
+        ? await loadRestrictedExchanges(cache)
+        : undefined;
+      const provider = createMarketDataProvider(options.env, cache, fetchImpl, restrictedExchanges);
       const nowIso = new Date().toISOString();
 
       if (provider.fetchDailySeriesAndQuote) {
@@ -610,18 +651,20 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
 
         const listingUpdates: Array<{ mic: string; ticker: string; price: number; dayChangePct: number; updatedAt: string }> = [];
         const etfUpdates: Array<{ ticker: string; priceUsd: number; dayChangePct: number; lastSyncedAt: string }> = [];
+        const replaceListingIds: string[] = [];
+        const barsToUpsert: DailyBar[] = [];
+        const backfillKeysToMark: string[] = [];
         let attempted = 0;
         let visited = 0;
         let restrictedSkipped = 0;
         let failedSymbols = 0;
-        let barsPersisted = 0;
 
         while (attempted < maxCredits && visited < queue.length) {
           const idx = (cursor + visited) % queue.length;
           const target = queue[idx];
           visited += 1;
 
-          if (await isExchangePlanRestricted(cache, target.mic)) {
+          if (await isExchangePlanRestricted(cache, target.mic, restrictedExchanges)) {
             restrictedSkipped += 1;
             continue;
           }
@@ -670,10 +713,11 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
               updatedAt: nowIso,
             });
             if (result.bars.length > 0) {
-              barsPersisted += alreadyBackfilled
-                ? await repo.upsertDailyBars(result.bars)
-                : await repo.replaceDailyBarsForListing(target.listingId, result.bars);
-              await cache.put(backfillKey, '1', 30 * 86_400);
+              if (!alreadyBackfilled) {
+                replaceListingIds.push(target.listingId);
+              }
+              barsToUpsert.push(...result.bars);
+              backfillKeysToMark.push(backfillKey);
             }
           }
         }
@@ -682,11 +726,17 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
           await cache.put('sync:twelvedata:cursor', String((cursor + visited) % queue.length), 7 * 86_400);
         }
 
-        const [lstCount, etfCount] = await Promise.all([
+        const [lstCount, etfCount, barsPersisted] = await Promise.all([
           repo.updateListingQuotes(listingUpdates),
           repo.updateAnchorEtfQuotes(etfUpdates),
+          repo.persistDailyBarsBatch(barsToUpsert, replaceListingIds),
         ]);
         quotesUpdated = lstCount + etfCount;
+
+        if (backfillKeysToMark.length > 0) {
+          const uniqueBackfillKeys = Array.from(new Set(backfillKeysToMark));
+          await Promise.all(uniqueBackfillKeys.map((key) => cache.put(key, '1', 30 * 86_400)));
+        }
 
         const dailyCap = Number(options.env.TWELVE_DATA_DAILY_CAP ?? DEFAULT_TWELVE_DATA_DAILY_CAP);
         const minuteCap = Number(options.env.TWELVE_DATA_MINUTE_CAP ?? DEFAULT_TWELVE_DATA_MINUTE_CAP);
@@ -700,19 +750,12 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
           durationMs: Date.now() - t0,
         });
       } else {
-        const updates: Array<{ mic: string; ticker: string; price: number; dayChangePct: number; updatedAt: string }> = [];
-        for (const listing of listings) {
-          const quote = await provider.getQuote(listing.mic, listing.localTicker, true);
-          if (quote) {
-            updates.push({
-              mic: quote.mic,
-              ticker: quote.ticker,
-              price: quote.price,
-              dayChangePct: quote.dayChangePct,
-              updatedAt: nowIso,
-            });
-          }
-        }
+        const updates = await fetchQuotesWithConcurrencyLimit(
+          listings,
+          provider,
+          nowIso,
+          FALLBACK_QUOTE_CONCURRENCY,
+        );
 
         quotesUpdated = await repo.updateListingQuotes(updates);
         stepSummary.push({

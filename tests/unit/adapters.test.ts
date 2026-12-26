@@ -14,6 +14,9 @@ import { resolveOpenFigiBatch } from '@/worker/services/universe/openFigiResolve
 import { buildFrankfurterEcbUrl, fetchEcbFxRates } from '@/worker/services/fx/frankfurter';
 import {
   EodhdAdapter,
+  isExchangePlanRestricted,
+  loadRestrictedExchanges,
+  markExchangePlanRestricted,
   MockMarketDataAdapter,
   readMarketDataQuota,
   TwelveDataAdapter,
@@ -514,6 +517,80 @@ describe('Universe, Market Data, FX, News & Official Filings Adapters', () => {
     // Genuine rate-limit exhaustion keeps the null (stop-the-chunk) semantics.
     const limited = await td.fetchDailySeriesAndQuote({ symbol: 'MU', mic: 'XNAS', listingId: 'lst-mu-xnas', outputsize: 5 });
     expect(limited).toBeNull();
+  });
+
+  it('preloads twelvedata:restricted_list once, memoizes restriction checks, and shares mid-run updates with TwelveDataAdapter', async () => {
+    expect((await loadRestrictedExchanges(undefined)).size).toBe(0);
+
+    const cache = new InMemoryCacheStore();
+    expect((await loadRestrictedExchanges(cache)).size).toBe(0);
+
+    // Invalid JSON defaults cleanly to an empty set
+    await cache.put('twelvedata:restricted_list', '{not-valid-json');
+    expect((await loadRestrictedExchanges(cache)).size).toBe(0);
+
+    // Valid list is normalized to uppercase
+    await cache.put('twelvedata:restricted_list', JSON.stringify(['xlon', ' xtks ']));
+    const getSpy = vi.spyOn(cache, 'get');
+
+    const preloaded = await loadRestrictedExchanges(cache);
+    expect(Array.from(preloaded).sort()).toEqual(['XLON', 'XTKS']);
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(getSpy).toHaveBeenCalledWith('twelvedata:restricted_list');
+
+    // In-memory checks issue zero additional KV GETs
+    getSpy.mockClear();
+    expect(await isExchangePlanRestricted(cache, 'xlon', preloaded)).toBe(true);
+    expect(await isExchangePlanRestricted(cache, 'xetr', preloaded)).toBe(false);
+    expect(await isExchangePlanRestricted(cache, 'xnys', preloaded)).toBe(false);
+    expect(getSpy).not.toHaveBeenCalled();
+
+    const tdFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('mic_code=XETR')) {
+        return new Response(
+          JSON.stringify({ status: 'error', code: 403, message: 'XETR requires Grow plan' }),
+          { status: 403 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          status: 'ok',
+          meta: { currency: 'EUR' },
+          values: [
+            { datetime: '2026-12-04', open: '50.0', high: '51.0', low: '49.5', close: '50.5', volume: '100000' },
+          ],
+        }),
+        { status: 200 },
+      );
+    });
+
+    const td = new TwelveDataAdapter('td-key', cache, tdFetch as unknown as typeof fetch, 700, 10, preloaded);
+
+    // Preloaded restricted MIC skips in memory with 0 HTTP calls and 0 restriction KV GETs
+    const xlonRes = await td.fetchDailySeriesAndQuote({ symbol: 'SHEL', mic: 'XLON', listingId: 'lst-shel-xlon', outputsize: 5 });
+    expect(xlonRes?.planRestricted).toBe(true);
+    expect(tdFetch).not.toHaveBeenCalled();
+    expect(getSpy).not.toHaveBeenCalled();
+
+    // Mid-run 403 on XETR updates both KV and the shared in-memory Set without extra restriction KV GETs
+    const xetrRes1 = await td.fetchDailySeriesAndQuote({ symbol: 'ALV', mic: 'XETR', listingId: 'lst-alv-xetr', outputsize: 5 });
+    expect(xetrRes1?.planRestricted).toBe(true);
+    expect(preloaded.has('XETR')).toBe(true);
+    expect(tdFetch).toHaveBeenCalledTimes(1);
+
+    const restrictionGetsAfterFirst = getSpy.mock.calls.filter(([k]) => String(k).startsWith('twelvedata:restricted'));
+    expect(restrictionGetsAfterFirst).toHaveLength(0);
+
+    // Subsequent XETR call skips immediately in memory with 0 additional HTTP calls and 0 restriction KV GETs
+    const xetrRes2 = await td.fetchDailySeriesAndQuote({ symbol: 'SAP', mic: 'XETR', listingId: 'lst-sap-xetr', outputsize: 5 });
+    expect(xetrRes2?.planRestricted).toBe(true);
+    expect(tdFetch).toHaveBeenCalledTimes(1);
+
+    // Direct markExchangePlanRestricted with preloaded set updates both set and KV
+    await markExchangePlanRestricted(cache, 'xpar', preloaded);
+    expect(preloaded.has('XPAR')).toBe(true);
+    expect(JSON.parse((await cache.get('twelvedata:restricted_list')) ?? '[]')).toEqual(['XETR', 'XLON', 'XPAR', 'XTKS']);
   });
 
   it('rejects HTML interstitial/WAF responses in fetchEtfHoldingsCsv instead of treating them as CSV', async () => {
