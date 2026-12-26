@@ -40,7 +40,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
 
     // 2. Screener (/screener) + Currency Toggle + Watchlist
     await page.goto('/screener');
-    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Multi-Exchange Developed Value Screener' })).toBeVisible();
     await page.getByRole('button', { name: 'USD (ECB FX)' }).click();
     await expect(page.getByText(/23 MSCI World markets/)).toBeVisible();
 
@@ -335,7 +335,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
   test('supports skip link, named AnchorRibbon landmark, route focus reset, live announcer, and QuickSearch focus handoff', async ({ page }) => {
     // 1. Skip link is first focusable element and moves focus to #main-content on Enter
     await page.goto('/screener');
-    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Multi-Exchange Developed Value Screener' })).toBeVisible();
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skipLink).toBeFocused();
@@ -640,7 +640,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
 
   test('exposes accessible filter groups, sortable column headers, watchlist toggle states, and polite live regions on /screener', async ({ page }) => {
     await page.goto('/screener');
-    await expect(page.getByText('Multi-Exchange Developed Value Screener')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Multi-Exchange Developed Value Screener' })).toBeVisible();
     await expect(page.locator('tbody tr').first()).toBeVisible();
 
     // 1. Zero orphaned <label> elements on the page.

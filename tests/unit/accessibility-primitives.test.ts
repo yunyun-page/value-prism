@@ -2,7 +2,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { CheckCircle2, XCircle } from 'lucide-react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DataTable,
   DataTableBody,
@@ -11,6 +11,9 @@ import {
   DataTableHead,
   DataTableRow,
   DataTableRowHeader,
+  hasHorizontalOverflow,
+  observeHorizontalOverflow,
+  type OverflowResizeObserverLike,
 } from '@/client/components/DataTable';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { ProgressMeter } from '@/client/components/ProgressMeter';
@@ -172,8 +175,10 @@ describe('Shared accessibility primitives', () => {
       ),
     );
 
-    expect(html).toContain('class="overflow-x-auto"');
-    expect(html).toContain('<caption class="sr-only">Sample Financial Table</caption>');
+    expect(html).toContain('class="overflow-x-auto focus-visible:-outline-offset-2"');
+    expect(html).toMatch(/<caption id="[^"]+" class="sr-only">Sample Financial Table<\/caption>/);
+    expect(html).not.toContain('tabindex="0"');
+    expect(html).not.toContain('role="region"');
     expect(html).toContain('<th scope="col">Ticker</th>');
     expect(html).toContain('<th scope="col">P/E</th>');
     expect(html).toContain('<th scope="row">ALPH</th>');
@@ -191,6 +196,97 @@ describe('Shared accessibility primitives', () => {
 
     expect(html).toContain('aria-labelledby="tbl-heading"');
     expect(html).not.toContain('<caption');
+    expect(html).not.toContain('tabindex="0"');
+    expect(html).not.toContain('role="region"');
+  });
+
+  it('hasHorizontalOverflow applies a 1px tolerance and handles null containers', () => {
+    expect(hasHorizontalOverflow(null)).toBe(false);
+    expect(hasHorizontalOverflow({ scrollWidth: 680, clientWidth: 680 })).toBe(false);
+    expect(hasHorizontalOverflow({ scrollWidth: 681, clientWidth: 680 })).toBe(false);
+    expect(hasHorizontalOverflow({ scrollWidth: 682, clientWidth: 680 })).toBe(true);
+  });
+
+  it('observeHorizontalOverflow observes both wrapper and table, toggles on width changes, and cleans up', () => {
+    let wrapperWidth = { scrollWidth: 840, clientWidth: 1024 };
+    const wrapper = {
+      get scrollWidth() {
+        return wrapperWidth.scrollWidth;
+      },
+      get clientWidth() {
+        return wrapperWidth.clientWidth;
+      },
+    } as unknown as HTMLElement;
+    const table = {} as Element;
+
+    let observerCallback: (() => void) | null = null;
+    const observeSpy = vi.fn();
+    const disconnectSpy = vi.fn();
+
+    class FakeResizeObserver implements OverflowResizeObserverLike {
+      constructor(cb: () => void) {
+        observerCallback = cb;
+      }
+      observe(target: Element) {
+        observeSpy(target);
+      }
+      disconnect() {
+        disconnectSpy();
+      }
+    }
+
+    let resizeListener: (() => void) | null = null;
+    const removeResizeSpy = vi.fn();
+    const states: boolean[] = [];
+
+    const cleanup = observeHorizontalOverflow(
+      wrapper,
+      table,
+      (next) => states.push(next),
+      {
+        ResizeObserverCtor: FakeResizeObserver,
+        addResizeListener: (listener) => {
+          resizeListener = listener;
+          return removeResizeSpy;
+        },
+      },
+    );
+
+    expect(observeSpy).toHaveBeenCalledTimes(2);
+    expect(observeSpy).toHaveBeenNthCalledWith(1, wrapper);
+    expect(observeSpy).toHaveBeenNthCalledWith(2, table);
+    expect(states).toEqual([false]);
+
+    // Container shrinks below table width -> overflowing becomes true
+    wrapperWidth = { scrollWidth: 840, clientWidth: 480 };
+    observerCallback!();
+    expect(states).toEqual([false, true]);
+
+    // Redundant measurement with no state change does not emit duplicate notification
+    observerCallback!();
+    expect(states).toEqual([false, true]);
+
+    // Window resize widens container again -> overflowing returns to false
+    wrapperWidth = { scrollWidth: 840, clientWidth: 900 };
+    resizeListener!();
+    expect(states).toEqual([false, true, false]);
+
+    cleanup();
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(removeResizeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('observeHorizontalOverflow degrades safely when ResizeObserver is unavailable or wrapper is null', () => {
+    const nullStates: boolean[] = [];
+    const nullCleanup = observeHorizontalOverflow(null, null, (next) => nullStates.push(next));
+    expect(nullStates).toEqual([false]);
+    nullCleanup();
+
+    const fallbackStates: boolean[] = [];
+    const wrapper = { scrollWidth: 600, clientWidth: 600 } as unknown as HTMLElement;
+    const fallbackCleanup = observeHorizontalOverflow(wrapper, null, (next) => fallbackStates.push(next));
+    expect(fallbackStates).toEqual([false]);
+    fallbackCleanup();
   });
 
   it('StatusIcon exposes role="img" and aria-label without aria-hidden="true"', () => {
@@ -323,7 +419,7 @@ describe('Migrated tables and widgets accessibility semantics', () => {
     ];
     const html = renderWithProviders(createElement(AnchorEtfTable, { etfs }));
 
-    expect(html).toContain('<caption class="sr-only">');
+    expect(html).toMatch(/<caption id="[^"]+" class="sr-only">/);
     expect(html).toContain('<th scope="col"');
     expect(html).toContain('<th scope="row"');
   });

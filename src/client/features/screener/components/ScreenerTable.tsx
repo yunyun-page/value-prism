@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star } from 'lucide-react';
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableColumnHeader,
+  DataTableHead,
+  DataTableRow,
+  DataTableRowHeader,
+} from '@/client/components/DataTable';
 import { SortableColumnHeader, type SortDirection } from '@/client/components/ui/SortableColumnHeader';
 import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useI18n } from '@/client/lib/i18n';
@@ -98,134 +107,136 @@ export function ScreenerTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr
-              className="border-b text-xs uppercase tracking-wider"
-              style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
-            >
-              <th scope="col" className="py-3 px-4 font-semibold">{t('screener.securityVenue')}</th>
-              <th scope="col" className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</th>
-              <SortableColumnHeader column="dayChangePct" label="1D %" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-              <SortableColumnHeader column="fwdPe" label="Fwd P/E" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-              <SortableColumnHeader column="pbRatio" label="P/B" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-              <SortableColumnHeader column="fcfYieldPct" label="FCF Yld" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-              <SortableColumnHeader column="shareholderYieldPct" label="Sh. Yield" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
-              <SortableColumnHeader column="piotroskiFScore" label="F-Score" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />
-              <th scope="col" className="py-3 px-3 font-semibold">{t('screener.etfOverlap')}</th>
-              <th scope="col" className="py-3 px-4 font-semibold">{t('thesis.aiThesis')}</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-            {rows.map((row) => {
-              const pos = row.dayChangePct >= 0;
-              return (
-                <tr
-                  key={row.shareClassFigi}
-                  className="vp-row-hover transition-colors"
-                  style={{ height: 46 }}
-                >
-                  <td className="py-1.5 px-4">
-                    <div className="flex items-start gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={compareFigis.includes(row.shareClassFigi)}
-                        disabled={!compareFigis.includes(row.shareClassFigi) && compareFigis.length >= 4}
-                        onChange={() => onToggleCompareFigi(row.shareClassFigi)}
-                        aria-label={t('screener.selectForComparison', { name: row.name })}
-                        className="mt-1.5 rounded cursor-pointer accent-blue-600"
-                        style={{ accentColor: 'var(--ink-primary)' }}
-                      />
-                      <button
-                        type="button"
-                        aria-pressed={watchlistFigis.has(row.shareClassFigi)}
-                        onClick={() => void onToggleWatchlist(row.shareClassFigi)}
-                        className="mt-0.5 p-1 rounded cursor-pointer"
-                        style={{ color: watchlistFigis.has(row.shareClassFigi) ? 'var(--warning)' : 'var(--ink-muted)' }}
-                        aria-label={`${t('screener.watchlist')}: ${row.name}`}
-                      >
-                        <Star
-                          className="w-4 h-4"
-                          fill={watchlistFigis.has(row.shareClassFigi) ? 'currentColor' : 'none'}
-                          aria-hidden="true"
-                        />
-                      </button>
-                      <Link to={`/stocks/${row.shareClassFigi}`} className="group block">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono-num font-bold text-sm group-hover:underline" style={{ color: 'var(--accent-blue)' }}>
-                            {row.primaryListing.localTicker}
-                          </span>
-                          <span className="text-xs px-1.5 py-0.5 rounded font-mono-num font-semibold" style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-secondary)' }}>
-                            {row.countryCode} · {row.primaryListing.mic}
-                          </span>
-                        </div>
-                        <div className="text-xs font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-                          {row.name} <span style={{ color: 'var(--ink-muted)' }}>· {row.gicsSector}</span>
-                        </div>
-                      </Link>
-                    </div>
-                  </td>
-                  <td className="py-1.5 px-3 text-right font-mono-num font-semibold">
-                    <div>{formatCurrencyValue(row.displayPrice, row.displayCurrency)}</div>
-                    {row.normalizedGbpPrice && currency === 'NATIVE' && (
-                      <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        = £{row.normalizedGbpPrice.toFixed(2)}
-                      </div>
-                    )}
-                  </td>
-                  <td
-                    className="py-1.5 px-3 text-right font-mono-num font-semibold"
-                    style={{ color: pos ? 'var(--positive)' : 'var(--negative)' }}
-                  >
-                    {formatPct(row.dayChangePct)}
-                  </td>
-                  <td className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.fwdPe)}</td>
-                  <td className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.pbRatio)}</td>
-                  <td className="py-1.5 px-3 text-right font-mono-num">{row.fcfYieldPct.toFixed(1)}%</td>
-                  <td className="py-1.5 px-3 text-right font-mono-num font-semibold" style={{ color: 'var(--positive)' }}>
-                    {row.shareholderYieldPct.toFixed(2)}%
-                  </td>
-                  <td className="py-1.5 px-3 text-center">
-                    <span
-                      className="inline-block font-mono-num font-bold text-xs px-2 py-1 rounded-md"
-                      style={{
-                        background: row.piotroskiFScore >= 7 ? 'var(--positive-soft)' : row.piotroskiFScore >= 5 ? 'var(--warning-soft)' : 'var(--negative-soft)',
-                        color: row.piotroskiFScore >= 7 ? 'var(--positive-ink)' : row.piotroskiFScore >= 5 ? 'var(--warning-ink)' : 'var(--negative-ink)',
-                      }}
+      <DataTable
+        caption={t('screener.title')}
+        captionVisuallyHidden
+        className="w-full text-left border-collapse text-sm"
+      >
+        <DataTableHead>
+          <DataTableRow
+            className="border-b text-xs uppercase tracking-wider"
+            style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}
+          >
+            <DataTableColumnHeader className="py-3 px-4 font-semibold">{t('screener.securityVenue')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-3 font-semibold text-right">{t('screener.price')} ({currency})</DataTableColumnHeader>
+            <SortableColumnHeader column="dayChangePct" label="1D %" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="fwdPe" label="Fwd P/E" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="pbRatio" label="P/B" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="fcfYieldPct" label="FCF Yld" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="shareholderYieldPct" label="Sh. Yield" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="right" />
+            <SortableColumnHeader column="piotroskiFScore" label="F-Score" activeSortBy={sortBy} activeSortDir={sortDir} onSort={onSort} align="center" />
+            <DataTableColumnHeader className="py-3 px-3 font-semibold">{t('screener.etfOverlap')}</DataTableColumnHeader>
+            <DataTableColumnHeader className="py-3 px-4 font-semibold">{t('thesis.aiThesis')}</DataTableColumnHeader>
+          </DataTableRow>
+        </DataTableHead>
+        <DataTableBody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+          {rows.map((row) => {
+            const pos = row.dayChangePct >= 0;
+            return (
+              <DataTableRow
+                key={row.shareClassFigi}
+                className="vp-row-hover transition-colors"
+                style={{ height: 46 }}
+              >
+                <DataTableRowHeader className="py-1.5 px-4 font-normal text-left">
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={compareFigis.includes(row.shareClassFigi)}
+                      disabled={!compareFigis.includes(row.shareClassFigi) && compareFigis.length >= 4}
+                      onChange={() => onToggleCompareFigi(row.shareClassFigi)}
+                      aria-label={t('screener.selectForComparison', { name: row.name })}
+                      className="mt-1.5 rounded cursor-pointer accent-blue-600"
+                      style={{ accentColor: 'var(--ink-primary)' }}
+                    />
+                    <button
+                      type="button"
+                      aria-pressed={watchlistFigis.has(row.shareClassFigi)}
+                      onClick={() => void onToggleWatchlist(row.shareClassFigi)}
+                      className="mt-0.5 p-1 rounded cursor-pointer"
+                      style={{ color: watchlistFigis.has(row.shareClassFigi) ? 'var(--warning)' : 'var(--ink-muted)' }}
+                      aria-label={`${t('screener.watchlist')}: ${row.name}`}
                     >
-                      {row.piotroskiFScore}/9
-                    </span>
-                  </td>
-                  <td className="py-1.5 px-3">
-                    <div className="flex flex-wrap gap-1">
-                      {row.etfMemberships.slice(0, 4).map((m) => (
-                        <span
-                          key={m.etfTicker}
-                          className="font-mono-num text-[11px] px-1.5 py-0.5 rounded border"
-                          style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
-                        >
-                          {m.etfTicker}
+                      <Star
+                        className="w-4 h-4"
+                        fill={watchlistFigis.has(row.shareClassFigi) ? 'currentColor' : 'none'}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <Link to={`/stocks/${row.shareClassFigi}`} className="group block">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-num font-bold text-sm group-hover:underline" style={{ color: 'var(--accent-blue)' }}>
+                          {row.primaryListing.localTicker}
                         </span>
-                      ))}
+                        <span className="text-xs px-1.5 py-0.5 rounded font-mono-num font-semibold" style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-secondary)' }}>
+                          {row.countryCode} · {row.primaryListing.mic}
+                        </span>
+                      </div>
+                      <div className="text-xs font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
+                        {row.name} <span style={{ color: 'var(--ink-muted)' }}>· {row.gicsSector}</span>
+                      </div>
+                    </Link>
+                  </div>
+                </DataTableRowHeader>
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num font-semibold">
+                  <div>{formatCurrencyValue(row.displayPrice, row.displayCurrency)}</div>
+                  {row.normalizedGbpPrice && currency === 'NATIVE' && (
+                    <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      = £{row.normalizedGbpPrice.toFixed(2)}
                     </div>
-                  </td>
-                  <td className="py-1.5 px-4">
-                    <ThesisBadge status={row.thesisStatus} />
-                  </td>
-                </tr>
-              );
-            })}
-            {!loading && !error && rows.length === 0 && (
-              <tr>
-                <td colSpan={10} className="py-10 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
-                  No developed-market value securities match the active filters.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                  )}
+                </DataTableCell>
+                <DataTableCell
+                  className="py-1.5 px-3 text-right font-mono-num font-semibold"
+                  style={{ color: pos ? 'var(--positive)' : 'var(--negative)' }}
+                >
+                  {formatPct(row.dayChangePct)}
+                </DataTableCell>
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.fwdPe)}</DataTableCell>
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.pbRatio)}</DataTableCell>
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{row.fcfYieldPct.toFixed(1)}%</DataTableCell>
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num font-semibold" style={{ color: 'var(--positive)' }}>
+                  {row.shareholderYieldPct.toFixed(2)}%
+                </DataTableCell>
+                <DataTableCell className="py-1.5 px-3 text-center">
+                  <span
+                    className="inline-block font-mono-num font-bold text-xs px-2 py-1 rounded-md"
+                    style={{
+                      background: row.piotroskiFScore >= 7 ? 'var(--positive-soft)' : row.piotroskiFScore >= 5 ? 'var(--warning-soft)' : 'var(--negative-soft)',
+                      color: row.piotroskiFScore >= 7 ? 'var(--positive-ink)' : row.piotroskiFScore >= 5 ? 'var(--warning-ink)' : 'var(--negative-ink)',
+                    }}
+                  >
+                    {row.piotroskiFScore}/9
+                  </span>
+                </DataTableCell>
+                <DataTableCell className="py-1.5 px-3">
+                  <div className="flex flex-wrap gap-1">
+                    {row.etfMemberships.slice(0, 4).map((m) => (
+                      <span
+                        key={m.etfTicker}
+                        className="font-mono-num text-[11px] px-1.5 py-0.5 rounded border"
+                        style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
+                      >
+                        {m.etfTicker}
+                      </span>
+                    ))}
+                  </div>
+                </DataTableCell>
+                <DataTableCell className="py-1.5 px-4">
+                  <ThesisBadge status={row.thesisStatus} />
+                </DataTableCell>
+              </DataTableRow>
+            );
+          })}
+          {!loading && !error && rows.length === 0 && (
+            <DataTableRow>
+              <DataTableCell colSpan={10} className="py-10 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
+                No developed-market value securities match the active filters.
+              </DataTableCell>
+            </DataTableRow>
+          )}
+        </DataTableBody>
+      </DataTable>
     </section>
   );
 }

@@ -480,3 +480,125 @@ test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () 
   });
 });
 
+test.describe('Overflow-aware DataTable scroll regions & ScreenerTable semantics', () => {
+  test('Overflowing DataTables expose focusable named scroll regions with inset focus ring and Arrow scrolling on narrow viewports, and omit tabIndex when non-overflowing', async ({ page }) => {
+    // 1. Narrow viewport (375x812): ScreenerTable overflows horizontally
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/screener');
+
+    const screenerTable = page.getByRole('table', { name: 'Multi-Exchange Developed Value Screener' });
+    await expect(screenerTable).toBeVisible();
+
+    // Verify ScreenerTable renders sr-only caption and <th scope="row"> row headers
+    const screenerSemantics = await screenerTable.evaluate((table) => {
+      const caption = table.querySelector('caption');
+      const colHeaders = table.querySelectorAll('thead th[scope="col"]');
+      const rowHeaders = table.querySelectorAll('tbody th[scope="row"]');
+      const wrapper = table.parentElement as HTMLElement | null;
+      return {
+        captionId: caption?.id ?? '',
+        captionText: caption?.textContent?.trim() ?? '',
+        captionClass: caption?.className ?? '',
+        colHeaderCount: colHeaders.length,
+        rowHeaderCount: rowHeaders.length,
+        wrapperRole: wrapper?.getAttribute('role'),
+        wrapperTabIndex: wrapper?.getAttribute('tabindex'),
+        wrapperLabelledBy: wrapper?.getAttribute('aria-labelledby'),
+        isOverflowing: wrapper ? wrapper.scrollWidth > wrapper.clientWidth + 1 : false,
+      };
+    });
+
+    expect(screenerSemantics.captionId).toBeTruthy();
+    expect(screenerSemantics.captionText).toBe('Multi-Exchange Developed Value Screener');
+    expect(screenerSemantics.captionClass).toContain('sr-only');
+    expect(screenerSemantics.colHeaderCount).toBe(10);
+    expect(screenerSemantics.rowHeaderCount).toBeGreaterThan(0);
+    expect(screenerSemantics.isOverflowing).toBe(true);
+    expect(screenerSemantics.wrapperRole).toBe('region');
+    expect(screenerSemantics.wrapperTabIndex).toBe('0');
+    expect(screenerSemantics.wrapperLabelledBy).toBe(screenerSemantics.captionId);
+
+    // Focus the overflowing scroll region via keyboard Tab from the Next pagination button
+    const nextButton = page.getByRole('button', { name: 'Next' });
+    await nextButton.focus();
+    await page.keyboard.press('Tab');
+
+    const focusMetrics = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      if (!el) return null;
+      const style = getComputedStyle(el);
+      return {
+        role: el.getAttribute('role'),
+        tabIndex: el.getAttribute('tabindex'),
+        outlineOffset: style.outlineOffset,
+        scrollLeftBefore: el.scrollLeft,
+      };
+    });
+    expect(focusMetrics).not.toBeNull();
+    expect(focusMetrics?.role).toBe('region');
+    expect(focusMetrics?.tabIndex).toBe('0');
+    expect(focusMetrics?.outlineOffset).toBe('-2px');
+
+    // Keyboard horizontal scrolling with ArrowRight and ArrowLeft
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () =>
+      page.evaluate(() => (document.activeElement as HTMLElement | null)?.scrollLeft ?? 0),
+    ).toBeGreaterThan(0);
+    const scrollAfterRight = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.scrollLeft ?? 0);
+
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(async () =>
+      page.evaluate(() => (document.activeElement as HTMLElement | null)?.scrollLeft ?? 0),
+    ).toBeLessThan(scrollAfterRight);
+
+    // Axe-core WCAG 2.2 Level A check on /screener
+    const screenerAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(screenerAxe.violations, JSON.stringify(screenerAxe.violations, null, 2)).toEqual([]);
+
+    // 2. AnchorEtfTable on /etfs: overflowing at 375x812, non-overflowing at 1440x900
+    await page.goto('/etfs');
+    const etfTable = page.getByRole('table', { name: 'Anchor Global Value ETFs & Rebalancing Tracker' });
+    await expect(etfTable).toBeVisible();
+
+    await expect.poll(async () =>
+      etfTable.evaluate((table) => {
+        const wrapper = table.parentElement as HTMLElement | null;
+        return {
+          role: wrapper?.getAttribute('role'),
+          tabIndex: wrapper?.getAttribute('tabindex'),
+          labelledBy: wrapper?.getAttribute('aria-labelledby'),
+          overflowing: wrapper ? wrapper.scrollWidth > wrapper.clientWidth + 1 : false,
+        };
+      }),
+    ).toMatchObject({
+      role: 'region',
+      tabIndex: '0',
+      overflowing: true,
+    });
+
+    // Resize to wide desktop (1440x900): AnchorEtfTable fits without overflow and omits tabIndex + role="region"
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () =>
+      etfTable.evaluate((table) => {
+        const wrapper = table.parentElement as HTMLElement | null;
+        return {
+          role: wrapper?.getAttribute('role'),
+          tabIndex: wrapper?.getAttribute('tabindex'),
+          labelledBy: wrapper?.getAttribute('aria-labelledby'),
+          overflowing: wrapper ? wrapper.scrollWidth > wrapper.clientWidth + 1 : false,
+        };
+      }),
+    ).toEqual({
+      role: null,
+      tabIndex: null,
+      labelledBy: null,
+      overflowing: false,
+    });
+  });
+});
+
+
