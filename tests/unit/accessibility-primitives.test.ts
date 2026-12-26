@@ -15,7 +15,7 @@ import {
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
 import { ProgressMeter } from '@/client/components/ProgressMeter';
 import { StatusIcon } from '@/client/components/StatusIcon';
-import { I18nProvider } from '@/client/lib/i18n';
+import { DICTIONARY, I18nProvider, type Locale } from '@/client/lib/i18n';
 import { PeersTable } from '@/client/features/stock-workbench/components/PeersTable';
 import { ValueScorecards } from '@/client/features/stock-workbench/components/ValueScorecards';
 import { ValuationMatrix } from '@/client/features/compare/components/ValuationMatrix';
@@ -27,6 +27,7 @@ import { SyncRunHistory } from '@/client/features/sync/components/SyncRunHistory
 import { SyncQuotaPanel } from '@/client/features/sync/components/SyncQuotaPanel';
 import { RecentFilings } from '@/client/features/pulse/components/RecentFilings';
 import { WireFilingsList } from '@/client/features/wire/components/WireFilingsList';
+import { WireFilters } from '@/client/features/wire/components/WireFilters';
 import type {
   AiProvenance,
   CompareSecurityItem,
@@ -504,5 +505,50 @@ describe('Migrated tables and widgets accessibility semantics', () => {
     const wireHtml = renderWithProviders(createElement(WireFilingsList, { data: wireData }));
     expect(wireHtml).toContain('<span>Official Source</span><span class="sr-only"> — XOM (US SEC EDGAR 10-K)</span>');
     expect(wireHtml).toContain('<span>Official Source</span><span class="sr-only"> — 7203.T (JP EDINET S100TEST)</span>');
+  });
+
+  it('WireFilters pairs all three controls with visible localized labels and omits redundant aria-label', () => {
+    const locales: Locale[] = ['en', 'ko'];
+
+    for (const locale of locales) {
+      const html = renderToStaticMarkup(
+        createElement(I18nProvider, {
+          initialLocale: locale,
+          children: createElement(WireFilters, {
+            q: '',
+            onQChange: () => {},
+            catalystType: '',
+            onCatalystTypeChange: () => {},
+            regime: '',
+            onRegimeChange: () => {},
+          }),
+        }),
+      );
+
+      const labelMatches = Array.from(html.matchAll(/<label\s+for="([^"]+)"([^>]*)>([^<]+)<\/label>/g));
+      expect(labelMatches).toHaveLength(3);
+
+      const expectedLabels = [
+        DICTIONARY[locale]['wire.filterLabel'],
+        DICTIONARY[locale]['wire.catalystLabel'],
+        DICTIONARY[locale]['wire.regimeLabel'],
+      ];
+      expect(labelMatches.map((m) => m[3])).toEqual(expectedLabels);
+
+      for (const match of labelMatches) {
+        expect(match[2]).not.toContain('sr-only');
+      }
+
+      const [queryId, catalystId, regimeId] = labelMatches.map((m) => m[1]);
+      expect(new Set([queryId, catalystId, regimeId]).size).toBe(3);
+      expect(queryId).toMatch(/-query$/);
+      expect(catalystId).toMatch(/-catalyst$/);
+      expect(regimeId).toMatch(/-regime$/);
+
+      expect(html).toContain(`<input id="${queryId}"`);
+      expect(html).toContain(`<select id="${catalystId}"`);
+      expect(html).toContain(`<select id="${regimeId}"`);
+      expect(html).not.toContain('aria-label=');
+    }
   });
 });

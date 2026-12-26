@@ -162,6 +162,61 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
       .analyze();
     expect(etfDetailAxe.violations, JSON.stringify(etfDetailAxe.violations, null, 2)).toEqual([]);
   });
+
+  test('WireFilters pairs all three controls with explicit visible labels, meets 24px target size, and reflows at 320px without overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/wire');
+
+    const queryInput = page.getByLabel('Filter wire by ticker, company, or filing code');
+    const catalystSelect = page.getByLabel('Catalyst type');
+    const regimeSelect = page.getByLabel('Filing regime');
+
+    await expect(queryInput).toBeVisible();
+    await expect(catalystSelect).toBeVisible();
+    await expect(regimeSelect).toBeVisible();
+
+    const controls = [queryInput, catalystSelect, regimeSelect];
+    for (const control of controls) {
+      const meta = await control.evaluate((el) => {
+        const formControl = el as HTMLInputElement | HTMLSelectElement;
+        const rect = formControl.getBoundingClientRect();
+        return {
+          labelsCount: formControl.labels?.length ?? 0,
+          hasAriaLabel: formControl.hasAttribute('aria-label'),
+          height: rect.height,
+        };
+      });
+      expect(meta.labelsCount).toBe(1);
+      expect(meta.hasAriaLabel).toBe(false);
+      expect(meta.height).toBeGreaterThanOrEqual(24);
+    }
+
+    // Clicking the visible label focuses the associated input
+    await page.locator('label', { hasText: 'Filter wire by ticker, company, or filing code' }).click();
+    await expect(queryInput).toBeFocused();
+
+    // Axe-core WCAG 2.2 Level A scan on /wire
+    const wireAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag22a'])
+      .analyze();
+    expect(wireAxe.violations, JSON.stringify(wireAxe.violations, null, 2)).toEqual([]);
+
+    // Narrow 320px viewport reflow check (WCAG 1.4.10 Reflow & 2.5.8 Target Size)
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(queryInput).toBeVisible();
+
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
+
+    for (const control of controls) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.height).toBeGreaterThanOrEqual(24);
+    }
+  });
 });
 
 test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () => {
