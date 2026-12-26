@@ -185,4 +185,61 @@ export function registerAccountRoutes(app: ApiApp): void {
     const figis = await repo.getWatchlistFigis(user.userId);
     return c.json({ removed: true, figis });
   });
+
+  // Track B1: Watchlist price alerts (MVP storage + CRUD; delivery runs in the batch).
+  app.get('/api/alerts', async (c) => {
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
+    const repo = repoOf(c);
+    const alerts = await repo.getWatchlistAlerts(user.userId);
+    return c.json({ alerts });
+  });
+
+  app.post('/api/alerts', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many alert requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
+    const raw = await c.req.json().catch(() => ({}));
+    const body = raw as {
+      shareClassFigi?: unknown;
+      alertType?: unknown;
+      threshold?: unknown;
+      currency?: unknown;
+    };
+    if (
+      typeof body.shareClassFigi !== 'string' ||
+      body.shareClassFigi.trim().length === 0 ||
+      (body.alertType !== 'price_above' && body.alertType !== 'price_below') ||
+      typeof body.threshold !== 'number' ||
+      !Number.isFinite(body.threshold) ||
+      body.threshold <= 0
+    ) {
+      return c.json({ error: 'Invalid alert request: figi, type (price_above|price_below) and positive threshold are required' }, 400);
+    }
+    const repo = repoOf(c);
+    const ok = await repo.addWatchlistAlert({
+      id: crypto.randomUUID(),
+      userId: user.userId,
+      shareClassFigi: body.shareClassFigi.trim(),
+      alertType: body.alertType,
+      threshold: body.threshold,
+      currency: typeof body.currency === 'string' ? body.currency : undefined,
+    });
+    if (!ok) return c.json({ error: 'Security not found in developed universe' }, 404);
+    const alerts = await repo.getWatchlistAlerts(user.userId);
+    return c.json({ saved: true, alerts });
+  });
+
+  app.delete('/api/alerts/:alertId', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many alert requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: 'Sign in required', code: 'AUTH_REQUIRED' }, 401);
+    const repo = repoOf(c);
+    const removed = await repo.removeWatchlistAlert(c.req.param('alertId'), user.userId);
+    return c.json({ removed });
+  });
 }

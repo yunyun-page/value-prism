@@ -313,6 +313,19 @@ export interface ScreenerRow extends Security {
  * watchlists appeared empty in local/dev runs without D1. Production always uses D1 watchlist_items.
  */
 const IN_MEMORY_WATCHLISTS = new Map<string, string[]>();
+const IN_MEMORY_ALERTS = new Map<
+  string,
+  Array<{
+    id: string;
+    shareClassFigi: string;
+    alertType: 'price_above' | 'price_below';
+    threshold: number;
+    currency: string;
+    active: number;
+    createdAt: string;
+    lastTriggeredAt: string | null;
+  }>
+>();
 
 export class ValuePrismRepository {
   constructor(
@@ -2382,6 +2395,101 @@ export class ValuePrismRepository {
       .prepare('DELETE FROM watchlist_items WHERE user_id = ? AND share_class_figi = ?')
       .bind(userId, figi)
       .run();
+  }
+
+  /** Track B1: watchlist price alerts owned by the signed-in user. */
+  async getWatchlistAlerts(userId: string): Promise<
+    Array<{
+      id: string;
+      shareClassFigi: string;
+      alertType: 'price_above' | 'price_below';
+      threshold: number;
+      currency: string;
+      active: number;
+      createdAt: string;
+      lastTriggeredAt: string | null;
+    }>
+  > {
+    if (!this.db) {
+      return [...(IN_MEMORY_ALERTS.get(userId) ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+    await this.init();
+    const { results } = await this.db
+      .prepare(
+        'SELECT id, share_class_figi, alert_type, threshold, currency, active, created_at, last_triggered_at FROM watchlist_alerts WHERE user_id = ? ORDER BY created_at DESC',
+      )
+      .bind(userId)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      id: String(r.id),
+      shareClassFigi: String(r.share_class_figi),
+      alertType: String(r.alert_type) as 'price_above' | 'price_below',
+      threshold: Number(r.threshold),
+      currency: String(r.currency),
+      active: Number(r.active),
+      createdAt: String(r.created_at),
+      lastTriggeredAt: r.last_triggered_at === null || r.last_triggered_at === undefined ? null : String(r.last_triggered_at),
+    }));
+  }
+
+  async addWatchlistAlert(input: {
+    id: string;
+    userId: string;
+    shareClassFigi: string;
+    alertType: 'price_above' | 'price_below';
+    threshold: number;
+    currency?: string;
+  }): Promise<boolean> {
+    const sec = await this.getSecurityByIdentifier(input.shareClassFigi);
+    if (!sec) return false;
+    if (!this.db) {
+      const list = IN_MEMORY_ALERTS.get(input.userId) ?? [];
+      list.push({
+        id: input.id,
+        shareClassFigi: sec.shareClassFigi,
+        alertType: input.alertType,
+        threshold: input.threshold,
+        currency: input.currency ?? 'USD',
+        active: 1,
+        createdAt: new Date().toISOString(),
+        lastTriggeredAt: null,
+      });
+      IN_MEMORY_ALERTS.set(input.userId, list);
+      return true;
+    }
+    await this.init();
+    await this.db
+      .prepare(
+        `INSERT OR REPLACE INTO watchlist_alerts (id, user_id, share_class_figi, alert_type, threshold, currency, active, created_at, last_triggered_at)
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?, NULL)`,
+      )
+      .bind(
+        input.id,
+        input.userId,
+        sec.shareClassFigi,
+        input.alertType,
+        input.threshold,
+        input.currency ?? 'USD',
+        new Date().toISOString(),
+      )
+      .run();
+    return true;
+  }
+
+  async removeWatchlistAlert(alertId: string, userId: string): Promise<boolean> {
+    if (!this.db) {
+      const list = IN_MEMORY_ALERTS.get(userId) ?? [];
+      const next = list.filter((a) => a.id !== alertId);
+      const removed = next.length !== list.length;
+      IN_MEMORY_ALERTS.set(userId, next);
+      return removed;
+    }
+    await this.init();
+    const res = await this.db
+      .prepare('DELETE FROM watchlist_alerts WHERE id = ? AND user_id = ?')
+      .bind(alertId, userId)
+      .run();
+    return (res.meta?.changes ?? 0) > 0;
   }
 
   async upsertFxRates(rates: FxRate[]): Promise<number> {

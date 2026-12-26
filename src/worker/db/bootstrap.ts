@@ -115,6 +115,12 @@ const INIT_STATEMENTS: string[] = [
     thesis_status TEXT NOT NULL, report_json TEXT NOT NULL, ai_provenance_json TEXT NOT NULL,
     generated_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS watchlist_alerts (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, share_class_figi TEXT NOT NULL,
+    alert_type TEXT NOT NULL CHECK (alert_type IN ('price_above', 'price_below')),
+    threshold REAL NOT NULL, currency TEXT NOT NULL DEFAULT 'USD',
+    active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, last_triggered_at TEXT
+  )`,
   // Indexes mirroring migrations/0001–0006 exactly. The static audit test
   // (tests/unit/static-audit.test.ts) asserts every migration CREATE TABLE /
   // INDEX name also appears here, so bootstrap-created and migration-created
@@ -131,6 +137,8 @@ const INIT_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_sync_runs_started ON sync_runs(started_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_watchlist_user ON watchlist_items(user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_forensic_security ON forensic_audits(security_id, generated_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_watchlist_alerts_user ON watchlist_alerts(user_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_watchlist_alerts_security ON watchlist_alerts(share_class_figi)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_briefings_scope ON daily_briefings(scope)`,
   `CREATE INDEX IF NOT EXISTS idx_news_articles_cluster ON news_source_articles(cluster_id)`,
   `CREATE INDEX IF NOT EXISTS idx_news_clusters_updated ON news_event_clusters(last_updated_at DESC)`,
