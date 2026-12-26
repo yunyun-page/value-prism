@@ -123,6 +123,7 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
         {etfs.map((etf) => {
           const val = weights[etf.ticker] ?? 0;
           const normPct = totalRaw > 0 ? (val / totalRaw) * 100 : 0;
+          const formattedPct = normPct.toFixed(0);
           return (
             <div
               key={etf.ticker}
@@ -137,16 +138,17 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
                   {etf.ticker}
                 </span>
                 <span className="font-mono-num font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {normPct.toFixed(0)}%
+                  {formattedPct}%
                 </span>
               </div>
               <input
                 type="range"
                 min={0}
                 max={100}
-                step={5}
+                step={1}
                 value={val}
                 aria-label={t('etfs.allocationWeightLabel', { ticker: etf.ticker })}
+                aria-valuetext={t('etfs.allocationWeightValueText', { pct: formattedPct })}
                 onChange={(e) => setWeights((prev) => ({ ...prev, [etf.ticker]: Number(e.target.value) }))}
                 className="w-full accent-blue-600 cursor-pointer"
               />

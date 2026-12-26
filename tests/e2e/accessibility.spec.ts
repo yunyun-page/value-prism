@@ -217,6 +217,82 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
       expect(box!.height).toBeGreaterThanOrEqual(24);
     }
   });
+
+  test('PortfolioXRayCard sliders expose localized aria-valuetext matching normalized weights and preserve step=1 preset values', async ({ page }) => {
+    await page.goto('/etfs');
+    await expect(page.getByText('7×7 Anchor ETF Pairwise Overlap Matrix')).toBeVisible();
+
+    const tickers = ['IWVL', 'XDEV', 'EFV', 'VLUE', 'VTV', 'DFIV', 'AVDV'] as const;
+    const sliderEn = (ticker: string) => page.getByRole('slider', { name: `${ticker} allocation weight` });
+
+    // 1. Default Global Core (IWVL 60 / AVDV 40, totalRaw = 100)
+    await expect(sliderEn('IWVL')).toBeVisible();
+    for (const ticker of tickers) {
+      await expect(sliderEn(ticker)).toHaveAttribute('step', '1');
+    }
+    await expect(sliderEn('IWVL')).toHaveValue('60');
+    await expect(sliderEn('IWVL')).toHaveAttribute('aria-valuetext', '60% portfolio weight');
+    await expect(sliderEn('AVDV')).toHaveValue('40');
+    await expect(sliderEn('AVDV')).toHaveAttribute('aria-valuetext', '40% portfolio weight');
+    for (const ticker of ['XDEV', 'EFV', 'VLUE', 'VTV', 'DFIV']) {
+      await expect(sliderEn(ticker)).toHaveValue('0');
+      await expect(sliderEn(ticker)).toHaveAttribute('aria-valuetext', '0% portfolio weight');
+    }
+
+    // 2. VTV=40 (totalRaw = 140 -> IWVL 43%, AVDV 29%, VTV 29%)
+    await sliderEn('VTV').fill('40');
+    await expect(sliderEn('VTV')).toHaveValue('40');
+    await expect(sliderEn('IWVL')).toHaveAttribute('aria-valuetext', '43% portfolio weight');
+    await expect(sliderEn('AVDV')).toHaveAttribute('aria-valuetext', '29% portfolio weight');
+    await expect(sliderEn('VTV')).toHaveAttribute('aria-valuetext', '29% portfolio weight');
+
+    // 3. EFV=60 (totalRaw = 200 -> IWVL 30%, EFV 30%, AVDV 20%, VTV 20%)
+    await sliderEn('EFV').fill('60');
+    await expect(sliderEn('EFV')).toHaveValue('60');
+    await expect(sliderEn('IWVL')).toHaveAttribute('aria-valuetext', '30% portfolio weight');
+    await expect(sliderEn('EFV')).toHaveAttribute('aria-valuetext', '30% portfolio weight');
+    await expect(sliderEn('VTV')).toHaveAttribute('aria-valuetext', '20% portfolio weight');
+    await expect(sliderEn('AVDV')).toHaveAttribute('aria-valuetext', '20% portfolio weight');
+
+    // 4. Equal 7-ETF preset preserves exact 14 and 15 DOM values without snapping to multiples of 5
+    await page.getByRole('button', { name: 'Equal 7-ETF' }).click();
+    const equalExpected: Record<string, string> = {
+      IWVL: '14',
+      XDEV: '14',
+      EFV: '14',
+      VLUE: '15',
+      VTV: '15',
+      DFIV: '14',
+      AVDV: '14',
+    };
+    for (const [ticker, expected] of Object.entries(equalExpected)) {
+      await expect(sliderEn(ticker)).toHaveValue(expected);
+      await expect(sliderEn(ticker)).toHaveAttribute('aria-valuetext', `${expected}% portfolio weight`);
+    }
+
+    // 5. All-zero weights cleanly announce 0% without division by zero
+    for (const ticker of tickers) {
+      await sliderEn(ticker).fill('0');
+    }
+    for (const ticker of tickers) {
+      await expect(sliderEn(ticker)).toHaveValue('0');
+      await expect(sliderEn(ticker)).toHaveAttribute('aria-valuetext', '0% portfolio weight');
+    }
+
+    // 6. Korean locale switches labels and aria-valuetext to Korean
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    const sliderKo = (ticker: string) => page.getByRole('slider', { name: `${ticker} 편입 비중` });
+    for (const ticker of tickers) {
+      await expect(sliderKo(ticker)).toHaveValue('0');
+      await expect(sliderKo(ticker)).toHaveAttribute('aria-valuetext', '포트폴리오 비중 0%');
+    }
+
+    await page.getByRole('button', { name: 'Equal 7-ETF' }).click();
+    for (const [ticker, expected] of Object.entries(equalExpected)) {
+      await expect(sliderKo(ticker)).toHaveValue(expected);
+      await expect(sliderKo(ticker)).toHaveAttribute('aria-valuetext', `포트폴리오 비중 ${expected}%`);
+    }
+  });
 });
 
 test.describe('Dynamic sticky scroll-padding & WCAG 2.2 Focus Not Obscured', () => {
