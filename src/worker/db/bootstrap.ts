@@ -417,46 +417,90 @@ async function runEnsureDatabaseReady(db: D1Database): Promise<void> {
  * keeping initial bootstrap ultra-fast while persisting bars in D1.
  */
 export async function ensureBarsForListing(db: D1Database, listingId: string): Promise<void> {
+  await ensureBarsForListings(db, [listingId]);
+}
+
+/**
+ * Batched version of {@link ensureBarsForListing}: filters out listings already verified
+ * in this isolate, checks all remaining listings in one GROUP BY query per 50-ID chunk,
+ * seeds only listings with fewer than 100 bars, and caches verified IDs.
+ */
+export async function ensureBarsForListings(db: D1Database, listingIds: string[]): Promise<void> {
   let verified = verifiedBarListings.get(db);
-  if (verified?.has(listingId)) {
+  const unverified = Array.from(new Set(listingIds)).filter((id) => !verified?.has(id));
+  if (unverified.length === 0) {
     return;
   }
 
-  const existing = await db
-    .prepare('SELECT COUNT(*) as cnt FROM daily_bars WHERE listing_id = ?')
-    .bind(listingId)
-    .first<{ cnt: number }>();
-
-  if (existing && existing.cnt >= 100) {
-    if (!verified) {
-      verified = new Set<string>();
-      verifiedBarListings.set(db, verified);
-    }
-    verified.add(listingId);
-    return;
+  const chunks: string[][] = [];
+  for (let i = 0; i < unverified.length; i += 50) {
+    chunks.push(unverified.slice(i, i + 50));
   }
 
-  const { SEED_LISTINGS, generateDeterministicBarsForListing } = await loadSeedData();
-  const listing = SEED_LISTINGS.find((l) => l.id === listingId);
-  if (!listing) return;
-
-  const bars = generateDeterministicBarsForListing(listing, 180);
-  const stmts = bars.map((b) =>
-    db
-      .prepare(
-        `INSERT OR REPLACE INTO daily_bars (listing_id, timestamp_sec, open, high, low, close, volume)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(b.listingId, b.timestampSec, b.open, b.high, b.low, b.close, b.volume),
+  const chunkResults = await Promise.all(
+    chunks.map((chunk) => {
+      const placeholders = chunk.map(() => '?').join(',');
+      return db
+        .prepare(
+          `SELECT listing_id, COUNT(*) as cnt FROM daily_bars WHERE listing_id IN (${placeholders}) GROUP BY listing_id`,
+        )
+        .bind(...chunk)
+        .all<{ listing_id: string; cnt: number }>();
+    }),
   );
 
-  for (let i = 0; i < stmts.length; i += 60) {
-    await db.batch(stmts.slice(i, i + 60));
+  const counts = new Map<string, number>();
+  for (const { results } of chunkResults) {
+    for (const row of results) {
+      counts.set(String(row.listing_id), Number(row.cnt));
+    }
   }
 
   if (!verified) {
     verified = new Set<string>();
     verifiedBarListings.set(db, verified);
   }
-  verified.add(listingId);
+
+  const missing: string[] = [];
+  for (const id of unverified) {
+    if ((counts.get(id) ?? 0) >= 100) {
+      verified.add(id);
+    } else {
+      missing.push(id);
+    }
+  }
+
+  if (missing.length === 0) {
+    return;
+  }
+
+  const { SEED_LISTINGS, generateDeterministicBarsForListing } = await loadSeedData();
+  const seedListingById = new Map(SEED_LISTINGS.map((l) => [l.id, l]));
+  const stmts: D1PreparedStatement[] = [];
+  const seededIds: string[] = [];
+
+  for (const listingId of missing) {
+    const listing = seedListingById.get(listingId);
+    if (!listing) continue;
+    const bars = generateDeterministicBarsForListing(listing, 180);
+    for (const b of bars) {
+      stmts.push(
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO daily_bars (listing_id, timestamp_sec, open, high, low, close, volume)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(b.listingId, b.timestampSec, b.open, b.high, b.low, b.close, b.volume),
+      );
+    }
+    seededIds.push(listingId);
+  }
+
+  for (let i = 0; i < stmts.length; i += 60) {
+    await db.batch(stmts.slice(i, i + 60));
+  }
+
+  for (const id of seededIds) {
+    verified.add(id);
+  }
 }

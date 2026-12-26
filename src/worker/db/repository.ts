@@ -39,7 +39,7 @@ import type {
 } from '@/shared/types';
 import { buildPrimaryListingMap, buildPrimaryTickerMap, type ListingRef } from '../lib/listings';
 import { MAX_SCREENER_FILTER_TOKENS } from '../schemas';
-import { ensureBarsForListing, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
+import { ensureBarsForListings, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
 
@@ -449,6 +449,63 @@ export class ValuePrismRepository {
     return row ? this.mapSecurityRow(row) : null;
   }
 
+  /**
+   * Batch lookup by ShareClass FIGI or internal security ID, chunked at 50 identifiers
+   * (<= 100 bound parameters per D1 statement). Returns matched securities in caller input
+   * order while skipping missing records.
+   */
+  async getSecuritiesByIdentifiers(identifiers: string[]): Promise<Security[]> {
+    if (identifiers.length === 0) return [];
+    if (!this.db) {
+      const { SEED_SECURITIES } = await loadSeedData();
+      const byFigi = new Map(SEED_SECURITIES.map((s) => [s.shareClassFigi, s]));
+      const byId = new Map(SEED_SECURITIES.map((s) => [s.id, s]));
+      const matched: Security[] = [];
+      for (const identifier of identifiers) {
+        const sec = byFigi.get(identifier) ?? byId.get(identifier);
+        if (sec) matched.push(sec);
+      }
+      return matched;
+    }
+
+    await this.init();
+    const uniqueIdentifiers = Array.from(new Set(identifiers));
+    const chunks: string[][] = [];
+    for (let i = 0; i < uniqueIdentifiers.length; i += 50) {
+      chunks.push(uniqueIdentifiers.slice(i, i + 50));
+    }
+
+    const db = this.db;
+    const chunkResults = await Promise.all(
+      chunks.map((chunk) => {
+        const placeholders = chunk.map(() => '?').join(',');
+        return db
+          .prepare(
+            `SELECT * FROM securities WHERE share_class_figi IN (${placeholders}) OR id IN (${placeholders})`,
+          )
+          .bind(...chunk, ...chunk)
+          .all<Record<string, unknown>>();
+      }),
+    );
+
+    const byFigi = new Map<string, Security>();
+    const byId = new Map<string, Security>();
+    for (const { results } of chunkResults) {
+      for (const r of results) {
+        const sec = this.mapSecurityRow(r);
+        byFigi.set(sec.shareClassFigi, sec);
+        byId.set(sec.id, sec);
+      }
+    }
+
+    const matched: Security[] = [];
+    for (const identifier of identifiers) {
+      const sec = byFigi.get(identifier) ?? byId.get(identifier);
+      if (sec) matched.push(sec);
+    }
+    return matched;
+  }
+
   /** Batch lookup by internal security IDs, chunked to stay under SQLite bound-parameter limits. */
   async getSecuritiesByIds(securityIds: string[]): Promise<Security[]> {
     if (securityIds.length === 0) return [];
@@ -546,19 +603,27 @@ export class ValuePrismRepository {
     return results.map((r) => this.mapHoldingRow(r));
   }
 
-  async getHoldingsForEtf(etfTicker: string): Promise<EtfHoldingSnapshot[]> {
+  async getHoldingsForEtf(etfTicker: string, limit?: number): Promise<EtfHoldingSnapshot[]> {
     const normalized = etfTicker.trim().toUpperCase();
+    const boundedLimit =
+      limit !== undefined && Number.isInteger(limit) && limit > 0 ? limit : undefined;
     if (!this.db) {
       const { SEED_HOLDINGS } = await loadSeedData();
-      return SEED_HOLDINGS.filter((h) => h.etfTicker.toUpperCase() === normalized).sort(
-        (a, b) => b.weightPct - a.weightPct,
+      const sorted = SEED_HOLDINGS.filter((h) => h.etfTicker.toUpperCase() === normalized).sort(
+        (a, b) => b.weightPct - a.weightPct || a.securityId.localeCompare(b.securityId),
       );
+      return boundedLimit !== undefined ? sorted.slice(0, boundedLimit) : sorted;
     }
     await this.init();
-    const { results } = await this.db
-      .prepare('SELECT * FROM etf_holding_snapshots WHERE etf_ticker = ? ORDER BY weight_pct DESC, security_id ASC')
-      .bind(normalized)
-      .all<Record<string, unknown>>();
+    const sql =
+      boundedLimit !== undefined
+        ? 'SELECT * FROM etf_holding_snapshots WHERE etf_ticker = ? ORDER BY weight_pct DESC, security_id ASC LIMIT ?'
+        : 'SELECT * FROM etf_holding_snapshots WHERE etf_ticker = ? ORDER BY weight_pct DESC, security_id ASC';
+    const stmt =
+      boundedLimit !== undefined
+        ? this.db.prepare(sql).bind(normalized, boundedLimit)
+        : this.db.prepare(sql).bind(normalized);
+    const { results } = await stmt.all<Record<string, unknown>>();
     return results.map((r) => this.mapHoldingRow(r));
   }
 
@@ -1326,25 +1391,70 @@ export class ValuePrismRepository {
     return rows;
   }
 
-  private async loadBarsForListing(listing: ExchangeListing): Promise<DailyBar[]> {
-    if (this.db) {
-      await ensureBarsForListing(this.db, listing.id);
-      const { results } = await this.db
-        .prepare('SELECT * FROM daily_bars WHERE listing_id = ? ORDER BY timestamp_sec ASC')
-        .bind(listing.id)
-        .all<Record<string, unknown>>();
-      return results.map((r) => ({
-        listingId: String(r.listing_id),
-        timestampSec: Number(r.timestamp_sec),
-        open: Number(r.open),
-        high: Number(r.high),
-        low: Number(r.low),
-        close: Number(r.close),
-        volume: Number(r.volume),
-      }));
+  /**
+   * Batched OHLCV loader for multiple listings: verifies/seeds all unverified listings in
+   * one grouped check, then fetches daily_bars in 50-ID chunks ordered by (listing_id, timestamp_sec).
+   */
+  private async loadBarsForListings(listings: ExchangeListing[]): Promise<Map<string, DailyBar[]>> {
+    const uniqueListings = new Map<string, ExchangeListing>();
+    for (const listing of listings) {
+      if (!uniqueListings.has(listing.id)) {
+        uniqueListings.set(listing.id, listing);
+      }
     }
+    const barsByListing = new Map<string, DailyBar[]>();
+    if (uniqueListings.size === 0) return barsByListing;
+
+    if (this.db) {
+      const listingIds = Array.from(uniqueListings.keys());
+      await ensureBarsForListings(this.db, listingIds);
+
+      for (const id of listingIds) {
+        barsByListing.set(id, []);
+      }
+
+      const chunks: string[][] = [];
+      for (let i = 0; i < listingIds.length; i += 50) {
+        chunks.push(listingIds.slice(i, i + 50));
+      }
+
+      const db = this.db;
+      const chunkResults = await Promise.all(
+        chunks.map((chunk) => {
+          const placeholders = chunk.map(() => '?').join(',');
+          return db
+            .prepare(
+              `SELECT * FROM daily_bars WHERE listing_id IN (${placeholders}) ORDER BY listing_id ASC, timestamp_sec ASC`,
+            )
+            .bind(...chunk)
+            .all<Record<string, unknown>>();
+        }),
+      );
+
+      for (const { results } of chunkResults) {
+        for (const r of results) {
+          const listingId = String(r.listing_id);
+          const list = barsByListing.get(listingId) ?? [];
+          list.push({
+            listingId,
+            timestampSec: Number(r.timestamp_sec),
+            open: Number(r.open),
+            high: Number(r.high),
+            low: Number(r.low),
+            close: Number(r.close),
+            volume: Number(r.volume),
+          });
+          barsByListing.set(listingId, list);
+        }
+      }
+      return barsByListing;
+    }
+
     const { generateDeterministicBarsForListing } = await loadSeedData();
-    return generateDeterministicBarsForListing(listing, 180);
+    for (const [id, listing] of uniqueListings) {
+      barsByListing.set(id, generateDeterministicBarsForListing(listing, 180));
+    }
+    return barsByListing;
   }
 
   async getBarsAndMarkers(
@@ -1361,23 +1471,58 @@ export class ValuePrismRepository {
     range52w: Range52W;
     benchmarkSeries: { etfTicker: string; points: NormalizedReturnPoint[] } | null;
   } | null> {
-    const sec = await this.getSecurityByIdentifier(figi);
+    const normalizedBenchmarkEtf = benchmarkEtf?.trim() ? benchmarkEtf.trim().toUpperCase() : undefined;
+
+    // Wave 1: resolve target security and optional top-12 ETF benchmark holdings in parallel
+    const [sec, etfHoldings] = await Promise.all([
+      this.getSecurityByIdentifier(figi),
+      normalizedBenchmarkEtf ? this.getHoldingsForEtf(normalizedBenchmarkEtf, 12) : Promise.resolve([]),
+    ]);
     if (!sec) return null;
 
-    const [secListings, filings, news, diffs] = await Promise.all([
-      this.getListingsForSecurity(sec.id),
-      this.getFilings(sec.id),
-      this.getNewsClusters(sec.id),
-      this.getRebalancingDiffsForSecurity(sec.id),
-    ]);
+    // Wave 2: batch all needed listings alongside event metadata queries
+    const listingSecurityIds = Array.from(new Set([sec.id, ...etfHoldings.map((h) => h.securityId)]));
+    const listingsPromise = this.getListingsForSecurities(listingSecurityIds);
+    const filingsPromise = this.getFilings(sec.id);
+    const newsPromise = this.getNewsClusters(sec.id);
+    const diffsPromise = this.getRebalancingDiffsForSecurity(sec.id);
 
+    let allListings: ExchangeListing[];
+    try {
+      allListings = await listingsPromise;
+    } catch (err) {
+      await Promise.allSettled([filingsPromise, newsPromise, diffsPromise]);
+      throw err;
+    }
+
+    const secListings = allListings.filter((l) => l.securityId === sec.id);
+    const primaryBySec = buildPrimaryListingMap(allListings);
     const listing =
       (listingIdParam ? secListings.find((l) => l.id === listingIdParam) : undefined) ??
-      secListings.find((l) => l.isPrimary) ??
-      secListings[0];
-    if (!listing) return null;
+      primaryBySec.get(sec.id);
+    if (!listing) {
+      await Promise.allSettled([filingsPromise, newsPromise, diffsPromise]);
+      return null;
+    }
 
-    const allBars = await this.loadBarsForListing(listing);
+    const requiredListings = new Map<string, ExchangeListing>();
+    requiredListings.set(listing.id, listing);
+    for (const h of etfHoldings) {
+      const constituentListing = primaryBySec.get(h.securityId);
+      if (constituentListing) {
+        requiredListings.set(constituentListing.id, constituentListing);
+      }
+    }
+
+    // Wave 3 (cold: Waves 3-4): load target + constituent bars in one batch while event queries finish
+    const [barsByListing, filings, news, diffs] = await Promise.all([
+      this.loadBarsForListings(Array.from(requiredListings.values())),
+      filingsPromise,
+      newsPromise,
+      diffsPromise,
+    ]);
+
+    const allBars = barsByListing.get(listing.id) ?? [];
     const limitByRange: Record<string, number> = { '1M': 22, '3M': 65, '6M': 130, '1Y': 180 };
     const sliceLen = limitByRange[range] ?? 130;
     const bars = allBars.slice(-sliceLen);
@@ -1388,30 +1533,17 @@ export class ValuePrismRepository {
     const range52w = computeRange52W(allBars);
 
     let benchmarkSeries: { etfTicker: string; points: NormalizedReturnPoint[] } | null = null;
-    if (benchmarkEtf && benchmarkEtf.trim()) {
-      const etfTicker = benchmarkEtf.trim().toUpperCase();
-      const etfHoldings = (await this.getHoldingsForEtf(etfTicker)).slice(0, 12);
-      if (etfHoldings.length > 0) {
-        const constituentListings = await this.getListingsForSecurities(etfHoldings.map((h) => h.securityId));
-        const primaryBySec = new Map<string, ExchangeListing>();
-        for (const l of constituentListings) {
-          if (l.isPrimary || !primaryBySec.has(l.securityId)) {
-            primaryBySec.set(l.securityId, l);
-          }
-        }
-        const barsBySec = new Map<string, DailyBar[]>();
-        await Promise.all(
-          etfHoldings.map(async (h) => {
-            const p = primaryBySec.get(h.securityId);
-            if (!p) return;
-            const constituentBars = await this.loadBarsForListing(p);
-            barsBySec.set(h.securityId, constituentBars.slice(-sliceLen));
-          }),
-        );
-        const points = computeEtfBenchmarkBars(etfHoldings, barsBySec);
-        if (points.length > 0) {
-          benchmarkSeries = { etfTicker, points };
-        }
+    if (normalizedBenchmarkEtf && etfHoldings.length > 0) {
+      const barsBySec = new Map<string, DailyBar[]>();
+      for (const h of etfHoldings) {
+        const p = primaryBySec.get(h.securityId);
+        if (!p) continue;
+        const constituentBars = barsByListing.get(p.id) ?? [];
+        barsBySec.set(h.securityId, constituentBars.slice(-sliceLen));
+      }
+      const points = computeEtfBenchmarkBars(etfHoldings, barsBySec);
+      if (points.length > 0) {
+        benchmarkSeries = { etfTicker: normalizedBenchmarkEtf, points };
       }
     }
 
@@ -1494,19 +1626,45 @@ export class ValuePrismRepository {
     const limitByRange: Record<string, number> = { '1M': 22, '3M': 65, '6M': 130, '1Y': 180 };
     const sliceLen = limitByRange[range] ?? 130;
 
+    // Wave 1: resolve all requested securities in one batched query preserving input order
+    const securities = await this.getSecuritiesByIdentifiers(figis);
+    if (securities.length === 0) return [];
+
+    // Wave 2: fetch listings, holdings, and value-trap reports in parallel
+    const securityIds = Array.from(new Set(securities.map((s) => s.id)));
+    const [allListings, allHoldings, valueTrapReports] = await Promise.all([
+      this.getListingsForSecurities(securityIds),
+      this.getHoldingsForSecurities(securityIds),
+      this.getValueTrapReportsForSecurities(securityIds),
+    ]);
+
+    const primaryListingBySec = buildPrimaryListingMap(allListings);
+    const holdingsBySec = new Map<string, EtfHoldingSnapshot[]>();
+    for (const h of allHoldings) {
+      const list = holdingsBySec.get(h.securityId) ?? [];
+      list.push(h);
+      holdingsBySec.set(h.securityId, list);
+    }
+    for (const list of holdingsBySec.values()) {
+      list.sort((a, b) => b.weightPct - a.weightPct);
+    }
+
+    const primaryListings: ExchangeListing[] = [];
+    for (const security of securities) {
+      const primary = primaryListingBySec.get(security.id);
+      if (primary) primaryListings.push(primary);
+    }
+    if (primaryListings.length === 0) return [];
+
+    // Wave 3 (cold: Waves 3-4): load all primary listing bars in one batched query
+    const barsByListing = await this.loadBarsForListings(primaryListings);
+
     const items: CompareSecurityItem[] = [];
-    for (const rawFigi of figis) {
-      const security = await this.getSecurityByIdentifier(rawFigi);
-      if (!security) continue;
-      const [secListings, etfHoldings, valueTrapReport] = await Promise.all([
-        this.getListingsForSecurity(security.id),
-        this.getHoldingsForSecurity(security.id),
-        this.getValueTrapReport(security.id),
-      ]);
-      const primaryListing = secListings.find((l) => l.isPrimary) ?? secListings[0];
+    for (const security of securities) {
+      const primaryListing = primaryListingBySec.get(security.id);
       if (!primaryListing) continue;
 
-      const allBars = await this.loadBarsForListing(primaryListing);
+      const allBars = barsByListing.get(primaryListing.id) ?? [];
       const bars = allBars.slice(-sliceLen);
       const normalizedSeries = normalizeBarsToPctReturn(bars);
       const periodReturnPct =
@@ -1516,8 +1674,8 @@ export class ValuePrismRepository {
       items.push({
         security,
         primaryListing,
-        etfHoldings,
-        valueTrapReport,
+        etfHoldings: holdingsBySec.get(security.id) ?? [],
+        valueTrapReport: valueTrapReports.get(security.id) ?? null,
         normalizedSeries,
         periodReturnPct,
         rangeHigh: range52w.high,
