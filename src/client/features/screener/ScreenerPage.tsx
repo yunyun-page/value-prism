@@ -18,8 +18,7 @@ export function ScreenerPage() {
   const { watchlistFigis, toggleWatchlist } = useAuth();
   const controls = useScreenerFilters();
   const { rows, totalCount, loading, error, retry } = useScreenerResults({
-    filterValues: controls.values,
-    debouncedQ: controls.debouncedQ,
+    queryValues: controls.queryValues,
     watchlistOnly: controls.watchlistOnly,
     page: controls.page,
   });

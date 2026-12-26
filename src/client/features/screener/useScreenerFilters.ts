@@ -1,13 +1,34 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { RegionGroup, ValueStyleTag } from '@/shared/types';
 import { buildScreenerParams } from './screener.params';
 import type { ScreenerFilterValues, ScreenerPreset } from './screener.types';
 
+const FILTER_DEBOUNCE_MS = 300;
+
+interface DebouncedScreenerInputs {
+  q: string;
+  maxFwdPe: string;
+  maxPb: string;
+  minFcfYield: string;
+  minShareholderYield: string;
+}
+
+function areDebouncedInputsEqual(a: DebouncedScreenerInputs, b: DebouncedScreenerInputs): boolean {
+  return (
+    a.q === b.q &&
+    a.maxFwdPe === b.maxFwdPe &&
+    a.maxPb === b.maxPb &&
+    a.minFcfYield === b.minFcfYield &&
+    a.minShareholderYield === b.minShareholderYield
+  );
+}
+
 /**
  * All screener filter state, URL synchronization, and filter-mutating actions.
- * State initializers and effect dependency arrays are preserved verbatim from the
- * original page component so URL/debounce/page-reset behavior cannot drift.
+ * Keeps text and numeric inputs responsive as immediate draft strings while
+ * debouncing committed `queryValues` by 300ms (with immediate commits for
+ * discrete actions, presets, and reset).
  */
 export function useScreenerFilters() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -33,7 +54,10 @@ export function useScreenerFilters() {
   const urlEtfsParam = searchParams.get('etfs');
   useEffect(() => {
     if (urlEtfsParam !== null) {
-      setSelectedEtfs(urlEtfsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean));
+      const parsed = urlEtfsParam.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+      setSelectedEtfs((prev) =>
+        prev.length === parsed.length && prev.every((item, idx) => item === parsed[idx]) ? prev : parsed,
+      );
     }
   }, [urlEtfsParam]);
   const [selectedStyles, setSelectedStyles] = useState<ValueStyleTag[]>(() => {
@@ -55,32 +79,30 @@ export function useScreenerFilters() {
     searchParams.get('sortDir') === 'asc' ? 'asc' : 'desc',
   );
   const [q, setQ] = useState(() => searchParams.get('q') ?? '');
-  const [debouncedQ, setDebouncedQ] = useState(() => searchParams.get('q') ?? '');
-  const [page, setPage] = useState(0);
+
+  const [committedInputs, setCommittedInputs] = useState<DebouncedScreenerInputs>(() => ({
+    q: (searchParams.get('q') ?? '').trim(),
+    maxFwdPe: searchParams.get('maxFwdPe') ?? '',
+    maxPb: searchParams.get('maxPb') ?? '',
+    minFcfYield: searchParams.get('minFcfYield') ?? '',
+    minShareholderYield: searchParams.get('minShareholderYield') ?? '',
+  }));
 
   useEffect(() => {
-    setPage(0);
-  }, [
-    selectedCountries,
-    selectedRegions,
-    selectedSectors,
-    selectedEtfs,
-    selectedStyles,
-    minFScore,
-    minOverlap,
-    maxFwdPe,
-    maxPb,
-    minFcfYield,
-    minShareholderYield,
-    thesisStatus,
-    currency,
-    sortBy,
-    sortDir,
-    q,
-    watchlistOnly,
-  ]);
+    const nextCommitted: DebouncedScreenerInputs = {
+      q: q.trim(),
+      maxFwdPe,
+      maxPb,
+      minFcfYield,
+      minShareholderYield,
+    };
+    const timer = setTimeout(() => {
+      setCommittedInputs((prev) => (areDebouncedInputsEqual(prev, nextCommitted) ? prev : nextCommitted));
+    }, FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [q, maxFwdPe, maxPb, minFcfYield, minShareholderYield]);
 
-  const filterValues = useMemo<ScreenerFilterValues>(
+  const draftValues = useMemo<ScreenerFilterValues>(
     () => ({
       countries: selectedCountries,
       regions: selectedRegions,
@@ -119,18 +141,74 @@ export function useScreenerFilters() {
     ],
   );
 
-  // Sync only non-default filters into the URL so links like /screener?etfs=IWVL stay clean and shareable.
+  const queryValues = useMemo<ScreenerFilterValues>(
+    () => ({
+      countries: selectedCountries,
+      regions: selectedRegions,
+      sectors: selectedSectors,
+      etfs: selectedEtfs,
+      styles: selectedStyles,
+      minFScore,
+      minOverlap,
+      maxFwdPe: committedInputs.maxFwdPe,
+      maxPb: committedInputs.maxPb,
+      minFcfYield: committedInputs.minFcfYield,
+      minShareholderYield: committedInputs.minShareholderYield,
+      thesisStatus,
+      currency,
+      sortBy,
+      sortDir,
+      q: committedInputs.q,
+    }),
+    [
+      selectedCountries,
+      selectedRegions,
+      selectedSectors,
+      selectedEtfs,
+      selectedStyles,
+      minFScore,
+      minOverlap,
+      committedInputs,
+      thesisStatus,
+      currency,
+      sortBy,
+      sortDir,
+    ],
+  );
+
+  // Derive page against committed (queryValues, watchlistOnly) so page resets
+  // synchronously to 0 on the exact render a filter commits, preventing a stale
+  // offset>0 request before resetting to offset=0.
+  const [pagination, setPagination] = useState<{
+    page: number;
+    forQuery: ScreenerFilterValues;
+    forWatchlistOnly: boolean;
+  }>(() => ({ page: 0, forQuery: queryValues, forWatchlistOnly: watchlistOnly }));
+
+  const page =
+    pagination.forQuery === queryValues && pagination.forWatchlistOnly === watchlistOnly
+      ? pagination.page
+      : 0;
+
+  const setPage = useCallback(
+    (next: SetStateAction<number>) => {
+      setPagination((prev) => {
+        const currentPage =
+          prev.forQuery === queryValues && prev.forWatchlistOnly === watchlistOnly ? prev.page : 0;
+        const resolved = typeof next === 'function' ? next(currentPage) : next;
+        return { page: resolved, forQuery: queryValues, forWatchlistOnly: watchlistOnly };
+      });
+    },
+    [queryValues, watchlistOnly],
+  );
+
+  // Sync only non-default committed filters into the URL so links like /screener?etfs=IWVL stay clean and shareable.
   useEffect(() => {
-    const nextUrl = buildScreenerParams(filterValues, { omitDefaults: true });
+    const nextUrl = buildScreenerParams(queryValues, { omitDefaults: true });
     if (nextUrl.toString() !== searchParams.toString()) {
       setSearchParams(nextUrl, { replace: true });
     }
-  }, [filterValues, searchParams, setSearchParams]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(q.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [q]);
+  }, [queryValues, searchParams, setSearchParams]);
 
   const toggleItem = <T extends string>(list: T[], item: T, setter: (next: T[]) => void) => {
     setter(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -159,23 +237,48 @@ export function useScreenerFilters() {
     setMinShareholderYield('');
     setThesisStatus('');
     setQ('');
+    const cleared: DebouncedScreenerInputs = {
+      q: '',
+      maxFwdPe: '',
+      maxPb: '',
+      minFcfYield: '',
+      minShareholderYield: '',
+    };
+    setCommittedInputs((prev) => (areDebouncedInputsEqual(prev, cleared) ? prev : cleared));
     setWatchlistOnly(false);
   };
 
   const applyPreset = (preset: ScreenerPreset) => {
-    resetAll();
-    if (preset.apply.countries) setSelectedCountries(preset.apply.countries);
-    if (preset.apply.etfs) setSelectedEtfs(preset.apply.etfs);
-    if (preset.apply.minFScore !== undefined) setMinFScore(preset.apply.minFScore);
-    if (preset.apply.maxFwdPe !== undefined) setMaxFwdPe(preset.apply.maxFwdPe);
-    if (preset.apply.maxPb !== undefined) setMaxPb(preset.apply.maxPb);
-    if (preset.apply.minShareholderYield !== undefined) setMinShareholderYield(preset.apply.minShareholderYield);
-    if (preset.apply.minOverlap !== undefined) setMinOverlap(preset.apply.minOverlap);
+    const nextMaxFwdPe = preset.apply.maxFwdPe ?? '';
+    const nextMaxPb = preset.apply.maxPb ?? '';
+    const nextMinShareholderYield = preset.apply.minShareholderYield ?? '';
+    setSelectedCountries(preset.apply.countries ?? []);
+    setSelectedRegions([]);
+    setSelectedSectors([]);
+    setSelectedEtfs(preset.apply.etfs ?? []);
+    setSelectedStyles([]);
+    setMinFScore(preset.apply.minFScore ?? 0);
+    setMinOverlap(preset.apply.minOverlap ?? 0);
+    setMaxFwdPe(nextMaxFwdPe);
+    setMaxPb(nextMaxPb);
+    setMinFcfYield('');
+    setMinShareholderYield(nextMinShareholderYield);
+    setThesisStatus('');
+    setQ('');
+    const nextCommitted: DebouncedScreenerInputs = {
+      q: '',
+      maxFwdPe: nextMaxFwdPe,
+      maxPb: nextMaxPb,
+      minFcfYield: '',
+      minShareholderYield: nextMinShareholderYield,
+    };
+    setCommittedInputs((prev) => (areDebouncedInputsEqual(prev, nextCommitted) ? prev : nextCommitted));
+    setWatchlistOnly(false);
   };
 
   return {
-    values: filterValues,
-    debouncedQ,
+    values: draftValues,
+    queryValues,
     watchlistOnly,
     setWatchlistOnly,
     page,
