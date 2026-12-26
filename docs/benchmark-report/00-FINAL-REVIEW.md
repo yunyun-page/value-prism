@@ -64,8 +64,9 @@
 10. **환불·트라이얼 투명 정책**(Koyfin 30일 100%·StockAnalysis 60일 no-questions) — 유료화 시 참고치
 11. **shareable URL state**(domechn `/?etfs=IVV,VOO`·Value Prism ScreenerCompareBar `/compare?figis=` 이미 존재 확장) — ETF pair 공유
 12. **WCAG 2.1 AA 차트 a11y plugin**(lightweight-charts Accessibility plugin semantic markup keyboard screen-reader) — S2-05 해결
+13. **blind-before-see anti-herding UX**(Estimize blind consensus beat control 80%·contribution intent 3x·herding 문서화) — AI 브리핑/crowd consensus UI에 적용 후보
 
-### 3.2 절대 피해야 할 안티패턴 10 (G4+G1 실측)
+### 3.2 절대 피해야 할 안티패턴 14 (G4+G1 실측)
 1. 수수료 무료화 파괴 대응 실패 단일 수수료 모델(Motif) — 무료 베이스 유지
 2. 용어 브랜딩 업계 확산 실패(Motif "motif") — "Prism" 사용자 언어 검증
 3. ESG·IPO 분산(Motif Impact/Blue) — allowlist 스코프 엄수
@@ -75,7 +76,11 @@
 7. infra layer 수익화 불가(OpenBB 데이터 매각 거부) — 데이터 재판매 외 수익 경로
 8. crowdsource 단독 생태계 불가(Estimize 합병) — UGC 도입 시 생태계 전제
 9. 참여 hard-gate 급감(Estimize shaming algorithm drop-off) — 게이트 완화 병행
-10. opaque enterprise pricing+trial gate(Sentieo $500/mo·laborious access) — 개인 시장 상실
+10. opaque enterprise pricing+trial gate(Sentieo $500/mo·laborious access·finger-in-the-air pricing) — 개인 시장 상실(Koyfin wedge 6-25x 가격 갭)
+11. **be-the-everything platform**(OpenBB Kenreich 자인 "We tried to be the everything when most companies were looking for just one workflow solution") — one workflow 집중
+12. **스타/커뮤니티 규모를 상업 검증으로 오인**(OpenBB 72-77k stars≠revenue·Motif 350k customers≠paying) — workflow당 willingness-to-pay 측정
+13. **free artifact deprecate**(OpenBB v4 state 제거·scraped-data 미이관 #6434 커뮤니티 revolt) — OG artifact 생존+port 원칙
+14. **VC home-run 자금 대 lifestyle revenue**(Motif $126M vs $3.6M/yr·$18M discretionary) — burn 정합
 
 ---
 
@@ -230,7 +235,7 @@
 - https://tradingview.github.io/lightweight-charts/ (docs 5.4·plugins 19·LayoutOptions attributionLogo default true) · raw.githubusercontent.com lightweight-charts LICENSE/NOTICE/README · github.com/tradingview/lightweight-charts/issues reactions sort ( #50 160·#621 20·#699 13·#1875 9·#1437 )
 - https://actualbudget.org/docs/getting-started/sync · /docs/faq · /docs/install/ · github.com/actualbudget/actual (MIT LICENSE.txt·DESIGN.md·packages/crdt) · samw.dev/2024/07/01/actual-for-ynab.html
 - GitHub 저장소 실측: github.com/openbq-org/OpenBB(77.0k·Apache-2.0·README) · github.com/TauricResearch/TradingAgents(127.4k·Apache-2.0) · github.com/ZhuLinsen/daily_stock_analysis(78.8k·MIT·README) · github.com/dgunning/edgartools(3.0k·MIT·README) · github.com/QuantConnect/Lean(23.2k·Apache-2.0 badge) · github.com/domechn/etf-overlap(README) · github.com/actualbudget/actual
-- 실패 사례: riabiz.com/a/2020/4/22/… · wealthmanagement.com/financial-technology/motif-thematic-brokerage-platform-to-close · investmentnews.com/fintech/motif-investing-closes/191780 · institutionalinvestor.com Motif ×2 · accessipos.com/motif-investing-what-happened · wealthtechtoday.com/2020/05/01/waiting-for-the-other-shoe… · f2strategy.com/insight/motifs-shutdown-seen-as-tip-of-the-iceberg · bizjournals Motif · etf.com Motif · extractalpha.com/2021/05/11/estimize-merger · blog.estimize.com/post/133094378977 · ibkrcampus.com/campus/ibkr-quant-news/estimize-part-one-the-wisdom-of-crowdsourcing · estimize.com/about · wrds-www.wharton.upenn.edu Estimize · openbb.co/blog/sunsetting-openbb-terminal-why-how-and-what-now · github.com/openbq-org/OpenBB/issues/6434 · reddit.com/r/openBB/comments/1elj3xh · x.com/didier_lopes/status/2092274517498347648 · x.com/openbb_finance/status/2092275555408269796 · didierlopes.com/blog/openbb-is-shutting-down-and-going-open-source · rebellionresearch.com/openbb-winds-down-as-a-company… · llmquant.substack.com/p/72000-stars-no-sustainable-business · ossfunded.org/news/openbb-winds-down… · consultance.ai/blog/bloomberg-terminal-alternative-open-source-2026 · newsaitalk.com/openbb-ai-finance-terminal · docs.openbb.co/odp/python/migration-from-v4
+- 실패 사례: riabiz.com/a/2020/4/22/… · riabiz.com/a/2013/3/11/a-microsoft-alum-stomps-into-the-ria-business… · riabiz.com/a/2020/5/7/to-leapfrog-ahead-in-direct-indexing-schwab-to-buy-motif-technology… · riaintel.com/article/b1l7y2mms7l2sz/motif-a-portfolio-management-fintech-firm-suddenly-closes · riaintel.com/article/b1l903r13k14s2/the-market-collapse-didnt-kill-motif… · wealthmanagement.com/financial-technology/motif-thematic-brokerage-platform-to-close · investmentnews.com/fintech/motif-investing-closes/191780 · accessipos.com/motif-investing-what-happened · wealthtechtoday.com/2020/05/01/waiting-for-the-other-shoe… · f2strategy.com/insight/motifs-shutdown-seen-as-tip-of-the-iceberg · bizjournals Motif · etf.com Motif · extractalpha.com/2021/05/11/estimize-merger · extractalpha.com/estimize · blog.estimize.com/post/133094378977 · blog.estimize.com/post/127580050602 · blog.estimize.com/post/114080286787 · blog.estimize.com/post/190499293342 · ibkrcampus.com/campus/ibkr-quant-news/estimize-part-one-the-wisdom-of-crowdsourcing · ibkrcampus Part Two give-to-get · ibkrcampus Part Three AI · estimize.com/about · wrds-www.wharton.upenn.edu Estimize · interactivebrokers.com/campus series · openbb.co/blog/openbb-belongs-to-everyone · openbb.co/blog/sunsetting-openbb-terminal-why-how-and-what-now · openbq.org · finos/community#445 · github.com/openbq-org/OpenBB/issues/6434 · reddit.com/r/openBB/comments/1elj3xh(본문 403 미확인) · x.com/didier_lopes/status/2092274517498347648 · x.com/openbb_finance/status/2092275555408269796 · didierlopes.com/blog/openbb-is-shutting-down-and-going-open-source · rebellionresearch.com/openbb-winds-down-as-a-company… · llmquant.substack.com/p/72000-stars-no-sustainable-business(본문 paywall 일부) · ossfunded.org/news/openbb-winds-down… · consultance.ai/blog/bloomberg-terminal-alternative-open-source-2026 · newsaitalk.com/openbb-ai-finance-terminal · docs.openbb.co/odp/python/migration-from-v4
 - 제3자 실측(websearch 결과, Firecrawl 한도 전 확보): dombey.capital Koyfin vs StockAnalysis/SWS · novnyx.com · saaspicks.org · nooktool.com · stockresearchhub.com · bestaistocktools.com · insigtrade.com · investopedia.com best-stock-screeners · valuemarkers.com · finrep.ai · datasmartinvest.com · farsideresearch.com · fedlaws.org · edgrapi.com · younesa.com · geminiq.com · aistockpickerapp.com · walletinvestor.com · dollarscout.net · techrivaro.com · financialtalkshow.com
 
 ### 프로젝트 내 1차 소스(코드베이스)

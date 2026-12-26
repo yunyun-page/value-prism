@@ -87,7 +87,7 @@
 | Motif Investing | 2020-04 폐쇄(RIABiz·InvestmentNews·wealthmanagement.com 실측) | $126M VC 대비 $18M discretionary 자산(Form ADV 277051); Robinhood/Schwab 수수료 무료화로 차별화 소멸; "motif" 용어 자체 확산 실패; ESG(Motif Impact)·IPO 플랫폼 분산 |
 | OpenBB(사) | 2026-08-25 청산(공식 X·blog·rebellionresearch 실측) | PMF 실패("didn't find PMF to make it a sustainable business"); 데이터 매각 거부→infrastructure lay어 최저 수익층; 72k stars→수익 無; v4 단절(이슈 #6434·Reddit "OG terminal" 반발)로 커뮤니티 이탈; OpenBQ 비영리 Apache-2.0 이관 |
 | Estimize | 2021 ExtractAlpha 합병(extractalpha.com 실측) | crowdsourced estimates 단독 생태계 유지 실패; reciprocity(기여↔무료조회) 모델 유지 난항; "shaming algorithm"으로 참여자 급감 후 잔류자 선별 |
-| Sentieo | AlphaSense 인수(가격 미확인) | $500/mo 시작 opaque 기업 가격·arduous onboarding(Koyfin compare page 실측)로 개인 시장 상실 |
+| Sentieo | 폐쇄·인수 **미확인**(sentieo.com dead, fetched sources acquirer 미기재) | $500/mo 시작 opaque 기업 가격·arduous onboarding(Koyfin compare page 실측)로 개인 시장 상실 |
 | Atom Finance | 폐쇄 정황(atom.finance→go.atom.finance 404 실측) | $6.99 단일 플랜 데이터 제한·확장 불가(Koyfin compare page 실측) — 폐쇄 확정 1차 소스 미확보로 `미확인` |
 
 **선정 (핵심 4)**: Motif Investing, OpenBB(전사 청산+커뮤니티 이탈), Estimize, Sentieo

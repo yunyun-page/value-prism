@@ -8,9 +8,11 @@
 
 ### 1-1 사실 관계(1차 출처)
 - 2020-04-17/18 폐쇄 발표, 계정 Folio Financial로 이전 마감 2020-05-20(`riabiz.com/a/2020/4/22/...`, `wealthmanagement.com/financial-technology/motif-thematic-brokerage-platform-to-close`)
-- Form ADV(277051) 2020-03: client assets 약 **$869M** 표기, **discretionary $18.2M**, 개인투자자 184 clients(`investmentnews.com/fintech/motif-investing-closes/191780`, `f2strategy.com`); banks $586.3M, Goldman ETF models $264M(`f2strategy.com/insight/motifs-shutdown-seen-as-tip-of-the-iceberg`)
-- VC 누적 **$126M+**(crunchbase via wealthtechtoday) 대비 discretionary 자산 $18M → "at 50 bps that's only $90K revenue"(`wealthtechtoday.com/2020/05/01/waiting-for-the-other-shoe-to-drop-after-motif-closes-which-roboadvisors-will-survive`)
+- Form ADV(277051) 2020-03: client assets 약 **$869M** 표기, **discretionary $18.2M**, 개인투자자 184 clients(`investmentnews.com/fintech/motif-investing-closes/191780`, `f2strategy.com`); banks $586M, HNW $18M, models/indexes $264M(`riabiz.com/a/2020/4/22/...`)
+- VC 누적 **$126M**(Crunchbase $126.5M) 대비 discretionary $18M → "at 50 bps that's only $90K revenue"; advisor Brian Murphy: lifestyle business 가능 revenue 약 **$3.6M/yr** "institutional investors are in this for the home run 10x"(`riabiz.com/a/2020/4/22/...`)
+- 타임라인 실측: 2012 retail launch motifs $9.95(20-30 stocks); 2013-03 $26M VC(Krawcheck·Levitt advisor); 2014-05 Goldman·JPM $35M 일부; 2015-01 Series E $40M pre-money **$396M**(PitchBook via RIA Intel), Renren $40M 최대주주; 2016 Motif BLUE robo 구독; ~2019-04 Goldman Sachs AM와 thematic ETF 5종 발표 후 1년여 만 폐쇄; **2020-05-07 Schwab Motif technology/IP 매입+Walia 외 개발자 50명 대부분 채용**(`riabiz.com/a/2020/5/7/to-leapfrog...`); **2020-05-14/15 Goldman Folio 매입**; **2020-12-04 Interactive Brokers Folio retail 매입: 70,000 accounts ~$3B(account당 ~$43,000)**(`accessipos.com/motif-investing-what-happened`)
 - 6차 펀딩 2015-01 마감, 추가 자금 없음(`accessipos.com/motif-investing-what-happened`)
+- 수수료 실측: custom portfolio 실시간 거래 **$19.95/trade**("as high as $19.95 per trade — a dramatic price considering it's now free" RIA Intel follow-up); motif trading fees zero화 안 함(`accessipos`)
 
 ### 1-2~1-6 원인 6축 압축
 1. **기능**: commission-free 대응 실패 — Motif 수수료 0화 안 함, Robinhood/Schwab 수수료 무료화로 차별화 소멸(`wealthmanagement.com` David Goldstone 인용 "adoption of commission-free trading... taken away the competitive advantage"; `accessipos` "Motif Investing never lowered its motif trading fees to zero")
@@ -26,9 +28,10 @@
 
 ### 2-1 사실 관계
 - 2026-08-25 Didier Lopes X 공식: "After almost six years, we are winding down OpenBB... **We didn't find PMF to make it a sustainable business.** But the vision is inevitable... open-sourcing the entire OpenBB product suite under a permissive license"(x.com/didier_lopes/status/2092274517498347648)
-- 릴리스 전체 오픈소스: Workspace·Copilot·Excel Add-in·Open Data Platform(`x.com/openbb_finance/status/2092275555408269796`); OSS Capital 지원(`ossfunded.org/news/openbb-winds-down...`); OpenBQ 비영리(BrightQuery 자금) 스튜어드십, **라이선스 AGPL-3.0-only → Apache-2.0 전환 ODP 2.0.0 2026-09-30**(consultance.ai/blog/bloomberg-terminal-alternative-open-source-2026); ODP 5.0.0 PyPI 2026-09-29(newsaitalk)
-- stars 72,000+ → 수익無: "72,000 Stars, No Sustainable Business" LLMQuant substack 2026-08-26; rebellionresearch: commercialization 실패, "five stages of grief" Andrew Kenreich; **데이터 매각 거부** "selling data could have produced attractive margins, but would have effectively turned OpenBB into another data vendor... pursued financial infrastructure—a much more difficult business to monetize"
-- **v4 단절**: sunsetting terminal blog 2024-03-14(openbb.co/blog/sunsetting-openbb-terminal-why-how-and-what-now): Platform CLI "less out-of-the-box data", "no state ('load AAPL' no longer exists)", toolkits deprecated; GitHub issue #6434 (2024-05-19): v3 SDK features missing forex etc., maintainer "scraped data v3 functionality - no plans to migrate", user "valuable features too valuable to lose... unwilling to adopt"; **v4.2.0 legacy code removal 2024-05-15**(github releases) LegacyTerminal 아카이브; Reddit r/openBB "Give me back my OG terminal"(2024-08-06): "horribly deluded by how unfriendly and messed up the whole thing has become... nothing to do with the one I was used to"
+- 릴리스 전체 오픈소스: Workspace·Copilot·Excel Add-in·Open Data Platform(`x.com/openbb_finance/status/2092275555408269796`); OSS Capital 지원(`ossfunded.org/news/openbb-winds-down...`); OpenBQ 비영리(BrightQuery 자금) 스튜어드십 **2026-11-05 BrightQuery stewardship takeover 공식**(openbq.org), **라이선스 AGPL-3.0-only → Apache-2.0 전환 ODP 2.0.0 2026-09-30**(consultance.ai/blog/bloomberg-terminal-alternative-open-source-2026); ODP 5.0.0 PyPI 2026-09-29(newsaitalk); **Workspace codebase FINOS(Linux Foundation) labs 제안 finos/community#445**; OpenBQ led by Jose Plehn(BrightQuery) hired 1/3 of OpenBB team(openbb.co/blog/openbb-belongs-to-everyone edit 2026-10-01)
+- 자금 실측: **close to $10M from OSS Capital, Naval Ravikant, Ram Shriram, Elad Gil**(didierlopes.com·openbq.org); OpenBQ stats: Discord 16,000+·GitHub stars 72,000+·PyPI downloads 2,100,000+·Workspace users 170,000+(openbq.org)
+- stars 72,000+ → 수익無: "72,000 Stars, No Sustainable Business" LLMQuant substack 2026-08-26; rebellionresearch: commercialization 실패, "five stages of grief" Head of Product Engineering Andrew Kenreich; **"be the everything" 자인** "We tried to be the everything when most companies were looking for just one workflow solution... technically sophisticated platform can struggle commercially if customers are looking for a narrowly defined solution"(rebellionresearch.com 인용); **데이터 매각 거부** "Monetizing data would have made us a data vendor. The margins would have been higher, but the incentive would have shifted... Selling an infrastructure platform is incredibly challenging... And so we died on that hill"(openbb.co/blog/openbb-belongs-to-everyone); short-term monetization 미우선 자인 "short-term monetization was not something I was prioritizing... Ultimately, I wanted us to stand for something"(동 블로그)
+- **v4 단절**: sunsetting terminal blog 2024-03-14(openbb.co/blog/sunsetting-openbb-terminal-why-how-and-what-now): Platform CLI "less out-of-the-box data", "no state ('load AAPL' no longer exists)", toolkits deprecated; GitHub issue #6434 (2024-05-19): v3 SDK features missing forex etc., maintainer piiq(CTO Theodore Aptekarev) "If v3 functionality relied on scraped data — there are no plans to migrate it to v4... Stocktwits closed API registrations, Reddit now has more complex API pricing, Finbrain does not have a free tier... We didn't plan porting that code because of this", user lefig "valuable features too valuable to lose... unwilling to adopt"; **v4.2.0 legacy code removal 2024-05-15**(github releases) LegacyTerminal 아카이브; Reddit r/openBB "Give me back my OG terminal"(2024-08-06): "horribly deluded by how unfriendly and messed up the whole thing has become... nothing to do with the one I was used to" — **Reddit 본문 fetch 403으로 인용문은 websearch snippet 의존, 미확인 플래그 유지**(G4 subagent)
 - Libre Terminal fork: "Since the original OpenBB platform was retired... built Libre Terminal on top of OpenBB Platform V5" Reddit 2026-11-23 founder blessing
 
 ### 2-2~2-6 Value Prism 적용
@@ -44,13 +47,14 @@
 ## 3. Estimize (크라우드소스드 earnings estimates, 2021 ExtractAlpha 합병)
 
 ### 3-1 사실 관계
-- 2011 런칭, crowdsourced estimates; 2021-05-11 ExtractAlpha+Estimize merger 발표(`extractalpha.com/2021/05/11/estimize-merger`): Leigh Drogen advisory 전환, Vinesh Jha CEO
-- contributor 111,615명→현재 130,000+(`extractalpha merger post`, estimize.com/about "over 130,000 analysts... 3,000 stocks and 85 economic indicators each quarter"); consensus sell-side 대비 **70% higher accuracy claim / 15% average**(wrds-www.wharton.upenn.edu vendor page, estimize about)
-- reciprocity 모델: "Contributors receive free access to view our data in return for honest, pseudonymous contributions... ML checks and human review"(`estimize.com/about` LSE directory)
-- **blind experiment 2015-10**: 모든 커뮤니티 blind 전환 후 "data set will grow upwards of 150% size QoQ, contributing members +100% QoQ"(blog.estimize.com/post/133094378977) — 참여 유도 실험
-- **shaming algorithm**: "It doesn't stop anyone from putting in a safe estimate... Take a bolder view? discourages lazy... when we put it in a lot of contributors dropped off. But that was a good thing"(ibkrcampus.com/campus/ibkr-quant-news/estimize-part-one-the-wisdom-of-crowdsourcing)
-- gamification incentives 필요: "With non-professionals, we had to build a new community within the platform, starting from the ground up... incentives and gamification"(ibkrcampus)
-- 2024 partnership retail brokerage clients(LSE directory); dataset WRDS distribution back to 2010
+- 2011 런칭("academic experiment in crowdsourcing" vs Thomson Reuters IBES sell-side consensus blog.estimize.com/post/133094378977); early 2021 ExtractAlpha merger(Vinesh Jha CEO both·Leigh Drogen advisory 전환 extractalpha.com, ibkrcampus Part One "in 2021, ExtractAlpha acquired the firm")
+- contributor 실측: Dec 2019 blog "about to cross 100,000 contributors... Members of the 50 largest investment firms in the US are either contributors to, or clients of"; full history **~120,000 contributors, active per quarter 3,000~5,000**(ibkrcampus Part Two); ExtractAlpha marketing "over 120,000 contributors across the globe"(extractalpha.com/estimize) — parent brief의 111,615→130,000 쌍은 **미확인**(merger post snippet 111,615는 websearch snippet 의존, fetched sources 상이)
+- accuracy 실측: Select Consensus "closer to reported company results roughly 70% of the time"(ibkrcampus Part Two)·ExtractAlpha "70%+ More Accurate from over 120,000 contributors"·legacy blog "beat Wall Street 75% of the time over last 3.5 years"(blog.estimize.com/post/127580050602)·blind beat control **80% of the time**(post/133094378977)·WRDS vendor "70% higher accuracy sell side datasets·15% average"(wrds-www.wharton.upenn.edu)
+- blind experiment 수치 실측: Q2 2015 blind consensus more accurate 18 of 21 companies·Q3 143 of 238(60%)·contribution rates blind 8.5% vs 2.4%(visiting non-registered)·41.4% vs 15.7%(registered)·Apple Q2 >600 estimates consensus $1.86 vs actual a penny off Street $1.80·blind viewer contribution intent **almost 3x control**(post/127580050602·post/133094378977); 2015-10 전면 blind 전환 후 Q4 "dataset grow upwards of 150% size QoQ·contributing members over 100% QoQ"(post/133094378977)
+- reciprocity give-to-get: "You don't get to see what the rest of the crowd thinks about a company until you give your own estimate"(ibkrcampus Part Two) **단 IBKR clients exempt "Anyone on the platform can see our estimates without giving their own"** — two-tier 구조
+- **shaming algorithm**: "It doesn't stop anyone from putting in a safe estimate... Take a bolder view? discourages lazy... when we put it in a lot of contributors dropped off. But that was a good thing"(ibkrcampus Part One)
+- herding documented: "analysts on Estimize do often cluster... biasing consensus towards influential users... cascades originating with influential analysts could reduce overall accuracy"(blog post/127580050602; Da & Huang)
+- monetization: "premium content we offer by subscription"(ibkrcampus Part Two)·ExtractAlpha clients "top hedge funds and asset management firms together manage more than $10.9 trillion"(extractalpha.com); Leigh Drogen 현재 StarKiller Capital CEO(extractalpha.com); IBKR "Estimize's most significant partner"; WRDS distribution back to 2010
 
 ### 3-2~3-6 Value Prism 적용
 1. **크라우드소스 단독 생태계 불가**: 합병 후 데이터셋 사업으로만 존속(WRDS·ExtractAlpha) — Value Prism UGC(커뮤니티 narratives) 도입 시 수익화·생태계 전제 필요
@@ -61,11 +65,11 @@
 
 ---
 
-## 4. Sentieo (기업 가격·온보딩 장벽, AlphaSense 인수)
+## 4. Sentieo (기업 가격·온보딩 장벽)
 
 ### 4-1 사실 관계
 - Koyfin compare page 실측: Sentieo **starting $500/mo**, "we've also seen people quoted $1000/mo"; "Getting access to Sentieo is a laborious process and only once you have submitted a free trial request will they get in touch"; "eye-watering price tag and an arduous onboarding process"; features matched: Security overview·Advanced charting·Market movers·Earnings history·Consensus Wall St estimates·Financial statements·Custom dashboards·Watchlists·Financial analysis templates·Stock screening·News from web·Company tweets·Filings·Transcripts·Document search(`koyfin.com/compare/sentieo-alternative/`)
-- AlphaSense 인수(가격 미확인 `미확인`); 독립 개인 시장 상실
+- **AlphaSense 인수: 미확인** — sentieo.com dead(Transport error), fetched sources에 acquirer/date 기재 없음 → 인수 주장 보류, 기업 가격·온보딩 장벽만 확정 사실로 사용
 - Value Prism 직접 경쟁 포지션: Sentieo가 개인 접근 불가였던 Document search·transcripts를 Koyfin Plus $39로 대체 — Value Prism 무료 공시·뉴스 클러스터는 Sentieo급 기능을 $0로 제공하는 차별화 근거
 
 ### 4-2~4-6 적용
@@ -87,3 +91,15 @@
 8. crowdsource 단독 생태계 불가(Estimize 합병) — UGC 도입 시 생태계 전제
 9. 참여 hard-gate 급감 리스크(Estimize shaming) — 게이트 설계 완화 옵션 병행
 10. opaque enterprise pricing+gate trial(Sentieo) — 개인 시장 상실
+
+## G4 교차 합성 (Value Prism rule 도출)
+
+| 패턴 | Motif | OpenBB | Estimize | Sentieo | Value Prism rule |
+|---|---|---|---|---|---|
+| 자금 vs 수익 형태 | $126M VC vs $18M discretionary/$3.6M rev | ~$10M OSS-backed 데이터 매각 거부 | dataset로 흡수 founder crypto펀드 exit | enterprise sales $500/mo 지탱 | burn을 compliance-light 무료 인프라에 정합, VC home-run 프레임 금지 |
+| 용어 | "motif" 업계 미확산 | OpenBB 브랜드 생존, Terminal v4 artifact 충성 파괴 | tagline 생존 | category commoditized | category 단어 사용·OG artifact 버전 간 생존 |
+| 커뮤니티 | 350k customers≠paying | 72-77k stars≠수익 v4 deprecation revolt | 100k→120k contributors give-to-get+shaming active 3-5k/quarter | enterprise only | workflow당 willingness-to-pay 측정·free artifact deprecate 금지 |
+| 가격 | $9.95 motif/$19.95 실시간 in zero-commission era | Workspace Lite self-serve 너무 늦음 | free data for estimates·institution premium subscription | $500-1000/mo opaque→Koyfin wedge | free core 영구·published tiers·per-action fee 금지 |
+| 독립성 | n/a | n/a | blind-before-see beat control 80% herding 문서화 | n/a | AI briefing blind/give-to-get UX·track-record weighted Select Consensus |
+| exit | split-sale salvage(Folio assets/Schwab IP) | permissive OSS+foundation stewardship(best practice) | merger into data vendor | acquired(미확인) | Apache-2.0 stewardship pre-commit·FINOS-style foundation·asset/IP split-sale optionality |
+
