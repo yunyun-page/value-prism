@@ -4,6 +4,25 @@ import type { SyncHealthReport } from '@/shared/types';
 
 export const AUTO_REFRESH_MS = 60_000;
 export const TICK_MS = 30_000;
+export const SYNC_AUTO_REFRESH_PAUSED_KEY = 'value-prism-sync-auto-refresh-paused';
+
+export function readPausedPreference(storage?: Pick<Storage, 'getItem'> | null): boolean {
+  try {
+    const target = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
+    return target?.getItem(SYNC_AUTO_REFRESH_PAUSED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function writePausedPreference(paused: boolean, storage?: Pick<Storage, 'setItem'> | null): void {
+  try {
+    const target = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
+    target?.setItem(SYNC_AUTO_REFRESH_PAUSED_KEY, String(paused));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface VisibilityDocument {
   readonly visibilityState: DocumentVisibilityState;
@@ -25,6 +44,7 @@ export interface SyncHealthControllerOptions {
   now?: () => number;
   autoRefreshMs?: number;
   tickMs?: number;
+  initialPaused?: boolean;
   callbacks: SyncHealthStateCallbacks;
 }
 
@@ -32,6 +52,7 @@ export interface SyncHealthController {
   load: () => Promise<void>;
   start: () => void;
   stop: () => void;
+  setPaused: (paused: boolean) => void;
 }
 
 export function isDocumentVisible(doc?: Pick<VisibilityDocument, 'visibilityState'>): boolean {
@@ -43,9 +64,9 @@ function isAbortError(err: unknown): boolean {
 }
 
 /**
- * Visibility-aware polling and AbortController state machine for /api/sync/health.
- * Extracted as a pure controller so unit tests can drive fake timers and visibility
- * transitions deterministically under Vitest's node environment.
+ * Visibility-aware polling, pause/resume control, and AbortController state machine
+ * for /api/sync/health. Extracted as a pure controller so unit tests can drive fake
+ * timers and visibility transitions deterministically under Vitest's node environment.
  */
 export function createSyncHealthController(options: SyncHealthControllerOptions): SyncHealthController {
   const {
@@ -54,6 +75,7 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
     now = () => Date.now(),
     autoRefreshMs = AUTO_REFRESH_MS,
     tickMs = TICK_MS,
+    initialPaused = false,
     callbacks,
   } = options;
 
@@ -61,6 +83,7 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
   let lastFetchedAt: number | null = null;
   let refreshTimer: ReturnType<typeof setInterval> | null = null;
   let tickTimer: ReturnType<typeof setInterval> | null = null;
+  let paused = initialPaused;
 
   const stopTimers = () => {
     if (refreshTimer !== null) {
@@ -81,9 +104,11 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
     try {
       const report = await fetcher(controller.signal);
       if (activeController !== controller || controller.signal.aborted) return;
-      lastFetchedAt = now();
+      const fetchedAt = now();
+      lastFetchedAt = fetchedAt;
       callbacks.onData(report);
       callbacks.onError(null);
+      callbacks.onNowTick(fetchedAt);
     } catch (err) {
       if (activeController !== controller || controller.signal.aborted || isAbortError(err)) return;
       callbacks.onError(err instanceof Error ? err.message : 'Failed to load sync health.');
@@ -98,6 +123,7 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
 
   const startTimers = () => {
     stopTimers();
+    if (paused) return;
     refreshTimer = setInterval(() => {
       void load();
     }, autoRefreshMs);
@@ -111,6 +137,7 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
       stopTimers();
       return;
     }
+    if (paused) return;
     const currentTime = now();
     callbacks.onNowTick(currentTime);
     startTimers();
@@ -119,11 +146,26 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
     }
   };
 
+  const setPaused = (nextPaused: boolean) => {
+    paused = nextPaused;
+    if (paused) {
+      stopTimers();
+      return;
+    }
+    if (isDocumentVisible(doc)) {
+      callbacks.onNowTick(now());
+      startTimers();
+      void load();
+    }
+  };
+
   const start = () => {
     doc?.addEventListener('visibilitychange', handleVisibilityChange);
     if (isDocumentVisible(doc)) {
       void load();
-      startTimers();
+      if (!paused) {
+        startTimers();
+      }
     }
   };
 
@@ -134,13 +176,13 @@ export function createSyncHealthController(options: SyncHealthControllerOptions)
     activeController = null;
   };
 
-  return { load, start, stop };
+  return { load, start, stop, setPaused };
 }
 
 /**
  * Sync health loading state machine: AbortController-backed fetches,
- * visibility-gated 60s auto-refresh and 30s relative-time tick, and
- * immediate stale refresh on tab return.
+ * visibility-gated 60s auto-refresh and 30s relative-time tick,
+ * immediate stale refresh on tab return, and user pause/resume control.
  */
 export function useSyncHealth() {
   const [data, setData] = useState<SyncHealthReport | null>(null);
@@ -148,11 +190,14 @@ export function useSyncHealth() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [paused, setPaused] = useState<boolean>(() => readPausedPreference());
+  const initialPausedRef = useRef(paused);
   const controllerRef = useRef<SyncHealthController | null>(null);
 
   useEffect(() => {
     const controller = createSyncHealthController({
       doc: typeof document !== 'undefined' ? document : undefined,
+      initialPaused: initialPausedRef.current,
       callbacks: {
         onData: setData,
         onError: setError,
@@ -175,5 +220,14 @@ export function useSyncHealth() {
     await controllerRef.current?.load();
   }, []);
 
-  return { data, loading, refreshing, error, nowTick, load };
+  const togglePaused = useCallback(() => {
+    setPaused((prev) => {
+      const next = !prev;
+      writePausedPreference(next);
+      controllerRef.current?.setPaused(next);
+      return next;
+    });
+  }, []);
+
+  return { data, loading, refreshing, error, nowTick, paused, togglePaused, load };
 }

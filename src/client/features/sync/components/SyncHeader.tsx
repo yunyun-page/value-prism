@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { Pause, Play, RefreshCw } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import type { SyncHealthReport } from '@/shared/types';
 import { formatAbsolute, formatRelative, overallStatusMeta } from '../syncStatus';
@@ -7,10 +7,12 @@ interface SyncHeaderProps {
   data: SyncHealthReport;
   refreshing: boolean;
   nowTick: number;
+  paused: boolean;
   onRefresh: () => void;
+  onTogglePause: () => void;
 }
 
-export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderProps) {
+export function SyncHeader({ data, refreshing, nowTick, paused, onRefresh, onTogglePause }: SyncHeaderProps) {
   const { locale, t } = useI18n();
   const overall = overallStatusMeta(data.overallStatus);
   const OverallIcon = overall.icon;
@@ -41,6 +43,18 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={onTogglePause}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-surface-subtle)] text-xs font-semibold cursor-pointer transition-colors"
+          >
+            {paused ? (
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{paused ? t('sync.resumeAutoRefresh') : t('sync.pauseAutoRefresh')}</span>
+          </button>
+          <button
+            type="button"
             onClick={onRefresh}
             disabled={refreshing}
             className="vp-btn-primary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
@@ -66,6 +80,9 @@ export function SyncHeader({ data, refreshing, nowTick, onRefresh }: SyncHeaderP
         </span>
         <span className="font-semibold" style={{ color: 'var(--positive-ink)' }}>
           {t('sync.executor')}
+        </span>
+        <span className="font-mono-num" style={{ color: 'var(--ink-muted)' }}>
+          {paused ? t('sync.autoRefreshPaused') : t('sync.autoRefreshActive')}
         </span>
         <span className="font-mono-num" style={{ color: 'var(--ink-muted)' }}>
           D1: {data.storage.database} · KV: {data.storage.cache} · env: {data.environment}

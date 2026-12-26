@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useI18n } from '@/client/lib/i18n';
 import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
+import { StatusAnnouncer } from '@/client/components/ui/StatusAnnouncer';
 import { useSyncHealth } from './useSyncHealth';
 import { SyncHeader } from './components/SyncHeader';
 import { SyncQuotaPanel } from './components/SyncQuotaPanel';
@@ -13,7 +15,21 @@ import { SyncSummaryCards } from './components/SyncSummaryCards';
  */
 export function SyncStatusPage() {
   const { t } = useI18n();
-  const { data, loading, refreshing, error, nowTick, load } = useSyncHealth();
+  const { data, loading, refreshing, error, nowTick, paused, togglePaused, load } = useSyncHealth();
+  const [lastToggleAction, setLastToggleAction] = useState<'paused' | 'resumed' | null>(null);
+
+  const handleTogglePause = () => {
+    const nextPaused = !paused;
+    togglePaused();
+    setLastToggleAction(nextPaused ? 'paused' : 'resumed');
+  };
+
+  const pauseAnnouncement =
+    lastToggleAction === 'paused'
+      ? t('sync.autoRefreshPausedAnnounce')
+      : lastToggleAction === 'resumed'
+        ? t('sync.autoRefreshResumedAnnounce')
+        : '';
 
   if (!data) {
     if (error) return <ErrorState message={error} onRetry={() => void load()} />;
@@ -24,9 +40,18 @@ export function SyncStatusPage() {
   const groups = Array.from(new Set(data.sources.map((s) => s.group)));
 
   return (
-    <div className="space-y-6" aria-busy={loading || refreshing}>
+    <div className="space-y-6" aria-busy={loading}>
+      <StatusAnnouncer visuallyHidden message={pauseAnnouncement} />
+
       {/* Header + overall status */}
-      <SyncHeader data={data} refreshing={refreshing} nowTick={nowTick} onRefresh={() => void load()} />
+      <SyncHeader
+        data={data}
+        refreshing={refreshing}
+        nowTick={nowTick}
+        paused={paused}
+        onRefresh={() => void load()}
+        onTogglePause={handleTogglePause}
+      />
 
       {error && (
         <p
