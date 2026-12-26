@@ -64,7 +64,7 @@ export function buildSecurityHeaders(options: { production: boolean }): Record<s
     // HSTS only in production: the deployed edge is HTTPS-only, while local dev runs over
     // plain HTTP where an HSTS header would be ignored at best and harmful at worst.
     ...(options.production
-      ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
+      ? { 'Strict-Transport-Security': 'max-age=15552000; includeSubDomains' }
       : {}),
     'Content-Security-Policy': buildContentSecurityPolicy({ production: options.production }),
   };

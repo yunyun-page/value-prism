@@ -154,9 +154,9 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
     expect(content).toMatch(/\/assets\/\*[\s\S]*?Cache-Control: public, max-age=31536000, immutable/);
 
     // Production responses pin HTTPS via HSTS, and the SPA document revalidates on each deploy.
-    expect(content).toContain('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    expect(content).toContain('Strict-Transport-Security: max-age=15552000; includeSubDomains');
     expect(buildSecurityHeaders({ production: true })['Strict-Transport-Security']).toBe(
-      'max-age=31536000; includeSubDomains',
+      'max-age=15552000; includeSubDomains',
     );
     expect(buildSecurityHeaders({ production: false })['Strict-Transport-Security']).toBeUndefined();
     expect(content).toMatch(/\/index\.html[\s\S]*?Cache-Control: public, max-age=0, must-revalidate/);
