@@ -407,34 +407,43 @@ export class EodhdAdapter implements MarketDataProvider {
     if (!listing) return [];
 
     try {
-      const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(listing.localTicker)}&mic_code=${encodeURIComponent(listing.mic)}&interval=1day&outputsize=${limit}&apikey=${encodeURIComponent(this.apiKey)}`;
+      // Benchmark Track C6: this adapter used to call the Twelve Data endpoint by copy-paste.
+      const url = `https://eodhd.com/api/eod/${encodeURIComponent(listing.localTicker)}?api_token=${encodeURIComponent(this.apiKey)}&fmt=json&period=d`;
       const res = await this.callFetch(url);
-      if (!res.ok) throw new Error(`TwelveData time_series HTTP ${res.status}`);
+      if (!res.ok) throw new Error(`EODHD eod HTTP ${res.status}`);
 
-      const payload = (await res.json()) as {
-        status?: string;
-        values?: Array<{ datetime: string; open: string; high: string; low: string; close: string; volume?: string }>;
-      };
-      if (payload.status === 'error' || !payload.values || payload.values.length === 0) {
-        throw new Error('TwelveData time_series returned empty values');
+      const payload = (await res.json()) as Array<{
+        date?: string;
+        open?: number;
+        high?: number;
+        low?: number;
+        close?: number;
+        volume?: number;
+      }>;
+      if (!Array.isArray(payload) || payload.length === 0) {
+        throw new Error('EODHD eod returned empty values');
       }
 
-      const bars: DailyBar[] = payload.values
+      const bars: DailyBar[] = payload
         .map((v) => {
-          const iso = v.datetime.includes('T') ? v.datetime : `${v.datetime}T00:00:00Z`;
+          const iso = v.date ? `${v.date}T00:00:00Z` : '';
+          if (!iso) return null;
           const timestampSec = assertUtcSeconds(Math.floor(Date.parse(iso) / 1000));
           return {
             listingId,
             timestampSec,
-            open: Number.parseFloat(v.open),
-            high: Number.parseFloat(v.high),
-            low: Number.parseFloat(v.low),
-            close: Number.parseFloat(v.close),
-            volume: Number.parseInt(v.volume ?? '0', 10) || 0,
+            open: Number(v.open ?? 0),
+            high: Number(v.high ?? 0),
+            low: Number(v.low ?? 0),
+            close: Number(v.close ?? 0),
+            volume: Number(v.volume ?? 0) || 0,
           };
         })
-        .sort((a, b) => a.timestampSec - b.timestampSec);
+        .filter((b): b is DailyBar => b !== null)
+        .sort((a, b) => a.timestampSec - b.timestampSec)
+        .slice(-limit);
 
+      if (bars.length === 0) throw new Error('EODHD eod parsed no bars');
       return bars;
     } catch {
       return generateDeterministicBarsForListing(listing, limit);
