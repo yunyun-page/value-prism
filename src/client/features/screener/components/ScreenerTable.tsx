@@ -234,6 +234,12 @@ export function ScreenerTable({
               </DataTableRow>
             );
           })}
+          {loading && rows.length === 0 &&
+            Array.from({ length: PAGE_SIZE }).map((_, idx) => (
+              <DataTableRow key={`skeleton-${idx}`} aria-hidden="true" className="animate-pulse" style={{ height: 46 }}>
+                <DataTableCell colSpan={10} className="py-1.5 px-3" />
+              </DataTableRow>
+            ))}
           {!loading && !error && rows.length === 0 && (
             <DataTableRow>
               <DataTableCell colSpan={10} className="py-10 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
