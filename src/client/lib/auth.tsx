@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Surface connectivity/auth failures instead of silently staying a guest.
       setAuthError(err instanceof Error ? err.message : t('auth.error.unreachable'));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refreshAuth();
@@ -130,7 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await refreshAuth();
       return true;
     },
-    [authMode, refreshAuth, signInUrl],
+    [authMode, refreshAuth, signInUrl, t],
   );
 
   const signInAsTier = useCallback(
@@ -148,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     await refreshAuth();
-  }, [refreshAuth]);
+  }, [refreshAuth, t]);
 
   const toggleWatchlist = useCallback(
     async (figi: string) => {
@@ -167,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthError(err instanceof Error ? err.message : t('auth.error.watchlistFailed'));
       }
     },
-    [attemptSignInAsTier, authenticated, watchlistFigis],
+    [attemptSignInAsTier, authenticated, watchlistFigis, t],
   );
 
   const value = useMemo<AuthContextValue>(

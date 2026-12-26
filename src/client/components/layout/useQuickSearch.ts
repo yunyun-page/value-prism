@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchJson } from '@/client/lib/api';
+import { useI18n } from '@/client/lib/i18n';
 import type { SearchEtfHit } from '@/shared/types';
 
 export interface QuickSearchRow {
@@ -20,6 +21,7 @@ export interface QuickSearchRow {
  */
 export function useQuickSearch() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchRows, setSearchRows] = useState<QuickSearchRow[]>([]);
@@ -99,7 +101,7 @@ export function useQuickSearch() {
           if (err instanceof Error && err.name === 'AbortError') return;
           setSearchRows([]);
           setSearchEtfHits([]);
-          setSearchError(err instanceof Error ? err.message : 'Search failed.');
+          setSearchError(err instanceof Error ? err.message : t('search.error.failed'));
           setSearchLoading(false);
         });
     }, 120);
@@ -107,7 +109,7 @@ export function useQuickSearch() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searchOpen, searchQuery]);
+  }, [searchOpen, searchQuery, t]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

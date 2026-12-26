@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchJson } from '@/client/lib/api';
 import { cachedFetchJson, isAbortError, peekCachedJson } from '@/client/lib/apiCache';
+import { useI18n } from '@/client/lib/i18n';
 import type { ScreenerRow } from '@/worker/db/repository';
 import { buildScreenerParams } from './screener.params';
 import type { ScreenerFilterValues } from './screener.types';
@@ -16,6 +17,7 @@ export function useScreenerResults(args: {
   watchlistOnly: boolean;
   page: number;
 }) {
+  const { t } = useI18n();
   const { queryValues, watchlistOnly, page } = args;
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
@@ -33,7 +35,7 @@ export function useScreenerResults(args: {
       (v) => v.trim() !== '' && !Number.isFinite(Number(v)),
     );
     if (invalidNumeric) {
-      setError('Enter valid numeric values for the quantitative filters.');
+      setError(t('screener.error.numeric'));
       setLoading(false);
       return;
     }
@@ -67,7 +69,7 @@ export function useScreenerResults(args: {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : 'Failed to load screener results.');
+        setError(err instanceof Error ? err.message : t('screener.error.loadResults'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -75,7 +77,7 @@ export function useScreenerResults(args: {
     return () => {
       controller.abort();
     };
-  }, [queryValues, page, watchlistOnly, retryCount]);
+  }, [queryValues, page, watchlistOnly, retryCount, t]);
 
   const retry = () => setRetryCount((c) => c + 1);
 

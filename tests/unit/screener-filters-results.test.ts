@@ -508,11 +508,10 @@ describe('useScreenerFilters + useScreenerResults debouncing and abort behavior'
       await Promise.resolve();
     });
 
-    // No network request fired for invalid numeric value
+    // No network request fired for invalid numeric value; the message is localized via
+    // screener.error.numeric (unit harness resolves t() to the key itself).
     expect(requests).toHaveLength(1);
-    expect(harness.current.results.error).toBe(
-      'Enter valid numeric values for the quantitative filters.',
-    );
+    expect(harness.current.results.error).toBe('screener.error.numeric');
     expect(harness.current.results.loading).toBe(false);
     harness.unmount();
   });

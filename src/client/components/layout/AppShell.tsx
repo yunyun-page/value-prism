@@ -158,7 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           : path === '/etfs'
             ? t('shell.meta.etfs')
             : isEtfDetail
-              ? t('shell.meta.etfDetail', { etfTicker })
+              ? t('shell.meta.etfDetail', { etfTicker: etfTicker ?? '' })
               : isStockDetail
                 ? t('shell.meta.stockDetail')
                 : path === '/wire'
@@ -191,7 +191,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     upsertMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
     upsertMeta('meta[name="twitter:title"]', 'name', 'twitter:title', pageTitle);
     upsertMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
-  }, [path, known, isEtfDetail, isStockDetail, etfTicker, pageTitle]);
+  }, [path, known, isEtfDetail, isStockDetail, etfTicker, pageTitle, t]);
 
   // On client-side route transitions (after initial mount), scroll to top and
   // move keyboard focus to the main landmark without scrolling again.

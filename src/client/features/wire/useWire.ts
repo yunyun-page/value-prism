@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from '@/client/lib/api';
 import { peekCachedJson } from '@/client/lib/apiCache';
+import { useI18n } from '@/client/lib/i18n';
 import type { FilingRegime } from '@/shared/types';
 import type { SyncStatusResponse, WireResponse } from './wire.types';
 
@@ -10,6 +11,7 @@ import type { SyncStatusResponse, WireResponse } from './wire.types';
  * (batches run in GitHub Actions; there is no browser sync trigger).
  */
 export function useWire() {
+  const { t } = useI18n();
   const [data, setData] = useState<WireResponse>(
     () => peekCachedJson<WireResponse>('/api/wire?') ?? { news: [], filings: [] },
   );
@@ -44,20 +46,20 @@ export function useWire() {
       })
       .catch((err: unknown) => {
         if (wireRequestRef.current !== requestId) return;
-        setWireError(err instanceof Error ? err.message : 'Failed to load wire data.');
+        setWireError(err instanceof Error ? err.message : t('wire.error.loadWire'));
       })
       .finally(() => {
         if (wireRequestRef.current === requestId) setWireLoading(false);
       });
-  }, [regime, catalystType, debouncedQ]);
+  }, [regime, catalystType, debouncedQ, t]);
 
   const loadSyncStatus = useCallback(() => {
     fetchJson<SyncStatusResponse>('/api/sync/status')
       .then((d) => setSyncStatus(d))
       .catch((err: unknown) => {
-        setSyncMessage(err instanceof Error ? err.message : 'Failed to load sync status.');
+        setSyncMessage(err instanceof Error ? err.message : t('wire.error.loadSyncStatus'));
       });
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadWire();
