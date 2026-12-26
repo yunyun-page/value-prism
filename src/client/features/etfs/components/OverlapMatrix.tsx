@@ -177,7 +177,7 @@ export function OverlapMatrix({
               </div>
             ) : (
               <div className="flex flex-wrap gap-2">
-                {pair.sharedHoldings.slice(0, 12).map((h) => (
+                {pair.sharedHoldings.slice(0, 50).map((h) => (
                   <Link
                     key={h.securityId}
                     to={`/stocks/${h.shareClassFigi}`}

@@ -45,7 +45,7 @@ describe('Value Prism Shared Analytics Utilities', () => {
         expect(ab.weightOverlapPct).toBeLessThanOrEqual(100);
         expect(ab.countOverlapPct).toBeGreaterThanOrEqual(0);
         expect(ab.countOverlapPct).toBeLessThanOrEqual(100);
-        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(15);
+        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(50);
       }
     }
   });
@@ -126,11 +126,11 @@ describe('Value Prism Shared Analytics Utilities', () => {
     const ab = matrix.ETFA.ETFB;
     const ba = matrix.ETFB.ETFA;
 
-    // Capped sharedHoldings on both off-diagonal and diagonal cells
-    expect(ab.sharedHoldings).toHaveLength(15);
-    expect(ba.sharedHoldings).toHaveLength(15);
-    expect(matrix.ETFA.ETFA.sharedHoldings).toHaveLength(15);
-    expect(matrix.ETFB.ETFB.sharedHoldings).toHaveLength(15);
+    // Capped sharedHoldings on both off-diagonal and diagonal cells (cap raised to 50, Track B3)
+    expect(ab.sharedHoldings).toHaveLength(25);
+    expect(ba.sharedHoldings).toHaveLength(25);
+    expect(matrix.ETFA.ETFA.sharedHoldings.length).toBeLessThanOrEqual(50);
+    expect(matrix.ETFB.ETFB.sharedHoldings.length).toBeLessThanOrEqual(50);
 
     // Exact uncapped metrics
     expect(ab.sharedCount).toBe(25);

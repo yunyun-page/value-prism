@@ -1327,7 +1327,7 @@ describe('Production Security Hardening (fail-closed guards)', () => {
       for (const b of overlapBody.etfTickers) {
         const ab = overlapBody.matrix[a][b];
         const ba = overlapBody.matrix[b][a];
-        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(15);
+        expect(ab.sharedHoldings.length).toBeLessThanOrEqual(50);
         expect(ab.sharedCount).toBe(ba.sharedCount);
         expect(ab.sharedHoldings.map((h) => h.securityId)).toEqual(
           ba.sharedHoldings.map((h) => h.securityId),

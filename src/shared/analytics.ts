@@ -23,7 +23,9 @@ function round1(n: number): number {
   return Number(n.toFixed(1));
 }
 
-const MAX_SHARED_HOLDINGS = 15;
+// Benchmark Track B3: pair drilldown no longer silently caps at 15 shared holdings; the UI
+// lists up to MAX_SHARED_HOLDINGS entries (still bounded to keep payloads sane).
+const MAX_SHARED_HOLDINGS = 50;
 
 export type AnchorEtfTickerRef = Pick<AnchorEtf, 'ticker'>;
 export type AnchorEtfXRayMetrics = Pick<AnchorEtf, 'ticker' | 'terPct' | 'weightedPe' | 'weightedPb'>;
