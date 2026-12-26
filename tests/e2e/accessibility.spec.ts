@@ -1014,7 +1014,7 @@ test.describe('Document Heading Outline & WCAG 2.2 SC 1.3.1', () => {
     expect(pulseAxe.violations, JSON.stringify(pulseAxe.violations, null, 2)).toEqual([]);
   });
 
-  test('Stock Workbench (/stocks/BBG001S5SJG6) exposes ValueTrapCard h2 and four h3 subsections linked via aria-labelledby', async ({ page }) => {
+  test('Stock Workbench (/stocks/BBG001S5SJG6) exposes ValueTrapCard h2 and five h3 subsections linked via aria-labelledby', async ({ page }) => {
     await page.goto('/stocks/BBG001S5SJG6');
     const trapHeading = page.getByRole('heading', { level: 2, name: 'Value Thesis vs. Value Trap' });
     await expect(trapHeading).toBeVisible();
@@ -1034,11 +1034,12 @@ test.describe('Document Heading Outline & WCAG 2.2 SC 1.3.1', () => {
     await expect(trapH2s.first()).toHaveText('Value Thesis vs. Value Trap');
 
     const trapH3s = trapSection.locator('h3');
-    await expect(trapH3s).toHaveCount(4);
+    await expect(trapH3s).toHaveCount(5);
     await expect(trapH3s).toHaveText([
       'Bull Case & Value Drivers',
       'Bear Case & Value-Trap Risks',
       '12-Month Catalysts',
+      'Primary Sources',
       'Explicit Missing Context Flags (Anti-Hallucination)',
     ]);
 

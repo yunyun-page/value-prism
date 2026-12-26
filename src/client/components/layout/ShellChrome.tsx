@@ -185,7 +185,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         aria-haspopup="dialog"
         aria-expanded={mobileNavOpen}
         aria-controls="vp-mobile-nav-drawer"
-        className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        className="lg:hidden inline-flex items-center justify-center w-[44px] h-[44px] rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
         style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         <Menu className="w-4 h-4" aria-hidden="true" />
@@ -197,7 +197,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         aria-describedby={searchDescId}
         aria-keyshortcuts="Control+K Meta+K"
         onClick={onOpenSearch}
-        className="inline-flex items-center gap-1.5 h-11 min-w-11 px-2.5 sm:h-9 sm:min-w-0 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
+        className="inline-flex items-center gap-1.5 h-[44px] min-w-[44px] px-2.5 sm:h-9 sm:min-w-0 sm:px-3.5 rounded-full border text-xs font-medium cursor-pointer whitespace-nowrap transition-colors hover:border-[var(--brand-cyan)]"
         style={{
           background: 'var(--bg-surface-subtle)',
           borderColor: 'var(--border-default)',
@@ -251,7 +251,7 @@ export function HeaderUtilities({ chrome }: HeaderUtilitiesProps) {
         type="button"
         onClick={onToggleTheme}
         aria-label={t(theme === 'light' ? 'shell.switchToDark' : 'shell.switchToLight')}
-        className="inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+        className="inline-flex items-center justify-center w-[44px] h-[44px] sm:w-9 sm:h-9 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
         style={{ ...boxStyle, background: 'var(--bg-surface-subtle)' }}
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -316,7 +316,7 @@ export function MobileNavDrawer({ open, onClose, chrome }: MobileNavDrawerProps)
             type="button"
             onClick={onClose}
             aria-label={t('shell.closeMenu')}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-full border cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
             style={{
               background: 'var(--bg-surface-subtle)',
               borderColor: 'var(--border-default)',
@@ -333,7 +333,7 @@ export function MobileNavDrawer({ open, onClose, chrome }: MobileNavDrawerProps)
               to={to}
               end={end}
               onClick={onClose}
-              className="flex items-center gap-3 min-h-11 px-3 rounded-lg border text-sm font-medium transition-colors"
+              className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg border text-sm font-medium transition-colors"
               style={({ isActive }) =>
                 isActive
                   ? {
@@ -359,7 +359,7 @@ export function MobileNavDrawer({ open, onClose, chrome }: MobileNavDrawerProps)
           <button
             type="button"
             onClick={onToggleLocale}
-            className="inline-flex items-center justify-between min-h-11 px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            className="inline-flex items-center justify-between min-h-[44px] px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
             style={{
               background: 'var(--bg-surface-subtle)',
               borderColor: 'var(--border-default)',
@@ -372,7 +372,7 @@ export function MobileNavDrawer({ open, onClose, chrome }: MobileNavDrawerProps)
           <button
             type="button"
             onClick={onCycleTier}
-            className="inline-flex items-center justify-between min-h-11 px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+            className="inline-flex items-center justify-between min-h-[44px] px-3 rounded-lg border text-sm font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
             style={{
               background: tierActive ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
               borderColor: tierActive ? 'var(--accent-blue-border)' : 'var(--border-default)',

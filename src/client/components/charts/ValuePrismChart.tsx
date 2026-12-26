@@ -748,7 +748,7 @@ export function ValuePrismChart({
                 type="button"
                 aria-pressed={chartMode === m}
                 onClick={() => setChartMode(m)}
-                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer capitalize transition-colors min-h-11 min-w-11 sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
+                className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer capitalize transition-colors min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
                 style={{
                   background: chartMode === m ? 'var(--brand-cobalt)' : 'transparent',
                   color: chartMode === m ? '#FFFFFF' : 'var(--ink-muted)',
@@ -773,7 +773,7 @@ export function ValuePrismChart({
           value={selectedBenchmarkEtf}
           onChange={(e) => onBenchmarkEtfChange(e.target.value)}
           aria-label={t('chart.compareBenchmarkLabel')}
-          className="px-2 py-0.5 min-h-11 sm:min-h-0 rounded border text-[11px] font-mono-num font-semibold outline-none cursor-pointer"
+          className="px-2 py-0.5 min-h-[44px] sm:min-h-0 rounded border text-[11px] font-mono-num font-semibold outline-none cursor-pointer"
           style={{
             background: selectedBenchmarkEtf ? 'var(--accent-blue-soft)' : 'var(--bg-surface-subtle)',
             borderColor: selectedBenchmarkEtf ? 'var(--accent-blue-border)' : 'var(--border-control)',

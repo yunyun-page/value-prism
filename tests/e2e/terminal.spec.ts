@@ -96,7 +96,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
 
     const searchTrigger = page.getByRole('button', { name: /Search/ });
     const screenerLink = page.getByRole('link', { name: 'Screener', exact: true }).first();
-    const dialog = page.locator('dialog.vp-modal-dialog');
+    const dialog = page.locator('dialog.vp-quick-search-dialog');
 
     // 1. Pressing Escape while modal is closed must NOT steal focus to searchTriggerRef.
     await screenerLink.focus();
@@ -124,7 +124,7 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(closeBtn).toBeFocused();
     await page.keyboard.press('Tab');
     const afterSecondTabInsideDialog = await page.evaluate(() => {
-      const dlg = document.querySelector('dialog.vp-modal-dialog');
+      const dlg = document.querySelector('dialog.vp-quick-search-dialog');
       return Boolean(dlg && document.activeElement && dlg.contains(document.activeElement));
     });
     expect(afterSecondTabInsideDialog).toBe(true);
@@ -289,8 +289,9 @@ test.describe('Value Prism Global Terminal E2E', () => {
     for (const route of routes) {
       await page.goto(route.path);
       await expect(page.getByText(route.heading).first()).toBeVisible();
-      // The dual-logo hub link stays visible and the header does not wrap at 375px.
-      await expect(page.getByRole('link', { name: 'Go to Yunyun Service Hub' })).toBeVisible();
+      // Single-row mobile header keeps the brand link and menu trigger visible at 375px.
+      await expect(page.getByRole('link', { name: 'Value Prism' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open navigation menu' })).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -619,9 +620,18 @@ test.describe('Value Prism Global Terminal E2E', () => {
     await expect(searchBtn).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
     await expect(searchBtn).toHaveAccessibleDescription('Open quick equity and ETF search dialog (Ctrl+K)');
 
-    const localeBtn = page.getByRole('button', { name: 'EN', exact: true });
+    // Below `sm` the locale toggle lives in the mobile navigation drawer footer.
+    await page.getByRole('button', { name: 'Open navigation menu' }).click();
+    const drawer = page.locator('dialog.vp-mobile-nav-drawer');
+    await expect(drawer).toBeVisible();
+    const localeBtn = drawer.getByRole('button', { name: /Toggle UI language between English and Korean/ });
     await expect(localeBtn).toBeVisible();
-    await expect(localeBtn).toHaveAccessibleDescription('Toggle UI language between English and Korean');
+    await expect(localeBtn).toContainText('EN');
+    const localeBox = await localeBtn.boundingBox();
+    expect(localeBox).not.toBeNull();
+    expect(localeBox!.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press('Escape');
+    await expect(drawer).not.toBeVisible();
 
     const aiBadges = page.getByRole('button', { name: /AI-Generated/ });
     const badgeCount = await aiBadges.count();

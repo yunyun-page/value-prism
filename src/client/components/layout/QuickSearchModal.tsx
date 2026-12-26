@@ -73,6 +73,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
       onAfterClose={handleAfterClose}
       ariaLabel={t('nav.search')}
       initialFocusRef={inputRef}
+      className="vp-quick-search-dialog"
       panelClassName="w-full rounded-2xl border overflow-hidden"
       panelStyle={{
         background: 'var(--bg-surface)',

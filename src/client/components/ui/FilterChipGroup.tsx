@@ -83,8 +83,8 @@ export function FilterChipGroup<T extends string | number>(props: FilterChipGrou
 
   const defaultChipClass =
     variant === 'segmented'
-      ? 'flex-1 min-h-11 sm:min-h-0 py-2 rounded-lg border text-xs font-mono-num font-semibold cursor-pointer'
-      : 'px-2.5 py-1 min-h-11 sm:min-h-0 rounded-md border text-xs font-medium cursor-pointer';
+      ? 'flex-1 min-h-[44px] sm:min-h-0 py-2 rounded-lg border text-xs font-mono-num font-semibold cursor-pointer'
+      : 'px-2.5 py-1 min-h-[44px] sm:min-h-0 rounded-md border text-xs font-medium cursor-pointer';
 
   const resolvedChipClass = chipClassName ? `${defaultChipClass} ${chipClassName}` : defaultChipClass;
 

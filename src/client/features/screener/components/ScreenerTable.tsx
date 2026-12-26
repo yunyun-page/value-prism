@@ -153,7 +153,7 @@ export function ScreenerTable({
                       type="button"
                       aria-pressed={watchlistFigis.has(row.shareClassFigi)}
                       onClick={() => void onToggleWatchlist(row.shareClassFigi)}
-                      className="mt-0.5 p-1 rounded cursor-pointer min-h-11 min-w-11 sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
+                      className="mt-0.5 p-1 rounded cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-6 sm:min-w-6 inline-flex items-center justify-center"
                       style={{ color: watchlistFigis.has(row.shareClassFigi) ? 'var(--warning)' : 'var(--ink-muted)' }}
                       aria-label={`${t('screener.watchlist')}: ${row.name}`}
                     >
