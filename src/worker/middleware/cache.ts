@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, ExecutionContext, MiddlewareHandler } from 'hono';
 import type { Env } from '../env';
 import { createCacheStore, InMemoryCacheStore, KvCacheStore } from '../lib/cache';
 import {
@@ -111,6 +111,16 @@ export function isCacheableReadPath(path: string, url: URL): boolean {
   return false;
 }
 
+function getExecutionContext(c: Context<{ Bindings: Env }>): ExecutionContext | null {
+  try {
+    const ctx = c.executionCtx;
+    return typeof ctx?.waitUntil === 'function' ? ctx : null;
+  } catch {
+    // Hono throws Error("This context has no ExecutionContext") when called without one (e.g. unit/integration tests).
+    return null;
+  }
+}
+
 /**
  * Multi-tier cache for public read endpoints:
  * L1 isolate-local memory (60s, bounded LRU) -> L2 Cloudflare KV (300s when bound) + browser/edge Cache-Control.
@@ -146,17 +156,44 @@ export function createHttpCacheMiddleware(l1HttpCache: InMemoryCacheStore): Midd
 
     await next();
     if (c.res.status === 200 && (c.res.headers.get('content-type') ?? '').includes('application/json')) {
+      c.res.headers.set('X-Cache', 'MISS');
+      c.res.headers.set('Cache-Control', PUBLIC_CACHE_CONTROL);
+
+      let body: string | null = null;
       try {
-        const body = await c.res.clone().text();
-        await l1HttpCache.put(cacheKey, body, L1_HTTP_CACHE_TTL_SECONDS);
+        body = await c.res.clone().text();
+      } catch {
+        // Best-effort: if cloning/reading the body fails, leave the 200 response and headers intact.
+      }
+
+      if (body !== null) {
+        try {
+          await l1HttpCache.put(cacheKey, body, L1_HTTP_CACHE_TTL_SECONDS);
+        } catch {
+          // Cache writes are best-effort; a failed L1 put must never fail the response.
+        }
+
         if (!bypassL2 && c.env?.VALUE_PRISM_KV) {
           const kvCache = createCacheStore(c.env.VALUE_PRISM_KV);
-          await kvCache.put(cacheKey, body, HTTP_CACHE_TTL_SECONDS);
+          const executionCtx = getExecutionContext(c);
+          if (executionCtx) {
+            try {
+              executionCtx.waitUntil(
+                kvCache.put(cacheKey, body, HTTP_CACHE_TTL_SECONDS).catch(() => {
+                  // Best-effort: swallow background KV write failures to avoid unhandled rejections.
+                }),
+              );
+            } catch {
+              // Best-effort: a waitUntil scheduling error must never fail the response.
+            }
+          } else {
+            try {
+              await kvCache.put(cacheKey, body, HTTP_CACHE_TTL_SECONDS);
+            } catch {
+              // Cache writes are best-effort; a failed KV put must never fail the response.
+            }
+          }
         }
-        c.res.headers.set('X-Cache', 'MISS');
-        c.res.headers.set('Cache-Control', PUBLIC_CACHE_CONTROL);
-      } catch {
-        // Cache writes are best-effort; a failed put must never fail the response.
       }
     }
   };
