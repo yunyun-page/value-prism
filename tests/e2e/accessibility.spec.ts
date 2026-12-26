@@ -601,4 +601,83 @@ test.describe('Overflow-aware DataTable scroll regions & ScreenerTable semantics
   });
 });
 
+test.describe('WCAG 2.2 1.4.1 & 1.4.11 Non-Color StatusBadge and ToggleChip Cues', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`CatalystWire, ValuePrismChart SMA toggles, and ValueScorecards expose non-color cues in ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((t) => {
+        localStorage.setItem('value-prism-theme', t);
+      }, theme);
 
+      // 1. Pulse CatalystWire badges have aria-hidden icon + sr-only sentiment label
+      await page.goto('/');
+      const catalystBadges = page.locator('[data-status-tone]');
+      await expect(catalystBadges.first()).toBeVisible();
+      const badgeCount = await catalystBadges.count();
+      expect(badgeCount).toBeGreaterThan(0);
+
+      for (let i = 0; i < Math.min(badgeCount, 8); i++) {
+        const badge = catalystBadges.nth(i);
+        await expect(badge.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+        const srText = await badge.locator('.sr-only').textContent();
+        expect(srText?.trim().length).toBeGreaterThan(0);
+      }
+
+      // 2. Stock Workbench SMA 20 & SMA 50 ToggleChips show Check icon, 2px border, and distinct fill
+      await page.goto('/stocks/BBG001S5T7X2');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+      const sma20 = page.getByRole('button', { name: 'SMA 20' });
+      const sma50 = page.getByRole('button', { name: 'SMA 50' });
+      await expect(sma20).toBeVisible();
+      await expect(sma50).toBeVisible();
+
+      // Default: both SMA 20 and SMA 50 start unpressed
+      await expect(sma20).toHaveAttribute('aria-pressed', 'false');
+      await expect(sma20.locator('svg')).toHaveCount(0);
+      await expect(sma50).toHaveAttribute('aria-pressed', 'false');
+      await expect(sma50.locator('svg')).toHaveCount(0);
+
+      // Press SMA 20 ON while SMA 50 remains OFF and verify non-color cues & distinct background fill
+      await sma20.click();
+      await expect(sma20).toHaveAttribute('aria-pressed', 'true');
+      await expect(sma20.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+
+      const sma20ActiveStyles = await page.evaluate(() => {
+        const buttons = Array.from(document.querySelectorAll('button'));
+        const b20 = buttons.find((b) => b.textContent?.trim() === 'SMA 20');
+        const b50 = buttons.find((b) => b.textContent?.trim() === 'SMA 50');
+        if (!b20 || !b50) return null;
+        const s20 = getComputedStyle(b20);
+        const s50 = getComputedStyle(b50);
+        return {
+          bg20: s20.backgroundColor,
+          bw20: Number.parseFloat(s20.borderTopWidth),
+          bg50: s50.backgroundColor,
+          bw50: Number.parseFloat(s50.borderTopWidth),
+        };
+      });
+      expect(sma20ActiveStyles).not.toBeNull();
+      expect(sma20ActiveStyles!.bw20).toBeGreaterThanOrEqual(2);
+      expect(sma20ActiveStyles!.bw50).toBeLessThan(2);
+      expect(sma20ActiveStyles!.bg20).not.toBe(sma20ActiveStyles!.bg50);
+
+      // Toggle SMA 50 ON and SMA 20 OFF and verify visual & ARIA cues swap
+      await sma50.click();
+      await expect(sma50).toHaveAttribute('aria-pressed', 'true');
+      await expect(sma50.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+
+      await sma20.click();
+      await expect(sma20).toHaveAttribute('aria-pressed', 'false');
+      await expect(sma20.locator('svg')).toHaveCount(0);
+
+      // 3. ValueScorecards outperforming rows render Star Beat badge with sr-only context
+      const scorecardBadges = page.locator('[data-status-tone="positive"]');
+      await expect(scorecardBadges.first()).toBeVisible();
+      const beatCount = await scorecardBadges.count();
+      expect(beatCount).toBeGreaterThan(0);
+      await expect(scorecardBadges.first().locator('svg[aria-hidden="true"]')).toHaveCount(1);
+      await expect(scorecardBadges.first()).toContainText('Beat');
+      await expect(scorecardBadges.first().locator('.sr-only')).toContainText('beats sector median');
+    });
+  }
+});
