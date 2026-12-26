@@ -292,6 +292,7 @@ test.describe('WCAG 2.2 Accessible Widgets & Keyboard Navigation', () => {
       await expect(sliderKo(ticker)).toHaveValue(expected);
       await expect(sliderKo(ticker)).toHaveAttribute('aria-valuetext', `포트폴리오 비중 ${expected}%`);
     }
+  });
 
   test('Sync Status page provides keyboard-accessible Pause/Resume auto-refresh control with zero background ticks while paused', async ({ page }) => {
     await page.addInitScript(() => {
