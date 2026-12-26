@@ -1,3 +1,4 @@
+import { getChartPalette } from '@/client/components/charts/chartPalette';
 import { useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
 import type { FactorPercentileProfile, Security } from '@/shared/types';
@@ -10,11 +11,11 @@ interface FactorRadarCardProps {
 export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCardProps) {
   const { t } = useI18n();
   const { theme } = useTheme();
-  const isDark = theme === 'dark';
+  const palette = getChartPalette(theme);
   // Unified design system: Prism Blue for quantitative factor radar & bars.
   const barColor = 'linear-gradient(90deg, #0B3D91 0%, #00A3D9 100%)';
-  const radarFill = isDark ? 'rgba(46, 196, 241, 0.20)' : 'rgba(0, 163, 217, 0.16)';
-  const radarStroke = isDark ? '#2EC4F1' : '#00A3D9';
+  const radarFill = palette.radarFill;
+  const radarStroke = palette.radarStroke;
 
   if (!factorPercentiles) return null;
 

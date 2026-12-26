@@ -20,6 +20,8 @@
   --border-default: #D0E2F5;
   --border-subtle: #E4EFFB;
   --border-strong: #8FBBE8;
+  --border-control: #647EA3;
+  --focus-ring: #0077A8;
 
   --ink-primary: #0B192E;
   --ink-secondary: #2B4268;
@@ -80,6 +82,8 @@
   --border-default: #1D3766;
   --border-subtle: #13264A;
   --border-strong: #2E528F;
+  --border-control: #5C7DB0;
+  --focus-ring: #2EC4F1;
 
   --ink-primary: #EAF2FF;
   --ink-secondary: #BDD3F2;
@@ -221,7 +225,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand-cyan);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
