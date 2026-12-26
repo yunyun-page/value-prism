@@ -47,5 +47,8 @@
     "traces": {
       "enabled": true
     }
+  },
+  "triggers": {
+    "cron": ["0 */6 * * *"]
   }
 }

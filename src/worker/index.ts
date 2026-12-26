@@ -85,11 +85,22 @@ export function createApp() {
 
 const app = createApp();
 
-// NOTE: no `scheduled` (cron) handler is exported and there are no
-// POST /api/jobs/* trigger endpoints. The daily pipeline runs in GitHub
+// NOTE: no POST /api/jobs/* trigger endpoints exist. The daily pipeline runs in GitHub
 // Actions (scripts/run-sync-direct.ts via sync-daily.yml / sync-ishares-csv.yml)
 // and writes D1/KV directly from the runner, which avoids Worker free-tier
 // subrequest/CPU limits and keeps provider secrets off this Worker entirely.
+// Track C2: a lightweight scheduled heartbeat keeps a write-path aliveness signal on KV so
+// operators can distinguish "Actions stalled" from "Worker edge down" without any trigger.
 export default {
   fetch: app.fetch,
+  async scheduled(_controller: unknown, env: Env): Promise<void> {
+    try {
+      const kv = env.VALUE_PRISM_KV;
+      if (kv) {
+        await kv.put('sync:worker:heartbeat', new Date().toISOString(), { expirationTtl: 86400 });
+      }
+    } catch {
+      // Best-effort aliveness beacon; never fail the scheduled tick.
+    }
+  },
 };
