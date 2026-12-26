@@ -853,7 +853,23 @@ test.describe('WCAG 2.2 1.4.1 & 1.4.11 Non-Color StatusBadge and ToggleChip Cues
       expect(sma20ActiveStyles).not.toBeNull();
       expect(sma20ActiveStyles!.bw20).toBeGreaterThanOrEqual(2);
       expect(sma20ActiveStyles!.bw50).toBeLessThan(2);
-      expect(sma20ActiveStyles!.bg20).not.toBe(sma20ActiveStyles!.bg50);
+      // ToggleChip uses `transition-colors`, so the active fill animates from the
+      // inactive background; poll until the computed backgrounds settle apart.
+      await expect
+        .poll(async () => {
+          const styles = await page.evaluate(() => {
+            const buttons = Array.from(document.querySelectorAll('button'));
+            const b20 = buttons.find((b) => b.textContent?.trim() === 'SMA 20');
+            const b50 = buttons.find((b) => b.textContent?.trim() === 'SMA 50');
+            if (!b20 || !b50) return null;
+            return {
+              bg20: getComputedStyle(b20).backgroundColor,
+              bg50: getComputedStyle(b50).backgroundColor,
+            };
+          });
+          return styles !== null && styles.bg20 !== styles.bg50;
+        })
+        .toBe(true);
 
       // Toggle SMA 50 ON and SMA 20 OFF and verify visual & ARIA cues swap
       await sma50.click();
