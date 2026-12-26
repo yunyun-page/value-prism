@@ -24,7 +24,7 @@ function createSpyD1(handlers: SpyHandlers = {}) {
       first: async <T = Record<string, unknown>>() => {
         queries.push({ sql, params });
         if (sql.includes('AS sec_cnt')) {
-          return { sec_cnt: SEED_SECURITIES.length, fts_cnt: SEED_SECURITIES.length } as T;
+          return { sec_cnt: SEED_SECURITIES.length, fts_cnt: SEED_SECURITIES.length, fil_cnt: 1, fil_fts_cnt: 1 } as T;
         }
         return null;
       },

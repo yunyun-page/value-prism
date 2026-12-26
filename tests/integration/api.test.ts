@@ -100,7 +100,7 @@ describe('Value Prism Hono Edge API Integration', () => {
         bind: (...args: unknown[]) => makeStmt(sql, args),
         first: async () => {
           recorded.push({ sql, params });
-          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45 };
+          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45, fil_cnt: 1, fil_fts_cnt: 1 };
           return null;
         },
         all: async () => {
@@ -493,7 +493,7 @@ describe('Value Prism Hono Edge API Integration', () => {
           first: async () => {
             if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
               initDone = true;
-              return { sec_cnt: 999, fts_cnt: 999 };
+              return { sec_cnt: 999, fts_cnt: 999, fil_cnt: 1, fil_fts_cnt: 1 };
             }
             if (initDone) standaloneQueriesAfterInit.push(sql);
             return resolveQuery(sql)[0] ?? null;
@@ -631,7 +631,7 @@ describe('Value Prism Hono Edge API Integration', () => {
           bind: () => makeStmt(sql),
           first: async () => {
             if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
-              return { sec_cnt: 999, fts_cnt: 999 };
+              return { sec_cnt: 999, fts_cnt: 999, fil_cnt: 1, fil_fts_cnt: 1 };
             }
             return null;
           },
@@ -708,7 +708,7 @@ describe('Value Prism Hono Edge API Integration', () => {
           bind: () => makeStmt(sql),
           first: async () => {
             if (sql.includes('sec_cnt') && sql.includes('fts_cnt')) {
-              return { sec_cnt: 999, fts_cnt: 999 };
+              return { sec_cnt: 999, fts_cnt: 999, fil_cnt: 1, fil_fts_cnt: 1 };
             }
             return null;
           },
@@ -1768,7 +1768,7 @@ describe('Screener filter list parameter bounds (CWE-770 / D1 100-param limit)',
         },
         first: async () => {
           recorded.push({ sql, params });
-          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45 };
+          if (sql.includes('AS sec_cnt')) return { sec_cnt: 45, fts_cnt: 45, fil_cnt: 1, fil_fts_cnt: 1 };
           if (sql.includes('SELECT COUNT(*) as cnt')) return { cnt: 0 };
           return null;
         },
