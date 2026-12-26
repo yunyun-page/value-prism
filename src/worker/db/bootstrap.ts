@@ -128,6 +128,13 @@ const INIT_STATEMENTS: string[] = [
     threshold REAL NOT NULL, currency TEXT NOT NULL DEFAULT 'USD',
     active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, last_triggered_at TEXT
   )`,
+  `CREATE TABLE IF NOT EXISTS portfolio_positions (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, security_id TEXT NOT NULL, share_class_figi TEXT NOT NULL,
+    ticker TEXT NOT NULL, shares REAL NOT NULL CHECK (shares > 0), cost_basis REAL, created_at TEXT NOT NULL,
+    UNIQUE (user_id, share_class_figi),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (security_id) REFERENCES securities(id)
+  )`,
   // Indexes mirroring migrations/0001–0006 exactly. The static audit test
   // (tests/unit/static-audit.test.ts) asserts every migration CREATE TABLE /
   // INDEX name also appears here, so bootstrap-created and migration-created
@@ -151,6 +158,7 @@ const INIT_STATEMENTS: string[] = [
   `CREATE INDEX IF NOT EXISTS idx_news_clusters_updated ON news_event_clusters(last_updated_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_filings_filed_at ON regulatory_filings(filed_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_rebalancing_security ON rebalancing_diffs(security_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_portfolio_positions_user ON portfolio_positions(user_id)`,
 ];
 
 export async function rebuildFtsSearchIndex(db: D1Database): Promise<number> {

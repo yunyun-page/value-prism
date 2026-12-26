@@ -10,6 +10,8 @@ import type { AnchorEtf, PortfolioXRayResult } from '@/shared/types';
 
 interface PortfolioXRayCardProps {
   etfs: AnchorEtf[];
+  /** Track B2: one-shot allocation override pushed from the Portfolio Tracker. */
+  externalPreset?: { nonce: number; weights: Record<string, number> } | null;
 }
 
 const XRAY_PRESETS: Array<{ labelKey: TranslationKey; weights: Record<string, number> }> = [
@@ -22,7 +24,7 @@ const XRAY_PRESETS: Array<{ labelKey: TranslationKey; weights: Record<string, nu
   },
 ];
 
-export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
+export function PortfolioXRayCard({ etfs, externalPreset }: PortfolioXRayCardProps) {
   const { t } = useI18n();
   const [weights, setWeights] = useState<Record<string, number>>({
     IWVL: 60,
@@ -40,6 +42,17 @@ export function PortfolioXRayCard({ etfs }: PortfolioXRayCardProps) {
   const hasUserInteractedRef = useRef(false);
 
   const totalRaw = Object.values(weights).reduce((acc, v) => acc + v, 0);
+
+  useEffect(() => {
+    if (!externalPreset) return;
+    hasUserInteractedRef.current = true;
+    setAnnouncementReady(false);
+    const next: Record<string, number> = {};
+    for (const etf of etfs) {
+      next[etf.ticker] = externalPreset.weights[etf.ticker] ?? 0;
+    }
+    setWeights(next);
+  }, [externalPreset, etfs]);
 
   useEffect(() => {
     const allocations = Object.entries(weights)

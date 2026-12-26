@@ -9,7 +9,9 @@ import {
 } from '../lib/auth';
 import { getAuthenticatedUser, resolveProductionIdentity, resolveRequestedTier } from '../lib/requestAuth';
 import { isGeminiEnabled } from '../services/gemini/runtime';
-import { AuthSessionBodySchema, SavedScreensBodySchema } from '../schemas';
+import { AuthSessionBodySchema, PortfolioImportBodySchema, SavedScreensBodySchema } from '../schemas';
+import { parsePortfolioCsv } from '@/shared/portfolioCsv';
+import { buildPortfolioResponse, resolvePortfolioRows } from '../services/portfolio';
 import { repoOf, type ApiApp, type ApiContext } from './helpers';
 
 /** Benchmark Track A8: best-effort per-client request budget for credential-ish endpoints. */
@@ -209,6 +211,52 @@ export function registerAccountRoutes(app: ApiApp): void {
     const repo = repoOf(c);
     const screens = await repo.setSavedScreens(user.userId, parsed.data.screens);
     return c.json({ saved: true, screens });
+  });
+
+  // Track B2: Portfolio Tracker (CSV holdings import → positions + virtual X-Ray allocation).
+  app.get('/api/portfolio', async (c) => {
+    const user = await getAuthenticatedUser(c);
+    if (!user) {
+      return c.json({ authenticated: false, positions: [], virtualAllocations: [], equityCurve: [] });
+    }
+    const repo = repoOf(c);
+    const rows = await repo.getPortfolioPositions(user.userId);
+    const enriched = await buildPortfolioResponse(repo, rows);
+    return c.json({ authenticated: true, ...enriched });
+  });
+
+  app.put('/api/portfolio/positions', async (c) => {
+    if (!checkAuthRateLimit(c)) {
+      return c.json({ error: 'Too many portfolio requests from this client', code: 'RATE_LIMITED' }, 429);
+    }
+    const user = await getAuthenticatedUser(c);
+    if (!user) return c.json({ error: 'Sign in required to save portfolio positions', code: 'AUTH_REQUIRED' }, 401);
+    const raw = await c.req.json().catch(() => ({}));
+    const parsed = PortfolioImportBodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return c.json({ error: 'Invalid portfolio payload', issues: parsed.error.issues }, 400);
+    }
+    const repo = repoOf(c);
+    let rows: Array<{ ticker: string; shares: number; costBasis?: number }> = [];
+    const errors: string[] = [];
+    if (typeof parsed.data.csv === 'string') {
+      const parsedCsv = parsePortfolioCsv(parsed.data.csv);
+      rows = parsedCsv.rows;
+      errors.push(...parsedCsv.errors);
+      if (rows.length === 0 && errors.length > 0) {
+        return c.json({ error: errors[0], issues: errors }, 400);
+      }
+    } else if (parsed.data.positions) {
+      rows = parsed.data.positions.map((p) => ({
+        ticker: p.ticker.trim().toUpperCase(),
+        shares: p.shares,
+        ...(p.costBasis !== undefined ? { costBasis: p.costBasis } : {}),
+      }));
+    }
+    const { resolved, unrecognized } = await resolvePortfolioRows(repo, rows);
+    const stored = await repo.replacePortfolioPositions(user.userId, resolved);
+    const enriched = await buildPortfolioResponse(repo, stored);
+    return c.json({ saved: true, ...enriched, unrecognized, errors });
   });
 
   // Track B1: Watchlist price alerts (MVP storage + CRUD; delivery runs in the batch).

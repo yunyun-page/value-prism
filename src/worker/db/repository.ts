@@ -30,6 +30,8 @@ import type {
   RegulatoryFiling,
   SavedScreen,
   Security,
+  StoredPortfolioPosition,
+  PortfolioEquityPoint,
   SmaPoint,
   SyncRunRecord,
   SyncStageResult,
@@ -346,6 +348,7 @@ export interface ScreenerRow extends Security {
  */
 const IN_MEMORY_WATCHLISTS = new Map<string, string[]>();
 const IN_MEMORY_SAVED_SCREENS = new Map<string, SavedScreen[]>();
+const IN_MEMORY_PORTFOLIOS = new Map<string, StoredPortfolioPosition[]>();
 const IN_MEMORY_ALERTS = new Map<
   string,
   Array<{
@@ -2502,6 +2505,136 @@ export class ValuePrismRepository {
       .bind(JSON.stringify(bounded), userId)
       .run();
     return [...bounded];
+  }
+
+  /** Track B2: CSV-imported portfolio holdings owned by the signed-in user. */
+  async getPortfolioPositions(userId: string): Promise<StoredPortfolioPosition[]> {
+    if (!this.db) return [...(IN_MEMORY_PORTFOLIOS.get(userId) ?? [])];
+    await this.init();
+    const { results } = await this.db
+      .prepare(
+        'SELECT id, security_id, share_class_figi, ticker, shares, cost_basis, created_at FROM portfolio_positions WHERE user_id = ? ORDER BY created_at DESC',
+      )
+      .bind(userId)
+      .all<Record<string, unknown>>();
+    return results.map((r) => ({
+      id: String(r.id),
+      securityId: String(r.security_id),
+      shareClassFigi: String(r.share_class_figi),
+      ticker: String(r.ticker),
+      shares: Number(r.shares),
+      ...(r.cost_basis !== null && r.cost_basis !== undefined ? { costBasis: Number(r.cost_basis) } : {}),
+      createdAt: String(r.created_at),
+    }));
+  }
+
+  async replacePortfolioPositions(
+    userId: string,
+    positions: Array<Omit<StoredPortfolioPosition, 'id' | 'createdAt'>>,
+  ): Promise<StoredPortfolioPosition[]> {
+    const now = new Date().toISOString();
+    const stored: StoredPortfolioPosition[] = positions.map((p) => ({
+      ...p,
+      id: `pos-${crypto.randomUUID()}`,
+      createdAt: now,
+    }));
+    if (!this.db) {
+      IN_MEMORY_PORTFOLIOS.set(userId, stored);
+      return [...stored];
+    }
+    await this.init();
+    const stmts = [
+      this.db.prepare('DELETE FROM portfolio_positions WHERE user_id = ?').bind(userId),
+      ...stored.map((p) =>
+        this.db!
+          .prepare(
+            `INSERT INTO portfolio_positions (id, user_id, security_id, share_class_figi, ticker, shares, cost_basis, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            p.id,
+            userId,
+            p.securityId,
+            p.shareClassFigi,
+            p.ticker,
+            p.shares,
+            p.costBasis ?? null,
+            p.createdAt,
+          ),
+      ),
+    ];
+    for (let i = 0; i < stmts.length; i += 50) {
+      await this.db.batch(stmts.slice(i, i + 50));
+    }
+    return stored;
+  }
+
+  /**
+   * Track B2: 12-month portfolio equity curve normalized to 100 at the first point.
+   * Uses primary-listing daily bars, forward-filling each holding's latest close and
+   * downsampling to at most ~60 points for a compact chart payload.
+   */
+  async getPortfolioEquityCurve(
+    positions: Array<{ securityId: string; shares: number }>,
+  ): Promise<PortfolioEquityPoint[]> {
+    if (positions.length === 0) return [];
+    const sharesBySec = new Map<string, number>();
+    for (const p of positions) {
+      sharesBySec.set(p.securityId, (sharesBySec.get(p.securityId) ?? 0) + p.shares);
+    }
+    const securityIds = Array.from(sharesBySec.keys());
+    const listings = await this.getListingsForSecurities(securityIds);
+    const primaryBySec = buildPrimaryListingMap(listings);
+    const primaryListings = securityIds
+      .map((id) => primaryBySec.get(id))
+      .filter((l): l is ExchangeListing => Boolean(l));
+    if (primaryListings.length === 0) return [];
+    const barsByListing = await this.loadBarsForListings(primaryListings, this.allowSyntheticBars());
+    const seriesBySec = new Map<string, Array<{ ts: number; close: number }>>();
+    for (const id of securityIds) {
+      const listing = primaryBySec.get(id);
+      if (!listing) continue;
+      seriesBySec.set(
+        id,
+        (barsByListing.get(listing.id) ?? []).map((b) => ({ ts: b.timestampSec, close: b.close })),
+      );
+    }
+    const dateSet = new Set<number>();
+    for (const series of seriesBySec.values()) {
+      for (const point of series) dateSet.add(point.ts);
+    }
+    const allDates = Array.from(dateSet).sort((a, b) => a - b);
+    if (allDates.length < 2) return [];
+    const maxTs = allDates[allDates.length - 1];
+    const minTs = maxTs - 365 * 86400;
+    const dates = allDates.filter((ts) => ts >= minTs);
+
+    const seriesInfo = securityIds.map((id) => ({
+      shares: sharesBySec.get(id) ?? 0,
+      series: seriesBySec.get(id) ?? [],
+      idx: 0,
+    }));
+    const values: Array<{ date: string; value: number }> = [];
+    for (const ts of dates) {
+      let total = 0;
+      for (const info of seriesInfo) {
+        if (info.series.length === 0) continue;
+        while (info.idx + 1 < info.series.length && info.series[info.idx + 1].ts <= ts) info.idx += 1;
+        const current = info.series[info.idx];
+        if (current && current.ts <= ts) total += info.shares * current.close;
+      }
+      if (total > 0) values.push({ date: new Date(ts * 1000).toISOString().slice(0, 10), value: total });
+    }
+    if (values.length < 2) return [];
+    const base = values[0].value;
+    const step = Math.max(1, Math.ceil(values.length / 60));
+    const sampled = values.filter(
+      (_, idx) => idx === 0 || idx === values.length - 1 || idx % step === 0,
+    );
+    return sampled.map((v) => ({
+      date: v.date,
+      valuePct: Math.round((v.value / base) * 10000) / 100,
+    }));
   }
 
   /** Track B1: watchlist price alerts owned by the signed-in user. */

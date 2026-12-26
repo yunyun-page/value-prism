@@ -1,9 +1,11 @@
+import { useCallback, useState } from 'react';
 import { useI18n } from '@/client/lib/i18n';
 import { ErrorState, PageSkeleton } from '@/client/components/AsyncState';
 import { useEtfsPage } from './useEtfsPage';
 import { AnchorEtfTable } from './components/AnchorEtfTable';
 import { ConsensusAndRebalancing } from './components/ConsensusAndRebalancing';
 import { OverlapMatrix } from './components/OverlapMatrix';
+import { PortfolioTrackerCard } from './components/PortfolioTrackerCard';
 import { PortfolioXRayCard } from './components/PortfolioXRayCard';
 import { SectorExposure } from './components/SectorExposure';
 
@@ -13,6 +15,10 @@ import { SectorExposure } from './components/SectorExposure';
  */
 export function EtfsPage() {
   const { t } = useI18n();
+  const [xrayPreset, setXrayPreset] = useState<{ nonce: number; weights: Record<string, number> } | null>(null);
+  const applyPortfolioXray = useCallback((weights: Record<string, number>) => {
+    setXrayPreset((prev) => ({ nonce: (prev?.nonce ?? 0) + 1, weights }));
+  }, []);
   const {
     data,
     etfsError,
@@ -46,7 +52,10 @@ export function EtfsPage() {
       <AnchorEtfTable etfs={data.etfs} />
 
       {/* Interactive Portfolio X-Ray */}
-      <PortfolioXRayCard etfs={data.etfs} />
+      <PortfolioXRayCard etfs={data.etfs} externalPreset={xrayPreset} />
+
+      {/* Portfolio Tracker: CSV holdings import → virtual allocation + 12-month curve */}
+      <PortfolioTrackerCard onApplyAllocations={applyPortfolioXray} />
 
       {/* 7x7 Pairwise ETF Overlap Heatmap Matrix */}
       {!overlap && overlapError && (

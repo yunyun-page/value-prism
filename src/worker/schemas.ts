@@ -200,6 +200,21 @@ export const SavedScreenSchema = z.object({
   createdAt: z.string().check(z.maxLength(40)),
 });
 
+export const PortfolioImportBodySchema = z.object({
+  csv: z.optional(z.string().check(z.maxLength(20000))),
+  positions: z.optional(
+    z
+      .array(
+        z.object({
+          ticker: z.string().check(z.minLength(1), z.maxLength(12)),
+          shares: z.number().check(z.positive()),
+          costBasis: z.optional(z.number().check(z.minimum(0))),
+        }),
+      )
+      .check(z.maxLength(200)),
+  ),
+});
+
 export const SavedScreensBodySchema = z.object({
   screens: z.array(SavedScreenSchema).check(z.maxLength(20)),
 });

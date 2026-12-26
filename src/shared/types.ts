@@ -298,6 +298,35 @@ export interface SavedScreen {
   createdAt: string;
 }
 
+/** Track B2: stored portfolio holding row (before enrichment). */
+export interface StoredPortfolioPosition {
+  id: string;
+  securityId: string;
+  shareClassFigi: string;
+  ticker: string;
+  shares: number;
+  costBasis?: number;
+  createdAt: string;
+}
+
+export interface PortfolioPosition extends StoredPortfolioPosition {
+  securityName: string;
+  countryCode: string;
+  etfMemberships: Array<{ etfTicker: string; weightPct: number }>;
+}
+
+export interface PortfolioEquityPoint {
+  date: string;
+  valuePct: number;
+}
+
+export interface PortfolioResponse {
+  authenticated: boolean;
+  positions: PortfolioPosition[];
+  virtualAllocations: PortfolioXRayAllocation[];
+  equityCurve: PortfolioEquityPoint[];
+}
+
 export type SyncStage =
   | 'etf_holdings'
   | 'fx_ecb'
