@@ -1570,6 +1570,7 @@ export class ValuePrismRepository {
     listingIdParam?: string,
     range: '1M' | '3M' | '6M' | '1Y' = '6M',
     benchmarkEtf?: string,
+    beforeSec?: number,
   ): Promise<{
     listing: ExchangeListing;
     bars: DailyBar[];
@@ -1579,6 +1580,7 @@ export class ValuePrismRepository {
     range52w: Range52W;
     benchmarkSeries: { etfTicker: string; points: NormalizedReturnPoint[] } | null;
     dataStatus: 'live' | 'stale_seed' | 'none';
+    hasMore?: boolean;
   } | null> {
     const normalizedBenchmarkEtf = benchmarkEtf?.trim() ? benchmarkEtf.trim().toUpperCase() : undefined;
 
@@ -1634,8 +1636,20 @@ export class ValuePrismRepository {
     const allBars = barsByListing.get(listing.id) ?? [];
     const limitByRange: Record<string, number> = { '1M': 22, '3M': 65, '6M': 130, '1Y': 180 };
     const sliceLen = limitByRange[range] ?? 130;
-    const bars = allBars.slice(-sliceLen);
+    // Track C3: `before` returns the previous page of older bars (ascending) for
+    // incremental chart prepend; normal requests keep the fixed range slice.
+    const HISTORY_PAGE_SIZE = 120;
+    let bars: DailyBar[];
+    let hasMore = false;
+    if (beforeSec !== undefined) {
+      const older = allBars.filter((b) => b.timestampSec < beforeSec);
+      hasMore = older.length > HISTORY_PAGE_SIZE;
+      bars = older.slice(-HISTORY_PAGE_SIZE);
+    } else {
+      bars = allBars.slice(-sliceLen);
+    }
     const minTs = bars.length > 0 ? bars[0].timestampSec : 0;
+    const maxTs = bars.length > 0 ? bars[bars.length - 1].timestampSec : 0;
 
     // Benchmark Track A1: label bars whose newest candle still sits on the deterministic
     // seed end date (seedData generator hardcodes 2026-12-04) so stale synthetic series
@@ -1645,12 +1659,16 @@ export class ValuePrismRepository {
     const dataStatus: 'live' | 'stale_seed' | 'none' =
       allBars.length === 0 ? 'none' : lastBarTs <= seedEndSec ? 'stale_seed' : 'live';
 
-    const sma20 = computeSmaSeries(allBars, 20).filter((p) => p.timestampSec >= minTs);
-    const sma50 = computeSmaSeries(allBars, 50).filter((p) => p.timestampSec >= minTs);
+    const sma20 = computeSmaSeries(allBars, 20).filter(
+      (p) => p.timestampSec >= minTs && p.timestampSec <= maxTs,
+    );
+    const sma50 = computeSmaSeries(allBars, 50).filter(
+      (p) => p.timestampSec >= minTs && p.timestampSec <= maxTs,
+    );
     const range52w = computeRange52W(allBars);
 
     let benchmarkSeries: { etfTicker: string; points: NormalizedReturnPoint[] } | null = null;
-    if (normalizedBenchmarkEtf && etfHoldings.length > 0) {
+    if (beforeSec === undefined && normalizedBenchmarkEtf && etfHoldings.length > 0) {
       const barsBySec = new Map<string, DailyBar[]>();
       for (const h of etfHoldings) {
         const p = primaryBySec.get(h.securityId);
@@ -1733,7 +1751,17 @@ export class ValuePrismRepository {
         return true;
       });
 
-    return { listing, bars, markers: uniqueMarkers, sma20, sma50, range52w, benchmarkSeries, dataStatus };
+    return {
+      listing,
+      bars,
+      markers: uniqueMarkers,
+      sma20,
+      sma50,
+      range52w,
+      benchmarkSeries,
+      dataStatus,
+      ...(beforeSec !== undefined ? { hasMore } : {}),
+    };
   }
 
   async getCompareBundle(

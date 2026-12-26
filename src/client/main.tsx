@@ -9,6 +9,14 @@ import './index.css';
 async function bootstrap() {
   prefetchInitialRoute(window.location.pathname);
 
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Offline shell is progressive enhancement; registration failures are non-fatal.
+      });
+    });
+  }
+
   const initialLocale = resolveInitialLocale();
   try {
     await loadLocaleDictionary(initialLocale);

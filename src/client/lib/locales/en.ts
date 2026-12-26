@@ -247,6 +247,7 @@ const EN_DICTIONARY = {
     'sync.evidence': 'Latest stored data',
     'sync.never': 'No record',
     'sync.noRuns': 'No batch sync has been recorded yet in this D1 instance. The stored-data timestamps below come from the seed dataset.',
+    'sync.offlineBanner': 'You are offline. Showing the last cached sync health snapshot when available.',
     'sync.historyTitle': 'Recent Sync Runs',
     'sync.quotaTitle': 'Provider Quotas (circuit breakers)',
     'sync.marketQuota': 'Twelve Data credits',

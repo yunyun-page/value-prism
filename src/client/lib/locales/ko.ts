@@ -249,6 +249,7 @@ const KO_DICTIONARY: Record<TranslationKey, string> = {
     'sync.evidence': '저장된 최신 데이터',
     'sync.never': '기록 없음',
     'sync.noRuns': '이 D1 인스턴스에서 아직 배치 동기화가 기록되지 않았습니다. 아래 데이터 기준시각은 시드 데이터 기준입니다.',
+    'sync.offlineBanner': '오프라인 상태입니다. 가능한 경우 마지막으로 캐시된 동기화 상태를 표시합니다.',
     'sync.historyTitle': '최근 동기화 실행 기록',
     'sync.quotaTitle': '공급자 할당량 (서킷 브레이커)',
     'sync.marketQuota': 'Twelve Data 크레딧',

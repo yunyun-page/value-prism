@@ -40,6 +40,9 @@ export function StockWorkbenchPage() {
     setSelectedListingId,
     activeTab,
     setActiveTab,
+    hasMoreHistory,
+    loadingHistory,
+    loadMoreHistory,
   } = workbench;
 
   const stockTitle =
@@ -85,6 +88,9 @@ export function StockWorkbenchPage() {
           selectedBenchmarkEtf={selectedBenchmarkEtf}
           onBenchmarkEtfChange={setSelectedBenchmarkEtf}
           dataStatus={chartDataStatus}
+          hasMoreHistory={hasMoreHistory}
+          loadingHistory={loadingHistory}
+          onLoadMoreHistory={loadMoreHistory}
         />
 
         <FactorRadarCard security={security} factorPercentiles={factorPercentiles} />

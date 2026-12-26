@@ -246,6 +246,48 @@ describe('Value Prism Hono Edge API Integration', () => {
     }
   });
 
+  it('GET /api/stocks/:figi/bars?before= paginates older history with hasMore and rejects invalid cursors', async () => {
+    const fullRes = await app.request('/api/stocks/BBG001S5V8V9/bars?range=1Y');
+    expect(fullRes.status).toBe(200);
+    const fullBody = (await fullRes.json()) as {
+      bars: Array<{ timestampSec: number }>;
+      hasMore?: boolean;
+    };
+    expect(fullBody.bars.length).toBe(180);
+    expect(fullBody.hasMore).toBeUndefined();
+
+    const lastTs = fullBody.bars[fullBody.bars.length - 1].timestampSec;
+    const olderRes = await app.request(`/api/stocks/BBG001S5V8V9/bars?range=1Y&before=${lastTs}`);
+    expect(olderRes.status).toBe(200);
+    const olderBody = (await olderRes.json()) as {
+      bars: Array<{ timestampSec: number }>;
+      sma20: Array<{ timestampSec: number }>;
+      hasMore?: boolean;
+      benchmarkSeries?: unknown;
+    };
+    expect(olderBody.bars).toHaveLength(120);
+    expect(olderBody.hasMore).toBe(true);
+    expect(olderBody.benchmarkSeries).toBeNull();
+    expect(olderBody.bars[olderBody.bars.length - 1].timestampSec).toBeLessThan(lastTs);
+    for (let i = 1; i < olderBody.bars.length; i += 1) {
+      expect(olderBody.bars[i].timestampSec).toBeGreaterThan(olderBody.bars[i - 1].timestampSec);
+    }
+    expect(olderBody.sma20.every((p) => p.timestampSec <= olderBody.bars[olderBody.bars.length - 1].timestampSec)).toBe(true);
+
+    const earliestTs = fullBody.bars[0].timestampSec;
+    const exhaustedRes = await app.request(`/api/stocks/BBG001S5V8V9/bars?range=1Y&before=${earliestTs}`);
+    expect(exhaustedRes.status).toBe(200);
+    const exhaustedBody = (await exhaustedRes.json()) as {
+      bars: Array<{ timestampSec: number }>;
+      hasMore?: boolean;
+    };
+    expect(exhaustedBody.bars).toEqual([]);
+    expect(exhaustedBody.hasMore).toBe(false);
+
+    const invalidRes = await app.request('/api/stocks/BBG001S5V8V9/bars?before=0');
+    expect(invalidRes.status).toBe(400);
+  });
+
   it('GET /api/etfs and /api/wire return ETF comparison matrix, diffs, and filings', async () => {
     const etfsRes = await app.request('/api/etfs');
     expect(etfsRes.status).toBe(200);

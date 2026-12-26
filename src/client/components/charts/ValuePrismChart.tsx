@@ -45,6 +45,9 @@ interface ValuePrismChartProps {
   selectedBenchmarkEtf?: string;
   onBenchmarkEtfChange?: (etf: string) => void;
   dataStatus?: 'live' | 'stale_seed' | 'none' | null;
+  hasMoreHistory?: boolean;
+  loadingHistory?: boolean;
+  onLoadMoreHistory?: () => void;
 }
 
 const EMPTY_SMA: SmaPoint[] = [];
@@ -165,6 +168,9 @@ export function ValuePrismChart({
   selectedBenchmarkEtf = '',
   onBenchmarkEtfChange,
   dataStatus = null,
+  hasMoreHistory = false,
+  loadingHistory = false,
+  onLoadMoreHistory,
 }: ValuePrismChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<OhlcvLegendHandle | null>(null);
@@ -183,6 +189,11 @@ export function ValuePrismChart({
   const lastHoverTimeRef = useRef<number | null>(null);
   const pendingBarRef = useRef<DailyBar | null>(null);
   const rafIdRef = useRef<number | null>(null);
+  const prevBarsRef = useRef<DailyBar[]>([]);
+  const historyLoadStateRef = useRef<{ hasMore: boolean; loading: boolean; onLoad?: () => void }>({
+    hasMore: false,
+    loading: false,
+  });
 
   const { theme } = useTheme();
   const { locale, t } = useI18n();
@@ -224,6 +235,14 @@ export function ValuePrismChart({
     markersRef.current = markers;
   }, [markers]);
 
+  useEffect(() => {
+    historyLoadStateRef.current = {
+      hasMore: hasMoreHistory,
+      loading: loadingHistory,
+      onLoad: onLoadMoreHistory,
+    };
+  }, [hasMoreHistory, loadingHistory, onLoadMoreHistory]);
+
   // 1. Mount chart, ResizeObserver, and crosshair subscription once
   useEffect(() => {
     const el = containerRef.current;
@@ -262,6 +281,17 @@ export function ValuePrismChart({
 
     chart.subscribeCrosshairMove(handleCrosshairMove);
 
+    // Track C3: lazily prepend older bars when the visible logical range reaches the left edge.
+    const timeScale = chart.timeScale();
+    const handleVisibleRangeChange = (range: { from: number; to: number } | null) => {
+      if (!range) return;
+      const state = historyLoadStateRef.current;
+      if (range.from <= 2 && state.hasMore && !state.loading) {
+        state.onLoad?.();
+      }
+    };
+    timeScale.subscribeVisibleLogicalRangeChange?.(handleVisibleRangeChange);
+
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
         if (entry.contentRect.width > 0) {
@@ -280,6 +310,7 @@ export function ValuePrismChart({
       pendingBarRef.current = null;
       ro.disconnect();
       chart.unsubscribeCrosshairMove?.(handleCrosshairMove);
+      timeScale.unsubscribeVisibleLogicalRangeChange?.(handleVisibleRangeChange);
       markersPluginRef.current?.detach();
       markersPluginRef.current = null;
       primarySeriesRef.current = null;
@@ -465,14 +496,35 @@ export function ValuePrismChart({
       volumeSeriesRef.current = volumeSeries;
     }
 
-    chart.timeScale().fitContent();
-    const visibleRange = chart.timeScale().getVisibleLogicalRange();
-    if (visibleRange) {
+    const previousBars = prevBarsRef.current;
+    const previousFirstTs = previousBars.length > 0 ? previousBars[0].timestampSec : null;
+    const previousLastTs =
+      previousBars.length > 0 ? previousBars[previousBars.length - 1].timestampSec : null;
+    const prependedCount =
+      previousFirstTs !== null &&
+      sortedBars.length > 0 &&
+      sortedBars[0].timestampSec < previousFirstTs &&
+      sortedBars[sortedBars.length - 1].timestampSec === previousLastTs
+        ? sortedBars.findIndex((bar) => bar.timestampSec >= previousFirstTs)
+        : 0;
+    const previousVisibleRange = chart.timeScale().getVisibleLogicalRange();
+    if (prependedCount > 0 && previousVisibleRange) {
+      // Preserve the user's viewport when older bars are prepended at the left edge.
       chart.timeScale().setVisibleLogicalRange({
-        from: visibleRange.from - 1.5,
-        to: visibleRange.to + (markersRef.current.length > 0 && !isBenchmarkMode ? 8 : 2),
+        from: previousVisibleRange.from + prependedCount,
+        to: previousVisibleRange.to + prependedCount,
       });
+    } else {
+      chart.timeScale().fitContent();
+      const visibleRange = chart.timeScale().getVisibleLogicalRange();
+      if (visibleRange) {
+        chart.timeScale().setVisibleLogicalRange({
+          from: visibleRange.from - 1.5,
+          to: visibleRange.to + (markersRef.current.length > 0 && !isBenchmarkMode ? 8 : 2),
+        });
+      }
     }
+    prevBarsRef.current = sortedBars;
   }, [sortedBars, chartMode, isBenchmarkMode, benchmarkSeries]);
 
   // 4. Sync event markers on primary series via v5 createSeriesMarkers plugin

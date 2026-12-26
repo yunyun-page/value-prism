@@ -15,7 +15,7 @@ import { SyncSummaryCards } from './components/SyncSummaryCards';
  */
 export function SyncStatusPage() {
   const { t } = useI18n();
-  const { data, loading, refreshing, error, nowTick, paused, togglePaused, load } = useSyncHealth();
+  const { data, loading, refreshing, error, nowTick, paused, togglePaused, load, online } = useSyncHealth();
   const [lastToggleAction, setLastToggleAction] = useState<'paused' | 'resumed' | null>(null);
 
   const handleTogglePause = () => {
@@ -42,6 +42,16 @@ export function SyncStatusPage() {
   return (
     <div className="space-y-6" aria-busy={loading}>
       <StatusAnnouncer visuallyHidden message={pauseAnnouncement} />
+
+      {!online && (
+        <p
+          role="status"
+          className="text-xs font-medium rounded-lg border px-3 py-2"
+          style={{ color: 'var(--warning-ink)', background: 'var(--warning-soft)', borderColor: 'var(--warning)' }}
+        >
+          {t('sync.offlineBanner')}
+        </p>
+      )}
 
       {/* Header + overall status */}
       <SyncHeader

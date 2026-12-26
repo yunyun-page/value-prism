@@ -148,6 +148,8 @@ export const BarsParamsSchema = z.object({
   listingId: z.optional(z.string().check(z.maxLength(64))),
   range: z._default(z.enum(['1M', '3M', '6M', '1Y']), '6M'),
   benchmarkEtf: z.optional(z.string().check(z.maxLength(10))),
+  // Older-history cursor (UTC seconds) for incremental chart prepend (Track C3).
+  before: z.optional(z.coerce.number().check(z.int(), z.minimum(1))),
 });
 
 export const PortfolioXRayBodySchema = z.object({

@@ -5,6 +5,62 @@ import type { SyncHealthReport } from '@/shared/types';
 export const AUTO_REFRESH_MS = 60_000;
 export const TICK_MS = 30_000;
 export const SYNC_AUTO_REFRESH_PAUSED_KEY = 'value-prism-sync-auto-refresh-paused';
+export const SYNC_HEALTH_CACHE_KEY = 'value-prism-sync-health-cache';
+
+type SyncHealthCacheStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function resolveStorage(storage?: SyncHealthCacheStorage | null): SyncHealthCacheStorage | null {
+  if (storage !== undefined) return storage;
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reads the last persisted sync-health snapshot used when the network is offline. */
+export function readCachedSyncHealth(
+  storage?: SyncHealthCacheStorage | null,
+): SyncHealthReport | null {
+  const target = resolveStorage(storage);
+  if (!target) return null;
+  try {
+    const raw = target.getItem(SYNC_HEALTH_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { report?: Partial<SyncHealthReport> } | null;
+    if (!parsed?.report || !Array.isArray(parsed.report.sources)) return null;
+    return parsed.report as SyncHealthReport;
+  } catch {
+    return null;
+  }
+}
+
+/** Persists the latest sync-health report for offline viewing (best-effort). */
+export function writeCachedSyncHealth(
+  report: SyncHealthReport,
+  storage?: SyncHealthCacheStorage | null,
+): void {
+  const target = resolveStorage(storage);
+  if (!target) return;
+  try {
+    target.setItem(SYNC_HEALTH_CACHE_KEY, JSON.stringify({ report, savedAt: Date.now() }));
+  } catch {
+    // ignore quota/storage errors
+  }
+}
+
+async function fetchSyncHealthWithOfflineFallback(signal: AbortSignal): Promise<SyncHealthReport> {
+  try {
+    const report = await fetchJson<SyncHealthReport>('/api/sync/health', { signal });
+    writeCachedSyncHealth(report);
+    return report;
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    const cached = readCachedSyncHealth();
+    if (cached) return cached;
+    throw err;
+  }
+}
 
 export function readPausedPreference(storage?: Pick<Storage, 'getItem'> | null): boolean {
   try {
@@ -70,7 +126,7 @@ function isAbortError(err: unknown): boolean {
  */
 export function createSyncHealthController(options: SyncHealthControllerOptions): SyncHealthController {
   const {
-    fetcher = (signal) => fetchJson<SyncHealthReport>('/api/sync/health', { signal }),
+    fetcher = fetchSyncHealthWithOfflineFallback,
     doc,
     now = () => Date.now(),
     autoRefreshMs = AUTO_REFRESH_MS,
@@ -193,6 +249,9 @@ export function useSyncHealth() {
   const [error, setError] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [paused, setPaused] = useState<boolean>(() => readPausedPreference());
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
   const initialPausedRef = useRef(paused);
   const pausedRef = useRef(paused);
   const controllerRef = useRef<SyncHealthController | null>(null);
@@ -219,6 +278,19 @@ export function useSyncHealth() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const update = () => {
+      setOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+    };
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
   const load = useCallback(async () => {
     await controllerRef.current?.load();
   }, []);
@@ -234,5 +306,5 @@ export function useSyncHealth() {
     setPaused(next);
   }, []);
 
-  return { data, loading, refreshing, error, nowTick, paused, togglePaused, load };
+  return { data, loading, refreshing, error, nowTick, paused, togglePaused, load, online };
 }

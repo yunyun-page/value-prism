@@ -149,6 +149,7 @@ export function registerSecurityRoutes(app: ApiApp): void {
       parsed.data.listingId,
       parsed.data.range,
       parsed.data.benchmarkEtf,
+      parsed.data.before,
     );
     if (!result) {
       return c.json({ error: `Bars not found for ${figi}` }, 404);
