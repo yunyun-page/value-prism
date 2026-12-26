@@ -12,6 +12,9 @@ function loadSeedData(): Promise<typeof import('./seedData')> {
   return seedDataPromise;
 }
 
+/** Deterministic seed bars (generateDeterministicBarsForListing) always end on this UTC date. */
+export const SEED_BARS_END_DATE_ISO = '2026-12-04';
+
 const INIT_STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS anchor_etfs (
     id TEXT PRIMARY KEY, ticker TEXT NOT NULL UNIQUE, name TEXT NOT NULL, issuer TEXT NOT NULL,
@@ -420,12 +423,29 @@ export async function ensureBarsForListing(db: D1Database, listingId: string): P
   await ensureBarsForListings(db, [listingId]);
 }
 
+export interface EnsureBarsOptions {
+  /**
+   * When false (production edge), deterministic seed bars are never written to D1:
+   * listings without live provider data render "no chart data" instead of synthetic OHLCV.
+   * Defaults to true so tests, preview, and local dev keep the deterministic seed path.
+   */
+  allowSyntheticBars?: boolean;
+}
+
 /**
  * Batched version of {@link ensureBarsForListing}: filters out listings already verified
  * in this isolate, checks all remaining listings in one GROUP BY query per 50-ID chunk,
  * seeds only listings with fewer than 100 bars, and caches verified IDs.
  */
-export async function ensureBarsForListings(db: D1Database, listingIds: string[]): Promise<void> {
+export async function ensureBarsForListings(
+  db: D1Database,
+  listingIds: string[],
+  options: EnsureBarsOptions = {},
+): Promise<void> {
+  if (options.allowSyntheticBars === false) {
+    // Production guard (benchmark Track A1): never synthesize market data at request time.
+    return;
+  }
   let verified = verifiedBarListings.get(db);
   const unverified = Array.from(new Set(listingIds)).filter((id) => !verified?.has(id));
   if (unverified.length === 0) {

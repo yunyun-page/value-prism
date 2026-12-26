@@ -9,7 +9,7 @@ export type ApiContext = Context<{ Bindings: Env }>;
 
 /** Per-request repository bound to the ambient D1 binding (or in-memory seed). */
 export function repoOf(c: ApiContext): ValuePrismRepository {
-  return new ValuePrismRepository(c.env?.DB);
+  return new ValuePrismRepository(c.env?.DB, c.env);
 }
 
 /** Per-request cache bound to the ambient KV binding (or in-memory). */

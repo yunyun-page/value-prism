@@ -38,6 +38,7 @@ export interface StockBarsResponse {
   sma50?: SmaPoint[];
   range52w?: Range52W;
   benchmarkSeries?: { etfTicker: string; points: NormalizedReturnPoint[] } | null;
+  dataStatus?: 'live' | 'stale_seed' | 'none';
 }
 
 export type StockDetailTab = 'news' | 'filings' | 'etfs';

@@ -29,6 +29,7 @@ export function StockWorkbenchPage() {
     sma50,
     range52w,
     benchmarkSeries,
+    chartDataStatus,
     barsError,
     refetchBars,
     activeListing,
@@ -83,6 +84,7 @@ export function StockWorkbenchPage() {
           availableEtfs={etfHoldings.map((h) => h.etfTicker)}
           selectedBenchmarkEtf={selectedBenchmarkEtf}
           onBenchmarkEtfChange={setSelectedBenchmarkEtf}
+          dataStatus={chartDataStatus}
         />
 
         <FactorRadarCard security={security} factorPercentiles={factorPercentiles} />

@@ -306,6 +306,7 @@ const KO_DICTIONARY: Record<TranslationKey, string> = {
     'chart.rowsUnit': '행',
     'chart.tableReference': '일자별 상세 수치는 아래 펼치기 데이터 표에서 확인할 수 있습니다.',
     'chart.noData': '선택한 기간의 차트 데이터가 없습니다.',
+    'chart.dataStatusStaleSeed': '시드 합성 봉 — 합성 참조 시세',
     'chart.priceChartLabel': '가격 및 거래량 차트',
     'chart.relativeReturnChartLabel': '상대 수익률 차트 대비',
     'chart.tradingDays': '거래일',

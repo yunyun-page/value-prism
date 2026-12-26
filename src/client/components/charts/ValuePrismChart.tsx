@@ -44,6 +44,7 @@ interface ValuePrismChartProps {
   availableEtfs?: string[];
   selectedBenchmarkEtf?: string;
   onBenchmarkEtfChange?: (etf: string) => void;
+  dataStatus?: 'live' | 'stale_seed' | 'none' | null;
 }
 
 const EMPTY_SMA: SmaPoint[] = [];
@@ -163,6 +164,7 @@ export function ValuePrismChart({
   availableEtfs = EMPTY_ETFS,
   selectedBenchmarkEtf = '',
   onBenchmarkEtfChange,
+  dataStatus = null,
 }: ValuePrismChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const legendRef = useRef<OhlcvLegendHandle | null>(null);
@@ -740,6 +742,12 @@ export function ValuePrismChart({
   const headerSubrow = (
     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num" style={{ color: 'var(--ink-muted)' }}>
       <OhlcvLegend ref={legendRef} latestBar={latestBar} />
+
+      {dataStatus === 'stale_seed' && (
+        <span className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-sans" style={{ borderColor: 'var(--warning)', color: 'var(--warning-ink)' }}>
+          {t('chart.dataStatusStaleSeed')}
+        </span>
+      )}
 
       <div className="flex items-center gap-3 font-sans">
         <span className="inline-flex items-center gap-1">

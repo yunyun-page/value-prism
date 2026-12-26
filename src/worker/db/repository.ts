@@ -39,7 +39,7 @@ import type {
 } from '@/shared/types';
 import { buildPrimaryListingMap, buildPrimaryTickerMap, type ListingRef } from '../lib/listings';
 import { MAX_SCREENER_FILTER_TOKENS } from '../schemas';
-import { ensureBarsForListings, ensureDatabaseReady, rebuildFtsSearchIndex } from './bootstrap';
+import { ensureBarsForListings, ensureDatabaseReady, rebuildFtsSearchIndex, SEED_BARS_END_DATE_ISO } from './bootstrap';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
 import { SEED_AS_OF_DATE, SEED_ECB_FX_RATES, SEED_ECB_RATE_MAP } from './fxFallback';
 
@@ -315,7 +315,10 @@ export interface ScreenerRow extends Security {
 const IN_MEMORY_WATCHLISTS = new Map<string, string[]>();
 
 export class ValuePrismRepository {
-  constructor(private readonly db?: D1Database) {}
+  constructor(
+    private readonly db?: D1Database,
+    private readonly env?: { ENVIRONMENT?: string },
+  ) {}
 
   async init(): Promise<void> {
     if (this.db) {
@@ -1395,7 +1398,15 @@ export class ValuePrismRepository {
    * Batched OHLCV loader for multiple listings: verifies/seeds all unverified listings in
    * one grouped check, then fetches daily_bars in 50-ID chunks ordered by (listing_id, timestamp_sec).
    */
-  private async loadBarsForListings(listings: ExchangeListing[]): Promise<Map<string, DailyBar[]>> {
+  private allowSyntheticBars(): boolean {
+    // Benchmark Track A1: the production edge must never synthesize market data at request time.
+    return this.env ? this.env.ENVIRONMENT !== 'production' : true;
+  }
+
+  private async loadBarsForListings(
+    listings: ExchangeListing[],
+    allowSyntheticBars: boolean,
+  ): Promise<Map<string, DailyBar[]>> {
     const uniqueListings = new Map<string, ExchangeListing>();
     for (const listing of listings) {
       if (!uniqueListings.has(listing.id)) {
@@ -1407,7 +1418,7 @@ export class ValuePrismRepository {
 
     if (this.db) {
       const listingIds = Array.from(uniqueListings.keys());
-      await ensureBarsForListings(this.db, listingIds);
+      await ensureBarsForListings(this.db, listingIds, { allowSyntheticBars });
 
       for (const id of listingIds) {
         barsByListing.set(id, []);
@@ -1450,6 +1461,11 @@ export class ValuePrismRepository {
       return barsByListing;
     }
 
+    if (!allowSyntheticBars) {
+      // Production edge without a D1 binding must not fall back to synthetic bars either.
+      return barsByListing;
+    }
+
     const { generateDeterministicBarsForListing } = await loadSeedData();
     for (const [id, listing] of uniqueListings) {
       barsByListing.set(id, generateDeterministicBarsForListing(listing, 180));
@@ -1470,6 +1486,7 @@ export class ValuePrismRepository {
     sma50: SmaPoint[];
     range52w: Range52W;
     benchmarkSeries: { etfTicker: string; points: NormalizedReturnPoint[] } | null;
+    dataStatus: 'live' | 'stale_seed' | 'none';
   } | null> {
     const normalizedBenchmarkEtf = benchmarkEtf?.trim() ? benchmarkEtf.trim().toUpperCase() : undefined;
 
@@ -1516,7 +1533,7 @@ export class ValuePrismRepository {
 
     // Wave 3 (cold: Waves 3-4): load target + constituent bars in one batch while event queries finish
     const [barsByListing, filings, news, diffs] = await Promise.all([
-      this.loadBarsForListings(Array.from(requiredListings.values())),
+      this.loadBarsForListings(Array.from(requiredListings.values()), this.allowSyntheticBars()),
       filingsPromise,
       newsPromise,
       diffsPromise,
@@ -1527,6 +1544,14 @@ export class ValuePrismRepository {
     const sliceLen = limitByRange[range] ?? 130;
     const bars = allBars.slice(-sliceLen);
     const minTs = bars.length > 0 ? bars[0].timestampSec : 0;
+
+    // Benchmark Track A1: label bars whose newest candle still sits on the deterministic
+    // seed end date (seedData generator hardcodes 2026-12-04) so stale synthetic series
+    // are never mistaken for live provider data.
+    const lastBarTs = allBars.length > 0 ? allBars[allBars.length - 1].timestampSec : 0;
+    const seedEndSec = Math.floor(Date.parse(`${SEED_BARS_END_DATE_ISO}T00:00:00.000Z`) / 1000);
+    const dataStatus: 'live' | 'stale_seed' | 'none' =
+      allBars.length === 0 ? 'none' : lastBarTs <= seedEndSec ? 'stale_seed' : 'live';
 
     const sma20 = computeSmaSeries(allBars, 20).filter((p) => p.timestampSec >= minTs);
     const sma50 = computeSmaSeries(allBars, 50).filter((p) => p.timestampSec >= minTs);
@@ -1616,7 +1641,7 @@ export class ValuePrismRepository {
         return true;
       });
 
-    return { listing, bars, markers: uniqueMarkers, sma20, sma50, range52w, benchmarkSeries };
+    return { listing, bars, markers: uniqueMarkers, sma20, sma50, range52w, benchmarkSeries, dataStatus };
   }
 
   async getCompareBundle(
@@ -1657,7 +1682,7 @@ export class ValuePrismRepository {
     if (primaryListings.length === 0) return [];
 
     // Wave 3 (cold: Waves 3-4): load all primary listing bars in one batched query
-    const barsByListing = await this.loadBarsForListings(primaryListings);
+    const barsByListing = await this.loadBarsForListings(primaryListings, this.allowSyntheticBars());
 
     const items: CompareSecurityItem[] = [];
     for (const security of securities) {

@@ -173,7 +173,7 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
   const enabledStages = new Set<SyncStage>(options.stages && options.stages.length > 0 ? options.stages : ALL_SYNC_STAGES);
   const fetchImpl: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const cache = options.cacheOverride ?? createCacheStore(options.env.VALUE_PRISM_KV);
-  const repo = new ValuePrismRepository(options.env.DB);
+  const repo = new ValuePrismRepository(options.env.DB, options.env);
   const geminiEnabled = isGeminiEnabled(options.env);
   const geminiMode = getGeminiMode(options.env);
   const clients =

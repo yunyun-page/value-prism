@@ -34,6 +34,7 @@ export function useStockWorkbench() {
   const sma50 = barsData?.sma50 ?? [];
   const range52w = barsData?.range52w ?? null;
   const benchmarkSeries = barsData?.benchmarkSeries ?? null;
+  const chartDataStatus = barsData?.dataStatus ?? null;
 
   const defaultPrimaryListing = detail ? (detail.listings.find((l) => l.isPrimary) ?? detail.listings[0]) : null;
   const activeListingId = selectedListingId || defaultPrimaryListing?.id || '';
@@ -51,6 +52,7 @@ export function useStockWorkbench() {
     sma50,
     range52w,
     benchmarkSeries,
+    chartDataStatus,
     barsError,
     refetchBars,
     activeListing,

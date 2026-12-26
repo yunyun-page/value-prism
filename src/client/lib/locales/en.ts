@@ -304,6 +304,7 @@ const EN_DICTIONARY = {
     'chart.rowsUnit': 'rows',
     'chart.tableReference': 'Full per-date values are available in the expandable data table below.',
     'chart.noData': 'No chart data available for this timeframe.',
+    'chart.dataStatusStaleSeed': 'Stale seed bars — synthetic reference series',
     'chart.priceChartLabel': 'Price and volume chart',
     'chart.relativeReturnChartLabel': 'Relative return chart versus',
     'chart.tradingDays': 'trading days',
