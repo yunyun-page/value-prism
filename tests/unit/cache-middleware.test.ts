@@ -433,7 +433,7 @@ describe('KvCacheStore.deleteByPrefix and invalidateHttpCaches', () => {
       delete: vi.fn(async (key: string) => {
         inFlight += 1;
         peakInFlight = Math.max(peakInFlight, inFlight);
-        await new Promise((resolve) => setTimeout(resolve, 2));
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
         deleted.push(key);
         inFlight -= 1;
       }),
@@ -582,6 +582,7 @@ describe('createHttpCacheMiddleware L2 KV write offloading', () => {
     };
     process.on('unhandledRejection', onUnhandled);
 
+    vi.useFakeTimers();
     try {
       const { executionCtx, waitUntil, pending } = createMockExecutionContext();
       const res = await app.fetch(
@@ -598,9 +599,10 @@ describe('createHttpCacheMiddleware L2 KV write offloading', () => {
 
       rejectKvPut(new Error('KV write failed'));
       await expect(Promise.all(pending)).resolves.toEqual([undefined]);
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await vi.advanceTimersByTimeAsync(50);
       expect(unhandled).toEqual([]);
     } finally {
+      vi.useRealTimers();
       process.off('unhandledRejection', onUnhandled);
     }
   });
@@ -616,7 +618,7 @@ describe('createHttpCacheMiddleware L2 KV write offloading', () => {
     const okKv = {
       get: vi.fn(async (key: string) => kvStore.get(key) ?? null),
       put: vi.fn(async (key: string, value: string) => {
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
         kvStore.set(key, value);
       }),
     } as unknown as NonNullable<Env['VALUE_PRISM_KV']>;
