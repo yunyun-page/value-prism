@@ -23,6 +23,7 @@ import {
 import en from '@/client/lib/locales/en';
 import ko from '@/client/lib/locales/ko';
 import type { SyncHealthReport, ValueTrapReport } from '@/shared/types';
+import { assertBuildPresent } from '../helpers/assertBuildPresent';
 
 const DICTIONARY: Record<Locale, Record<TranslationKey, string>> = { en, ko };
 
@@ -339,7 +340,7 @@ describe('i18n dictionary parity', () => {
     const distClientDir = path.resolve(process.cwd(), 'dist/client');
     const distHtmlPath = path.join(distClientDir, 'index.html');
     const assetsDir = path.join(distClientDir, 'assets');
-    if (!fs.existsSync(distHtmlPath) || !fs.existsSync(assetsDir)) {
+    if (!assertBuildPresent(distHtmlPath) || !fs.existsSync(assetsDir)) {
       return;
     }
 

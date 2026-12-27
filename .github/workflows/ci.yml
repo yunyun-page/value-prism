@@ -48,6 +48,11 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Bundle & locale audits against production build
+        env:
+          REQUIRE_BUNDLE_AUDIT: '1'
+        run: npx vitest run tests/unit/worker-bundle-audit.test.ts tests/unit/client-bundle-audit.test.ts tests/unit/static-audit.test.ts tests/unit/i18n-parity.test.ts
+
       - name: Assert no source maps or secrets leaked into the build output
         shell: bash
         run: |
