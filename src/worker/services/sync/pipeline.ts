@@ -236,11 +236,18 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         const norm = normalizeNportIssuerName(s.name);
         if (norm) secByCountryNormName.set(`${s.countryCode.toUpperCase()}:${norm}`, s);
       }
+      const secById = new Map(existingSecs.map((s) => [s.id, s]));
+      const holdingsByEtf = new Map<string, typeof existingHoldings>();
+      for (const eh of existingHoldings) {
+        const list = holdingsByEtf.get(eh.etfTicker);
+        if (list) list.push(eh);
+        else holdingsByEtf.set(eh.etfTicker, [eh]);
+      }
       for (const l of existingListings) {
         if (l.isPrimary || !primaryTickerBySec.has(l.securityId)) {
           primaryTickerBySec.set(l.securityId, l.localTicker);
         }
-        const sec = existingSecs.find((s) => s.id === l.securityId);
+        const sec = secById.get(l.securityId);
         if (sec) {
           secByCountryTicker.set(`${sec.countryCode.toUpperCase()}:${l.localTicker.toUpperCase()}`, sec);
         }
@@ -258,14 +265,29 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
       // 0A. SEC EDGAR Form N-PORT for 5 US-listed Anchor ETFs (VLUE, EFV, VTV, DFIV, AVDV)
       if (!hasSyntheticCsv && options.env.SEC_EDGAR_USER_AGENT?.includes('@')) {
         const secLimiter = new SecRateLimiter(8);
-        for (const spec of US_ANCHOR_ETF_NPORT_SPECS) {
+        const userAgent = options.env.SEC_EDGAR_USER_AGENT;
+        const fetchedNports = await mapWithConcurrency(
+          US_ANCHOR_ETF_NPORT_SPECS,
+          4,
+          async (spec) => {
+            try {
+              const nport = await fetchLatestSecNportHoldings(spec, userAgent, {
+                limiter: secLimiter,
+                fetchImpl,
+                cache,
+                timeoutMs: 15_000,
+              });
+              return { spec, nport, error: null as string | null };
+            } catch (err) {
+              return { spec, nport: null, error: err instanceof Error ? err.message : 'fetch failed' };
+            }
+          },
+        );
+        for (const fetched of fetchedNports) {
+          const { spec } = fetched;
           try {
-            const nport = await fetchLatestSecNportHoldings(spec, options.env.SEC_EDGAR_USER_AGENT, {
-              limiter: secLimiter,
-              fetchImpl,
-              cache,
-              timeoutMs: 15_000,
-            });
+            if (fetched.error) throw new Error(fetched.error);
+            const nport = fetched.nport;
             if (!nport || nport.holdings.length === 0) continue;
             allowlistRejected += nport.allowlistRejected;
 
@@ -321,10 +343,9 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
               });
             }
 
-            const prevForEtf: IngestedEtfHolding[] = existingHoldings
-              .filter((eh) => eh.etfTicker === spec.ticker)
+            const prevForEtf: IngestedEtfHolding[] = (holdingsByEtf.get(spec.ticker) ?? [])
               .map((eh) => {
-                const s = existingSecs.find((x) => x.id === eh.securityId);
+                const s = secById.get(eh.securityId);
                 return {
                   etfTicker: spec.ticker,
                   ticker: primaryTickerBySec.get(eh.securityId) ?? '',
@@ -384,13 +405,23 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
       // 0B. iShares CSV direct path (retained with HTML guard + existing-only fallback)
       if (shouldFetchLiveCsv && !hasSyntheticCsv) {
         const nportCovered = new Set(nportSyncedEtfs.map((s) => s.split('(')[0]));
-        for (const [etfTicker, url] of Object.entries(ISHARES_PUBLIC_CSV_SOURCES)) {
-          if (nportCovered.has(etfTicker)) continue;
-          try {
-            csvByEtf[etfTicker] = await fetchEtfHoldingsCsv(url, fetchImpl, 15_000);
-          } catch (err) {
-            liveErrors.push(`${etfTicker}: ${err instanceof Error ? err.message : 'fetch failed'}`);
-          }
+        const pendingSources = Object.entries(ISHARES_PUBLIC_CSV_SOURCES).filter(
+          ([etfTicker]) => !nportCovered.has(etfTicker),
+        );
+        const fetchedCsvs = await mapWithConcurrency(
+          pendingSources,
+          3,
+          async ([etfTicker, url]) => {
+            try {
+              return { etfTicker, csv: await fetchEtfHoldingsCsv(url, fetchImpl, 15_000), error: null as string | null };
+            } catch (err) {
+              return { etfTicker, csv: null, error: err instanceof Error ? err.message : 'fetch failed' };
+            }
+          },
+        );
+        for (const item of fetchedCsvs) {
+          if (item.csv !== null) csvByEtf[item.etfTicker] = item.csv;
+          else if (item.error) liveErrors.push(`${item.etfTicker}: ${item.error}`);
         }
       }
 
@@ -830,20 +861,32 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
     const t0 = Date.now();
     try {
       const [securities, listings] = await Promise.all([repo.getAllSecurities(), repo.getAllListings()]);
+      const secById = new Map(securities.map((s) => [s.id, s]));
       const xtksMap = new Map<string, { sec: (typeof securities)[number]; ticker: string }>();
+      const usTickers: string[] = [];
+      const primaryListingByUpperTicker = new Map<string, (typeof listings)[number]>();
       for (const l of listings) {
+        if (l.isPrimary) {
+          const upperTicker = l.localTicker.toUpperCase();
+          if (!primaryListingByUpperTicker.has(upperTicker)) {
+            primaryListingByUpperTicker.set(upperTicker, l);
+          }
+        }
         if (l.mic === 'XTKS') {
-          const sec = securities.find((s) => s.id === l.securityId);
+          const sec = secById.get(l.securityId);
           if (sec) xtksMap.set(l.localTicker, { sec, ticker: l.localTicker });
+        }
+        if ((l.mic === 'XNYS' || l.mic === 'XNAS') && l.isPrimary) {
+          usTickers.push(l.localTicker);
         }
       }
 
-      const newFilings: RegulatoryFiling[] = [];
-      // Fault isolation: an EDINET outage (e.g. HTTP 403 from Worker egress)
-      // must not abort the SEC EDGAR half of this stage.
-      let edinetError: string | null = null;
-
-      if (options.env.EDINET_API_KEY) {
+      // Fetch EDINET and SEC EDGAR concurrently; EDINET outages stay fault-isolated
+      // while SEC failures surface to the stage-level error handler as before.
+      const fetchEdinetFilings = async (): Promise<{ filings: RegulatoryFiling[]; error: string | null; rejected: number }> => {
+        const collected: RegulatoryFiling[] = [];
+        let rejected = 0;
+        if (!options.env.EDINET_API_KEY) return { filings: collected, error: null, rejected };
         try {
           const today = new Date().toISOString().slice(0, 10);
           const docs = await fetchJapanEdinetDocuments(
@@ -852,45 +895,44 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
             new Set(xtksMap.keys()),
             fetchImpl,
           );
-        for (const doc of docs) {
-          const match = xtksMap.get(doc.xtksTicker);
-          if (!match) continue;
-          const check = validateDevelopedEquity({
-            symbol: match.ticker,
-            countryCode: match.sec.countryCode,
-            mic: 'XTKS',
-            assetClass: 'EQUITY',
-          });
-          if (!check.allowed) {
-            allowlistRejected += 1;
-            continue;
-          }
-          newFilings.push({
-            id: `fil-edinet-${doc.docId}`,
-            securityId: match.sec.id,
-            shareClassFigi: match.sec.shareClassFigi,
-            primaryTicker: match.ticker,
-            securityName: match.sec.name,
-            countryCode: match.sec.countryCode,
-            regime: 'JP_EDINET',
-            docCode: doc.docCode,
-            title: doc.description || `EDINET Filing ${doc.docCode}`,
-            filedAt: doc.submittedAt,
-            sourceUrl: doc.sourceUrl,
-            catalystTag: mapEdinetDocCodeToCatalyst(doc.docCode),
-            aiSummary: `Japan FSA EDINET Doc ${doc.docCode} filed by ${doc.filerName}.`,
-            aiProvenance: buildAiProvenance('gemini-3.5-flash-lite', [doc.sourceUrl]),
+          for (const doc of docs) {
+            const match = xtksMap.get(doc.xtksTicker);
+            if (!match) continue;
+            const check = validateDevelopedEquity({
+              symbol: match.ticker,
+              countryCode: match.sec.countryCode,
+              mic: 'XTKS',
+              assetClass: 'EQUITY',
+            });
+            if (!check.allowed) {
+              rejected += 1;
+              continue;
+            }
+            collected.push({
+              id: `fil-edinet-${doc.docId}`,
+              securityId: match.sec.id,
+              shareClassFigi: match.sec.shareClassFigi,
+              primaryTicker: match.ticker,
+              securityName: match.sec.name,
+              countryCode: match.sec.countryCode,
+              regime: 'JP_EDINET',
+              docCode: doc.docCode,
+              title: doc.description || `EDINET Filing ${doc.docCode}`,
+              filedAt: doc.submittedAt,
+              sourceUrl: doc.sourceUrl,
+              catalystTag: mapEdinetDocCodeToCatalyst(doc.docCode),
+              aiSummary: `Japan FSA EDINET Doc ${doc.docCode} filed by ${doc.filerName}.`,
+              aiProvenance: buildAiProvenance('gemini-3.5-flash-lite', [doc.sourceUrl]),
             });
           }
+          return { filings: collected, error: null, rejected };
         } catch (err) {
-          edinetError = err instanceof Error ? err.message : 'EDINET fetch failed';
+          return { filings: collected, error: err instanceof Error ? err.message : 'EDINET fetch failed', rejected };
         }
-      }
+      };
 
-      if (options.env.SEC_EDGAR_USER_AGENT && options.env.SEC_EDGAR_USER_AGENT.includes('@')) {
-        const usTickers = listings
-          .filter((l) => (l.mic === 'XNYS' || l.mic === 'XNAS') && l.isPrimary)
-          .map((l) => l.localTicker);
+      const fetchSecEdgarFilings = async (): Promise<RegulatoryFiling[]> => {
+        if (!options.env.SEC_EDGAR_USER_AGENT || !options.env.SEC_EDGAR_USER_AGENT.includes('@')) return [];
         const secFilings = await fetchUniverseSecFilings(
           options.env.SEC_EDGAR_USER_AGENT,
           usTickers,
@@ -898,11 +940,12 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
           fetchImpl,
           2,
         );
+        const collected: RegulatoryFiling[] = [];
         for (const sf of secFilings) {
-          const lst = listings.find((l) => l.localTicker.toUpperCase() === sf.ticker && l.isPrimary);
-          const sec = lst ? securities.find((s) => s.id === lst.securityId) : undefined;
+          const lst = primaryListingByUpperTicker.get(sf.ticker.toUpperCase());
+          const sec = lst ? secById.get(lst.securityId) : undefined;
           if (!sec) continue;
-          newFilings.push({
+          collected.push({
             id: `fil-sec-${sf.accessionNumber}`,
             securityId: sec.id,
             shareClassFigi: sec.shareClassFigi,
@@ -919,7 +962,13 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
             aiProvenance: buildAiProvenance('gemini-3.5-flash-lite', [sf.sourceUrl]),
           });
         }
-      }
+        return collected;
+      };
+
+      const [edinetResult, secFilings] = await Promise.all([fetchEdinetFilings(), fetchSecEdgarFilings()]);
+      allowlistRejected += edinetResult.rejected;
+      const edinetError = edinetResult.error;
+      const newFilings: RegulatoryFiling[] = [...edinetResult.filings, ...secFilings];
 
       if (newFilings.length > 0) {
         filingsUpserted = await repo.upsertRegulatoryFilings(newFilings);

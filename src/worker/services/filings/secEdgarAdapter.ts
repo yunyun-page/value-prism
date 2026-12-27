@@ -48,6 +48,14 @@ export class SecRateLimiter {
     }
     return false;
   }
+
+  async acquire(
+    sleepFn: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  ): Promise<void> {
+    while (!this.tryAcquire()) {
+      await sleepFn(Math.max(25, Math.ceil(1_000 / this.maxTokensPerSec)));
+    }
+  }
 }
 
 /**

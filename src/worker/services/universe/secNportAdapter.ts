@@ -193,9 +193,7 @@ export async function fetchLatestSecNportHoldings(
   const limiter = options.limiter ?? new SecRateLimiter(8);
   const timeoutMs = options.timeoutMs ?? 15_000;
 
-  if (!limiter.tryAcquire()) {
-    throw new Error('SEC EDGAR rate limit exceeded (>8 req/sec)');
-  }
+  await limiter.acquire();
 
   const startDate = new Date(Date.now() - 270 * 86_400_000).toISOString().slice(0, 10);
   const searchUrl = `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${spec.seriesId}"`)}&forms=NPORT-P&dateRange=custom&startdt=${startDate}`;
@@ -229,9 +227,7 @@ export async function fetchLatestSecNportHoldings(
   const adshNoDash = adsh.replace(/-/g, '');
   const xmlUrl = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${adshNoDash}/${filename}`;
 
-  if (!limiter.tryAcquire()) {
-    throw new Error('SEC EDGAR rate limit exceeded (>8 req/sec)');
-  }
+  await limiter.acquire();
 
   const xmlRes = await fetchWithTimeout(xmlUrl, userAgent, fetchImpl, timeoutMs);
   if (!xmlRes.ok) {
