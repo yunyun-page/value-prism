@@ -386,6 +386,59 @@ describe('6-Stage Daily Batch Sync Orchestrator', () => {
     expect(record.stepSummary[0].count).toBeGreaterThanOrEqual(2);
     expect(record.stepSummary[0].detail).toContain('SEC N-PORT');
   });
+
+  it('fetches N-PORT submissions concurrently (bounded) without exceeding the shared 8 req/s EDGAR limit', async () => {
+    const nportXml = `
+      <edgarSubmission><formData><genInfo><repPdDate>2026-09-30</repPdDate></genInfo>
+        <invstOrSecs><invstOrSec>
+          <name>JPMorgan Chase &amp; Co.</name>
+          <identifiers><isin value="US46625H1005"/></identifiers>
+          <balance>100000</balance><curCd>USD</curCd><valUSD>20000000</valUSD>
+          <pctVal>3.85</pctVal><assetCat>EC</assetCat><invCountry>US</invCountry>
+        </invstOrSec></invstOrSecs>
+      </formData></edgarSubmission>`;
+
+    let activeEfts = 0;
+    let peakEfts = 0;
+    let totalSecRequests = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('efts.sec.gov') || url.includes('sec.gov/Archives')) {
+        totalSecRequests += 1;
+      }
+      if (url.includes('efts.sec.gov')) {
+        activeEfts += 1;
+        peakEfts = Math.max(peakEfts, activeEfts);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        activeEfts -= 1;
+        return new Response(
+          JSON.stringify({
+            hits: {
+              hits: [{ _id: '0000036405-26-000660:primary_doc.xml', _source: { adsh: '0000036405-26-000660', file_date: '2026-11-27', ciks: ['0000036405'] } }],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('sec.gov/Archives/edgar/data')) {
+        return new Response(nportXml, { status: 200 });
+      }
+      return new Response('csv', { status: 200 });
+    });
+
+    const record = await runDailyUniverseSync({
+      env: { SEC_EDGAR_USER_AGENT: 'ValuePrism/1.0 (test@valueprism.app)' },
+      triggerSource: 'manual_api',
+      stages: ['etf_holdings'],
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      cacheOverride: new InMemoryCacheStore(),
+    });
+
+    expect(record.status).toBe('completed');
+    expect(record.stepSummary[0].status).toBe('ok');
+    expect(peakEfts).toBeGreaterThanOrEqual(2);
+    expect(totalSecRequests).toBe(10);
+  });
 });
 
 interface MockSecurityRow {

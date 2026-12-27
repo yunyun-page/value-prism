@@ -151,6 +151,42 @@ describe('KV REST adapter (GitHub Actions direct sync)', () => {
     expect(calls[1].body[0]).toBe('http-cache:/api/stocks/10000');
   });
 
+  it('writes entries via KV bulk PUT with expiration_ttl and rejects partial failures', async () => {
+    const calls: Array<{ url: string; method: string; body: Array<{ key: string; value: string; expiration_ttl?: number }> }> = [];
+    let failNext = false;
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      calls.push({ url: String(url), method: init?.method ?? 'GET', body });
+      if (failNext) {
+        return jsonResponse({ success: true, result: { successful_key_count: 0, unsuccessful_keys: ['bad:key'] } });
+      }
+      return jsonResponse({ success: true, result: { successful_key_count: body.length, unsuccessful_keys: [] } });
+    }) as unknown as typeof fetch;
+
+    const kv = createKvRestAdapter({ ...CF, fetchImpl });
+    await kv.putBulk([]);
+    expect(calls).toHaveLength(0);
+
+    await kv.putBulk([
+      { key: 'a', value: '1' },
+      { key: 'b', value: '2', expirationTtl: 120 },
+      { key: 'c', value: '3', expirationTtl: 30 },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/acc-123/storage/kv/namespaces/ns-789/bulk',
+    );
+    expect(calls[0].method).toBe('PUT');
+    expect(calls[0].body).toEqual([
+      { key: 'a', value: '1' },
+      { key: 'b', value: '2', expiration_ttl: 120 },
+      { key: 'c', value: '3', expiration_ttl: 60 },
+    ]);
+
+    failNext = true;
+    await expect(kv.putBulk([{ key: 'bad:key', value: 'x' }])).rejects.toThrow('bad:key');
+  });
+
   it('retries deleteBulk on HTTP 429 and 5xx through cfFetch', async () => {
     vi.useFakeTimers();
     try {

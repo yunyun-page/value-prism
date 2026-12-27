@@ -22,7 +22,8 @@ import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runDailyUniverseSync, ALL_SYNC_STAGES, type SyncPipelineEnv } from '../src/worker/services/sync/pipeline';
 import { invalidateHttpCaches } from '../src/worker/middleware/cache';
-import { InMemoryCacheStore } from '../src/worker/lib/cache';
+import { createCacheStore, InMemoryCacheStore } from '../src/worker/lib/cache';
+import { createSyncBatchCacheStore } from './sync-batch-cache';
 import type { SyncStage } from '../src/shared/types';
 import { createD1RestAdapter, createKvRestAdapter } from './cf-rest';
 
@@ -141,10 +142,11 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   if (!batchEnv.GEMINI_ENABLED) batchEnv.GEMINI_ENABLED = 'true';
 
+  const kvRest = createKvRestAdapter(cf);
   const env: SyncPipelineEnv = {
     ...(batchEnv as Partial<SyncPipelineEnv>),
     DB: createD1RestAdapter(cf),
-    VALUE_PRISM_KV: createKvRestAdapter(cf),
+    VALUE_PRISM_KV: kvRest,
   };
 
   const holdingsCsvByEtf = args.holdingsDir ? await loadHoldingsCsvByEtf(args.holdingsDir) : undefined;
@@ -153,24 +155,38 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return 0;
   }
 
-  const result = await runDailyUniverseSync({
-    env,
-    triggerSource: 'github_actions',
-    stages: args.stages,
-    maxReportsRefresh: args.maxReportsRefresh,
-    maxQuoteCredits: args.maxQuoteCredits,
-    updateExistingOnly: args.updateExistingOnly,
-    syntheticHoldingsCsvByEtf: holdingsCsvByEtf,
-    enableLiveEtfCsvFetch: holdingsCsvByEtf ? false : undefined,
+  const runStartMs = Date.now();
+  const batchCache = createSyncBatchCacheStore(createCacheStore(kvRest), {
+    putBulk: (entries) => kvRest.putBulk(entries),
   });
+  let result: Awaited<ReturnType<typeof runDailyUniverseSync>>;
+  try {
+    result = await runDailyUniverseSync({
+      env,
+      triggerSource: 'github_actions',
+      stages: args.stages,
+      maxReportsRefresh: args.maxReportsRefresh,
+      maxQuoteCredits: args.maxQuoteCredits,
+      updateExistingOnly: args.updateExistingOnly,
+      syntheticHoldingsCsvByEtf: holdingsCsvByEtf,
+      enableLiveEtfCsvFetch: holdingsCsvByEtf ? false : undefined,
+      cacheOverride: batchCache,
+    });
+  } finally {
+    await batchCache.flush();
+  }
+  const kvStats = batchCache.stats();
+  console.log(
+    `[sync-direct] kv-overlay cacheHits=${kvStats.cacheHits} innerGets=${kvStats.innerGets} flushedEntries=${kvStats.flushedEntries} writeRequests=${kvStats.writeRequests}`,
+  );
 
   // The Worker is no longer in the write path, so purge its KV HTTP-cache
   // tier here (same keys the cache middleware serves) after a completed run.
   await invalidateHttpCaches(new InMemoryCacheStore(), env.VALUE_PRISM_KV);
 
-  console.log(`[sync-direct] status=${result.status} fx=${result.fxUpdated} quotes=${result.quotesUpdated} newsClusters=${result.newsClustersUpserted} filings=${result.filingsUpserted} reports=${result.reportsRefreshed} briefings=${result.briefingsUpdated}`);
+  console.log(`[sync-direct] status=${result.status} durationMs=${Date.now() - runStartMs} fx=${result.fxUpdated} quotes=${result.quotesUpdated} newsClusters=${result.newsClustersUpserted} filings=${result.filingsUpserted} reports=${result.reportsRefreshed} briefings=${result.briefingsUpdated}`);
   for (const step of result.stepSummary) {
-    console.log(`[sync-direct] stage=${step.stage} status=${step.status} count=${step.count} — ${step.detail}`);
+    console.log(`[sync-direct] stage=${step.stage} status=${step.status} count=${step.count} durationMs=${step.durationMs} — ${step.detail}`);
   }
 
   const hasStageError = result.stepSummary.some((step) => step.status === 'error');

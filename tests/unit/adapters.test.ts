@@ -162,6 +162,7 @@ describe('Universe, Market Data, FX, News & Official Filings Adapters', () => {
     const limiter = new SecRateLimiter(8, () => now);
     for (let i = 0; i < 8; i += 1) expect(limiter.tryAcquire()).toBe(true);
     expect(limiter.tryAcquire()).toBe(false);
+    await limiter.acquire(async (ms) => { now += ms; });
     now += 1000;
     expect(limiter.tryAcquire()).toBe(true);
 

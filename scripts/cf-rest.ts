@@ -26,9 +26,11 @@ export interface CfRestConfig {
 
 const API_BASE = 'https://api.cloudflare.com/client/v4';
 const KV_BULK_DELETE_MAX_KEYS = 10_000;
+const KV_BULK_PUT_MAX_KEYS = 10_000;
 
 export type KvRestNamespace = KVNamespace & {
   deleteBulk(keys: string[]): Promise<void>;
+  putBulk(entries: Array<{ key: string; value: string; expirationTtl?: number }>): Promise<void>;
 };
 
 type D1Param = string | number | null;
@@ -198,6 +200,43 @@ export function createKvRestAdapter(config: CfRestConfig): KvRestNamespace {
         'KV put',
       );
       if (!res.ok) throw new Error(`Cloudflare KV put failed with HTTP ${res.status}`);
+    },
+
+    async putBulk(entries: Array<{ key: string; value: string; expirationTtl?: number }>): Promise<void> {
+      if (entries.length === 0) return;
+      const headers = { ...auth, 'Content-Type': 'application/json' };
+      for (let i = 0; i < entries.length; i += KV_BULK_PUT_MAX_KEYS) {
+        const chunk = entries.slice(i, i + KV_BULK_PUT_MAX_KEYS).map((entry) => ({
+          key: entry.key,
+          value: entry.value,
+          ...(entry.expirationTtl ? { expiration_ttl: Math.max(60, Math.floor(entry.expirationTtl)) } : {}),
+        }));
+        const res = await cfFetch(
+          fetchImpl,
+          `${base}/bulk`,
+          { method: 'PUT', headers, body: JSON.stringify(chunk) },
+          'KV bulk put',
+        );
+        let envelope: CfEnvelope<{ successful_key_count?: number; unsuccessful_keys?: string[] }> | undefined;
+        try {
+          envelope = (await res.json()) as CfEnvelope<{
+            successful_key_count?: number;
+            unsuccessful_keys?: string[];
+          }>;
+        } catch {
+          envelope = undefined;
+        }
+        if (!res.ok || !envelope?.success) {
+          const detail = envelope?.errors?.[0]?.message ?? `HTTP ${res.status}`;
+          throw new Error(`Cloudflare KV bulk put failed: ${detail}`);
+        }
+        const unsuccessful = envelope.result?.unsuccessful_keys;
+        if (Array.isArray(unsuccessful) && unsuccessful.length > 0) {
+          throw new Error(
+            `Cloudflare KV bulk put failed for ${unsuccessful.length} key(s): ${unsuccessful.slice(0, 5).join(', ')}`,
+          );
+        }
+      }
     },
 
     async delete(key: string): Promise<void> {

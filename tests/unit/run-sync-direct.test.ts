@@ -92,10 +92,17 @@ describe('run-sync-direct main exit codes and single-run orchestration', () => {
 
     mockRunDailyUniverseSync.mockResolvedValueOnce(buildSyncRecord('completed'));
 
-    const exitCode = await main(['--stages', ALL_SYNC_STAGES.join(',')]);
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    let exitCode: number;
+    try {
+      exitCode = await main(['--stages', ALL_SYNC_STAGES.join(',')]);
+    } finally {
+      logSpy.mockRestore();
+    }
 
     expect(exitCode).toBe(0);
     expect(mockRunDailyUniverseSync).toHaveBeenCalledTimes(1);
+    expect(mockRunDailyUniverseSync.mock.calls[0][0].cacheOverride).toBeDefined();
     expect(mockInvalidateHttpCaches).toHaveBeenCalledTimes(1);
   });
 
