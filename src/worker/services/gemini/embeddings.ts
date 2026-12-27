@@ -16,36 +16,25 @@ export function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
-/**
- * Tier 4: Generates dense semantic embeddings using gemini-embedding-2.
- * Dedicated-model task (no cascade); quota/API failure degrades to the hash vector.
- */
-export async function embedText(
-  text: string,
-  clients: GeminiClients | null,
-  cache?: CacheStore | null,
-): Promise<number[]> {
-  const model = validateModel(EMBEDDING_MODEL);
+const EMBEDDING_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+const EMBEDDING_BATCH_SIZE = 20;
+const MAX_MEMO_EMBEDDINGS = 512;
+const memoEmbeddings = new Map<string, number[]>();
 
-  if (clients) {
-    try {
-      const { result: res } = await withModelCascade(
-        [model],
-        async (m) =>
-          clients.v1.models.embedContent({
-            model: m,
-            contents: text,
-          }),
-        { cache },
-      );
-      const values = res.embeddings?.[0]?.values;
-      if (values && values.length > 0) return values;
-    } catch {
-      // Quota exhausted or API failure: deterministic hash fallback below.
-    }
+function rememberEmbedding(hash: string, vector: number[]): void {
+  if (memoEmbeddings.size >= MAX_MEMO_EMBEDDINGS) {
+    const oldest = memoEmbeddings.keys().next().value;
+    if (oldest !== undefined) memoEmbeddings.delete(oldest);
   }
+  memoEmbeddings.set(hash, vector);
+}
 
-  // Deterministic lightweight fallback vector (32 dims) for offline tests
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function hashFallbackVector(text: string): number[] {
   const vec = new Array<number>(32).fill(0);
   const tokens = text.toLowerCase().split(/\W+/).filter(Boolean);
   for (const tok of tokens) {
@@ -55,6 +44,99 @@ export async function embedText(
   }
   const norm = Math.sqrt(vec.reduce((acc, v) => acc + v * v, 0)) || 1;
   return vec.map((v) => v / norm);
+}
+
+/**
+ * Tier 4: Generates dense semantic embeddings using gemini-embedding-2.
+ * Uses SHA-256 KV caching + multi-text batchEmbedContents calls so N texts take
+ * ceil(uniqueUncached / 20) API calls (and pacing slots) instead of N.
+ */
+export async function embedTexts(
+  texts: readonly string[],
+  clients: GeminiClients | null,
+  cache?: CacheStore | null,
+): Promise<number[][]> {
+  if (texts.length === 0) return [];
+  const model = validateModel(EMBEDDING_MODEL);
+  const hashes = await Promise.all(texts.map((t) => sha256Hex(t)));
+  const results: Array<number[] | null> = hashes.map((h) => memoEmbeddings.get(h) ?? null);
+
+  if (cache) {
+    await Promise.all(
+      hashes.map(async (hash, i) => {
+        if (results[i] !== null) return;
+        try {
+          const cached = await cache.get(`gemini:emb:v1:${hash}`);
+          if (cached) {
+            const parsed = JSON.parse(cached) as number[];
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              results[i] = parsed;
+              rememberEmbedding(hash, parsed);
+            }
+          }
+        } catch {
+          // Cache read failure: treat as miss and compute below.
+        }
+      }),
+    );
+  }
+
+  const uncachedByHash = new Map<string, { index: number; text: string }>();
+  hashes.forEach((hash, i) => {
+    if (results[i] === null && !uncachedByHash.has(hash)) {
+      uncachedByHash.set(hash, { index: i, text: texts[i] });
+    }
+  });
+
+  const computedByHash = new Map<string, number[]>();
+  const pendingHashes = Array.from(uncachedByHash.keys());
+  for (let offset = 0; offset < pendingHashes.length; offset += EMBEDDING_BATCH_SIZE) {
+    const batchHashes = pendingHashes.slice(offset, offset + EMBEDDING_BATCH_SIZE);
+    const batchTexts = batchHashes.map((h) => uncachedByHash.get(h)!.text);
+    let vectors: number[][] | null = null;
+
+    if (clients) {
+      try {
+        const { result: res } = await withModelCascade(
+          [model],
+          async (m) => clients.v1.models.embedContent({ model: m, contents: batchTexts }),
+          { cache },
+        );
+        const candidateVectors = (res.embeddings ?? []).map((e) => e.values);
+        if (candidateVectors.every((v): v is number[] => Array.isArray(v) && v.length > 0) && candidateVectors.length === batchTexts.length) {
+          vectors = candidateVectors;
+        }
+      } catch {
+        // Quota exhausted or batch endpoint failure: hash fallback below.
+      }
+    }
+
+    batchHashes.forEach((hash, j) => {
+      const vector = vectors ? vectors[j] : hashFallbackVector(batchTexts[j]);
+      computedByHash.set(hash, vector);
+      rememberEmbedding(hash, vector);
+    });
+    if (vectors && cache) {
+      await Promise.all(
+        batchHashes.map((hash, j) =>
+          cache.put(`gemini:emb:v1:${hash}`, JSON.stringify(vectors[j]), EMBEDDING_CACHE_TTL_SECONDS).catch(() => {}),
+        ),
+      );
+    }
+  }
+
+  return hashes.map((hash, i) => results[i] ?? computedByHash.get(hash) ?? hashFallbackVector(texts[i]));
+}
+
+/**
+ * Single-text convenience wrapper around `embedTexts` (KV cache aware).
+ */
+export async function embedText(
+  text: string,
+  clients: GeminiClients | null,
+  cache?: CacheStore | null,
+): Promise<number[]> {
+  return (await embedTexts([text], clients, cache))[0];
 }
 
 export interface ClusterCandidate {

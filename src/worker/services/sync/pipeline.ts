@@ -54,7 +54,7 @@ import {
 import { GeminiBatchOrchestrator } from '@/worker/services/gemini/batchWorker';
 import { evaluateNewsMateriality } from '@/worker/services/gemini/gate';
 import { triageNewsItem } from '@/worker/services/gemini/triage';
-import { clusterNewsEvents, embedText } from '@/worker/services/gemini/embeddings';
+import { clusterNewsEvents, embedTexts } from '@/worker/services/gemini/embeddings';
 import { analyzeValueTrap } from '@/worker/services/gemini/valueTrapAnalyst';
 import { generateDailyRotationBriefing } from '@/worker/services/gemini/briefings';
 
@@ -1058,24 +1058,18 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
         }
 
         const newsConcurrency = options.newsGeminiConcurrency ?? DEFAULT_NEWS_GEMINI_CONCURRENCY;
-        const buildTriagedCandidate = async (
+        const buildTriagedCandidate = (
           { article, sec, ticker }: EligibleNewsArticle,
           triage: TriagedCandidate['triage'],
           provenance: TriagedCandidate['provenance'],
-        ): Promise<TriagedCandidate> => {
-          // Tier 4: gemini-embedding-2 semantic vector
-          const embedding = await embedText(
-            `${triage.englishHeadline} ${triage.aiSummaryBullets.join(' ')}`,
-            clients,
-            cache,
-          );
+        ): TriagedCandidate => {
           return {
             article,
             sec,
             ticker,
             triage,
             provenance,
-            embedding,
+            embedding: [],
             publishedAtMs: Date.parse(article.publishedAt) || Date.now(),
           };
         };
@@ -1184,6 +1178,20 @@ export async function runDailyUniverseSync(options: SyncPipelineOptions): Promis
               return buildTriagedCandidate(entry, triage, provenance);
             }),
           );
+        }
+
+        const nonNullCandidates = processedCandidates.filter((c): c is TriagedCandidate => c !== null);
+        if (nonNullCandidates.length > 0) {
+          const embeddings = await withGeminiKvBatch(cache, () =>
+            embedTexts(
+              nonNullCandidates.map((c) => `${c.triage.englishHeadline} ${c.triage.aiSummaryBullets.join(' ')}`),
+              clients,
+              cache,
+            ),
+          );
+          nonNullCandidates.forEach((candidate, idx) => {
+            candidate.embedding = embeddings[idx];
+          });
         }
 
         for (const candidate of processedCandidates) {

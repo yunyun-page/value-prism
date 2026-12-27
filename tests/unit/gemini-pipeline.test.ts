@@ -3,7 +3,7 @@ import { InMemoryCacheStore } from '@/worker/lib/cache';
 import { evaluateNewsMateriality } from '@/worker/services/gemini/gate';
 import { buildTriageBatchJsonl, triageNewsItem } from '@/worker/services/gemini/triage';
 import { analyzeValueTrap } from '@/worker/services/gemini/valueTrapAnalyst';
-import { clusterNewsEvents, cosineSimilarity } from '@/worker/services/gemini/embeddings';
+import { clusterNewsEvents, cosineSimilarity, embedTexts } from '@/worker/services/gemini/embeddings';
 import {
   classifyGeminiError,
   createGeminiClients,
@@ -551,5 +551,45 @@ describe('Google Gemini pipeline with free-tier cascade routing', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('Batch embedding + SHA-256 KV cache (Track perf)', () => {
+  it('embeds 25 unique texts in 2 batch API calls and serves repeats from cache without API calls', async () => {
+    const embedContent = vi.fn(async (params: { contents: string[] }) => ({
+      embeddings: params.contents.map((text, idx) => ({ values: [text.length, idx + 1, 0.5] })),
+    }));
+    const mockClients = {
+      isLive: true,
+      v1: { models: { embedContent } } as unknown as GeminiClients['v1'],
+      v1beta: {} as GeminiClients['v1beta'],
+    } as GeminiClients;
+    const cache = new InMemoryCacheStore();
+    const texts = Array.from({ length: 25 }, (_, i) => `batch-embed-cache-test-headline-${i} catalyst`);
+
+    const first = await embedTexts(texts, mockClients, cache);
+    expect(first).toHaveLength(25);
+    expect(first[0][0]).toBe(texts[0].length);
+    expect(first[24][0]).toBe(texts[24].length);
+    expect(embedContent).toHaveBeenCalledTimes(2);
+
+    embedContent.mockClear();
+    const second = await embedTexts([...texts].reverse(), mockClients, cache);
+    expect(second).toHaveLength(25);
+    expect(second[0][0]).toBe(texts[24].length);
+    expect(embedContent).not.toHaveBeenCalled();
+  });
+
+  it('degrades batch failure to deterministic hash vectors of correct length', async () => {
+    const embedContent = vi.fn().mockRejectedValue(new Error('backend unavailable'));
+    const mockClients = {
+      isLive: true,
+      v1: { models: { embedContent } } as unknown as GeminiClients['v1'],
+      v1beta: {} as GeminiClients['v1beta'],
+    } as GeminiClients;
+    const result = await embedTexts(['fallback vector unique alpha', 'fallback vector unique beta'], mockClients, null);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toHaveLength(32);
+    expect(result[0]).not.toEqual(result[1]);
   });
 });
