@@ -124,13 +124,14 @@ const INIT_STATEMENTS: string[] = [
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (security_id) REFERENCES securities(id)
   )`,
-  // Indexes mirroring migrations/0001–0006 exactly. The static audit test
+  // Indexes mirroring the SQL migrations exactly. The static audit test
   // (tests/unit/static-audit.test.ts) asserts every migration CREATE TABLE /
   // INDEX name also appears here, so bootstrap-created and migration-created
   // databases can never silently drift apart again.
   `CREATE INDEX IF NOT EXISTS idx_securities_country ON securities(country_code)`,
   `CREATE INDEX IF NOT EXISTS idx_securities_sector ON securities(gics_sector)`,
   `CREATE INDEX IF NOT EXISTS idx_listings_security ON exchange_listings(security_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_listings_security_primary ON exchange_listings(security_id, is_primary DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_holdings_etf ON etf_holding_snapshots(etf_ticker)`,
   `CREATE INDEX IF NOT EXISTS idx_holdings_security ON etf_holding_snapshots(security_id)`,
   `CREATE INDEX IF NOT EXISTS idx_news_security ON news_event_clusters(primary_security_id)`,

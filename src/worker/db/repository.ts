@@ -670,25 +670,20 @@ export class ValuePrismRepository implements RepositoryPort {
       return out;
     }
     await this.init();
-    const [grouped, totals] = await Promise.all([
-      this.db
-        .prepare(
-          `SELECT h.etf_ticker AS etf_ticker, s.gics_sector AS sector, SUM(h.weight_pct) AS weight_sum
-           FROM etf_holding_snapshots h
-           JOIN securities s ON s.id = h.security_id
-           GROUP BY h.etf_ticker, s.gics_sector`,
-        )
-        .all<Record<string, unknown>>(),
-      this.db
-        .prepare('SELECT etf_ticker, SUM(weight_pct) AS total_weight FROM etf_holding_snapshots GROUP BY etf_ticker')
-        .all<Record<string, unknown>>(),
-    ]);
-    const totalByEtf = new Map(totals.results.map((r) => [String(r.etf_ticker), Number(r.total_weight)]));
+    const { results: grouped } = await this.db
+      .prepare(
+        `SELECT h.etf_ticker AS etf_ticker, s.gics_sector AS sector, SUM(h.weight_pct) AS weight_sum,
+                SUM(SUM(h.weight_pct)) OVER (PARTITION BY h.etf_ticker) AS total_weight
+         FROM etf_holding_snapshots h
+         JOIN securities s ON s.id = h.security_id
+         GROUP BY h.etf_ticker, s.gics_sector`,
+      )
+      .all<Record<string, unknown>>();
     const out: Record<string, Array<{ sector: string; weightPct: number }>> = {};
-    for (const r of grouped.results) {
+    for (const r of grouped) {
       const ticker = String(r.etf_ticker);
       const weightSum = Number(r.weight_sum);
-      const total = totalByEtf.get(ticker) ?? 0;
+      const total = Number(r.total_weight);
       (out[ticker] ??= []).push({
         sector: String(r.sector),
         weightPct: total > 0 ? Number(((weightSum / total) * 100).toFixed(1)) : 0,
@@ -1100,16 +1095,13 @@ export class ValuePrismRepository implements RepositoryPort {
           s.day_change_pct,
           l.local_ticker AS primary_local_ticker
         FROM securities s
-        INNER JOIN (
-          SELECT
-            security_id,
-            local_ticker,
-            ROW_NUMBER() OVER (
-              PARTITION BY security_id
-              ORDER BY is_primary DESC, rowid ASC
-            ) AS rn
-          FROM exchange_listings
-        ) l ON l.security_id = s.id AND l.rn = 1
+        INNER JOIN exchange_listings l ON l.rowid = (
+          SELECT l2.rowid
+          FROM exchange_listings l2
+          WHERE l2.security_id = s.id
+          ORDER BY l2.is_primary DESC, l2.rowid ASC
+          LIMIT 1
+        )
         ORDER BY s.market_cap_usd_billions DESC`,
       )
       .all<Record<string, unknown>>();
