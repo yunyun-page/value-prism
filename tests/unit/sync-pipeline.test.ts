@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BatchValuePrismRepository } from '@/worker/db/batchRepository';
 import { SEED_HOLDINGS, SEED_LISTINGS, SEED_SECURITIES } from '@/worker/db/seedData';
 import { InMemoryCacheStore, type CacheStore } from '@/worker/lib/cache';
@@ -13,6 +13,23 @@ import type { MarketauxSanitizedItem } from '@/worker/services/news/marketauxAda
 import { runDailyUniverseSync } from '@/worker/services/sync/pipeline';
 import type { GeminiBatchOrchestrator } from '@/worker/services/gemini/batchWorker';
 import { classifyValueStyleTags } from '@/worker/services/universe/etfHoldingsIngestor';
+import { clearMemoizedEmbeddings } from '@/worker/services/gemini/embeddings';
+
+beforeEach(() => {
+  clearMemoizedEmbeddings();
+});
+
+async function settleWithFakeTimers<T>(promise: Promise<T>): Promise<T> {
+  let settled = false;
+  const tracked = promise.then((value) => {
+    settled = true;
+    return value;
+  });
+  for (let step = 0; step < 12_000 && !settled; step += 1) {
+    await vi.advanceTimersByTimeAsync(50);
+  }
+  return tracked;
+}
 
 describe('6-Stage Daily Batch Sync Orchestrator', () => {
   it('runs all 6 stages end-to-end: ECB FX, quotes, EDINET filings, Gemini gate/triage/clustering, Value-Trap & briefing', async () => {
@@ -1323,14 +1340,16 @@ function createTimedMockGeminiClients(latencies: {
         }),
       },
       models: {
-        embedContent: vi.fn(async ({ model }: { model: string }) =>
-          track(model, latencies.embedMs, () => {
-            // Distinct orthogonal-ish vectors so each benchmark article forms its own cluster.
-            const idx = embedCounter++;
-            const vec = new Array<number>(16).fill(0);
-            vec[idx % 16] = 1;
-            return { embeddings: [{ values: vec }] };
-          }),
+        embedContent: vi.fn(async ({ model, contents }: { model: string; contents: string[] }) =>
+          track(model, latencies.embedMs, () => ({
+            embeddings: contents.map(() => {
+              // Distinct orthogonal-ish vectors so each benchmark article forms its own cluster.
+              const idx = embedCounter++;
+              const vec = new Array<number>(16).fill(0);
+              vec[idx % 16] = 1;
+              return { values: vec };
+            }),
+          })),
         ),
       },
     } as unknown as GeminiClients['v1'],
@@ -1364,8 +1383,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         cacheOverride: new InMemoryCacheStore(),
         syntheticNewsBatch: articles,
       });
-      await vi.runAllTimersAsync();
-      const serialRecord = await serialPromise;
+      const serialRecord = await settleWithFakeTimers(serialPromise);
       const serialElapsedMs = Date.now() - serialStart;
 
       // Default bounded concurrency (concurrency = 4)
@@ -1379,8 +1397,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         cacheOverride: new InMemoryCacheStore(),
         syntheticNewsBatch: articles,
       });
-      await vi.runAllTimersAsync();
-      const concurrentRecord = await concurrentPromise;
+      const concurrentRecord = await settleWithFakeTimers(concurrentPromise);
       const concurrentElapsedMs = Date.now() - concurrentStart;
 
       const metrics = concurrentMock.getMetrics();
@@ -1492,8 +1509,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         cacheOverride: new InMemoryCacheStore(),
         syntheticNewsBatch: mixedBatch,
       });
-      await vi.runAllTimersAsync();
-      const record = await runPromise;
+      const record = await settleWithFakeTimers(runPromise);
 
       expect(record.status).toBe('completed');
       expect(record.newsIngested).toBe(4);
@@ -1527,8 +1543,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         geminiClients: mock.clients,
         cacheOverride: cache,
       });
-      await vi.runAllTimersAsync();
-      const record = await runPromise;
+      const record = await settleWithFakeTimers(runPromise);
       const elapsedMs = Date.now() - start;
 
       const metrics = mock.getMetrics();
@@ -1571,8 +1586,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         cacheOverride: countingCache,
         syntheticNewsBatch: articles,
       });
-      await vi.runAllTimersAsync();
-      const record = await runPromise;
+      const record = await settleWithFakeTimers(runPromise);
 
       expect(record.status).toBe('completed');
       expect(record.newsClustersUpserted).toBe(15);
@@ -1581,6 +1595,12 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
       expect(countingCache.incrementsByKey.size).toBe(0);
 
       const activeModels = ['gemini-decision-1', 'gemini-3.5-flash-lite', 'gemini-embedding-2'] as const;
+      const expectedCallsByModel: Record<(typeof activeModels)[number], number> = {
+        'gemini-decision-1': 15,
+        'gemini-3.5-flash-lite': 15,
+        // 15 unique texts are embedded in 1 multi-text batchEmbedContents call
+        'gemini-embedding-2': 1,
+      };
       for (const model of activeModels) {
         const usageKey = modelUsageKey(model);
         const pacingKey = modelPacingKey(model);
@@ -1596,10 +1616,10 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         expect(countingCache.totalOpsForKey(pacingKey)).toBe(2);
       }
 
-      // Flushed usage summary accurately reflects all 15 calls per active model
+      // Flushed usage summary accurately reflects gate/triage calls (15) and batched embed call (1)
       const summary = await readModelUsageSummary(countingCache.inner, [...activeModels]);
       for (const row of summary) {
-        expect(row.usedToday).toBe(15);
+        expect(row.usedToday).toBe(expectedCallsByModel[row.modelId as (typeof activeModels)[number]]);
       }
     } finally {
       vi.useRealTimers();
@@ -1635,11 +1655,13 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         v1: {
           interactions: { create: triageCreate },
           models: {
-            embedContent: vi.fn(async () => {
-              const vec = embedCalls === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0];
-              embedCalls += 1;
-              return { embeddings: [{ values: vec }] };
-            }),
+            embedContent: vi.fn(async ({ contents }: { contents: string[] }) => ({
+              embeddings: contents.map(() => {
+                const vec = embedCalls === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0];
+                embedCalls += 1;
+                return { values: vec };
+              }),
+            })),
           },
         },
       } as unknown as GeminiClients;
@@ -1674,8 +1696,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         syntheticNewsBatch: articles,
         triageBatchOrchestrator: orchestrator,
       });
-      await vi.runAllTimersAsync();
-      const record = await runPromise;
+      const record = await settleWithFakeTimers(runPromise);
 
       expect(record.status).toBe('completed');
       expect(runTriageBatch).toHaveBeenCalledTimes(1);
@@ -1704,8 +1725,17 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         aiSummaryBullets: ['Shell commenced a buyback.'],
         valueFactorAffected: 'shareholder_yield',
       };
-      const triageCreate = vi.fn(async () => ({ output_text: JSON.stringify(triageOutput) }));
-      let embedCalls = 0;
+      let triageCalls = 0;
+      const triageCreate = vi.fn(async () => {
+        const idx = triageCalls++;
+        return {
+          output_text: JSON.stringify({
+            ...triageOutput,
+            englishHeadline: `${triageOutput.englishHeadline} ${idx + 1}`,
+            aiSummaryBullets: [`Shell commenced buyback tranche ${idx + 1}.`],
+          }),
+        };
+      });
       const clients = {
         isLive: true,
         v1beta: {
@@ -1721,11 +1751,9 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         v1: {
           interactions: { create: triageCreate },
           models: {
-            embedContent: vi.fn(async () => {
-              const vec = embedCalls === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0];
-              embedCalls += 1;
-              return { embeddings: [{ values: vec }] };
-            }),
+            embedContent: vi.fn(async ({ contents }: { contents: string[] }) => ({
+              embeddings: contents.map((_, i) => ({ values: i === 0 ? [1, 0, 0, 0] : [0, 1, 0, 0] })),
+            })),
           },
         },
       } as unknown as GeminiClients;
@@ -1744,8 +1772,7 @@ describe('Bounded stage concurrency, pacing, and KV batching in Stages 4 & 5', (
         triageBatchOrchestrator: orchestrator,
         triageBatchDeadlineMs: 25,
       });
-      await vi.runAllTimersAsync();
-      const record = await runPromise;
+      const record = await settleWithFakeTimers(runPromise);
 
       expect(record.status).toBe('completed');
       expect(triageCreate).toHaveBeenCalledTimes(2);
