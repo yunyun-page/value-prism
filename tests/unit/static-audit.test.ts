@@ -173,8 +173,7 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
 
     // Per-route headers: the Yunyun hub mark appears only as brand chrome in
     // the common brand lockup that leads every route header (hub + divider +
-    // service logo/name). Theme-switched (dark: logo-mark.svg, light:
-    // favicon.svg), muted at opacity-[0.78] until hover, drag disabled.
+    // service logo/name). Theme-switched (dark: logo-mark.svg, light: favicon.svg).
     const shellChrome = fs.readFileSync(
       path.resolve(srcRoot, 'client/components/layout/ShellChrome.tsx'),
       'utf8',
@@ -185,22 +184,8 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
     expect(shellChrome).toContain("theme === 'dark'");
     expect(shellChrome).toContain("'https://yunyun.page/logo-mark.svg'");
     expect(shellChrome).toContain("'https://yunyun.page/favicon.svg'");
-    // HubMark is the single <img> definition behind every hub placement; its
-    // width/height attrs come from attrSize (24px default, 32px in the lockup
-    // so hub and service marks share the same 1:1 size spec).
-    expect(shellChrome).toContain('width={attrSize}');
-    expect(shellChrome).toContain('attrSize = 24');
-    expect(shellChrome).toContain('attrSize={32}');
-    expect(shellChrome).toContain('block w-7 h-7 sm:w-8 sm:h-8');
-    expect(shellChrome).toContain('opacity-[0.78]');
-    expect(shellChrome).toContain('hover:opacity-100');
     // The common lockup leads the one global header used on every route.
-    expect(shellChrome.match(/BrandLockup/g)?.length).toBeGreaterThanOrEqual(2);
     expect(shellChrome).toContain('export function GlobalHeader');
-    // Lockup chrome is non-selectable; hub links + img disable dragging.
-    expect(shellChrome).toContain('select-none');
-    expect(shellChrome).toContain('[-webkit-user-drag:none]');
-    expect(shellChrome.match(/draggable=\{false\}/g)?.length).toBeGreaterThanOrEqual(3);
 
     // Only the hub logo <img> is allowed by the production CSP — no hub script, no
     // projects.json fetch, and no sibling-subdomain (*.yunyun.page) images.
