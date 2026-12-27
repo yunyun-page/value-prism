@@ -48,10 +48,6 @@ export const MODEL_RATE_LIMITS: Record<AllowedGeminiModel, { rpm: number; tpm: n
 
 const ALLOWED_MODEL_SET = new Set<string>(ALLOWED_GEMINI_MODELS);
 
-export function isAllowedGeminiModel(modelId: string): modelId is AllowedGeminiModel {
-  return ALLOWED_MODEL_SET.has(modelId);
-}
-
 export function assertAllowedGeminiModel(modelId: string): AllowedGeminiModel {
   if (!ALLOWED_MODEL_SET.has(modelId)) {
     throw new Error(

@@ -31,6 +31,7 @@ import {
   type ChartTableRow,
 } from './AccessibleChartFrame';
 import { getChartPalette } from './chartPalette';
+import { formatUtcDate } from './chartFormat';
 
 interface ValuePrismChartProps {
   bars: DailyBar[];
@@ -52,10 +53,6 @@ interface ValuePrismChartProps {
 
 const EMPTY_SMA: SmaPoint[] = [];
 const EMPTY_ETFS: string[] = [];
-
-function formatUtcDate(timestampSec: number): string {
-  return new Date(timestampSec * 1000).toISOString().slice(0, 10);
-}
 
 function truncateMarkerText(text: string, maxLen = 14): string {
   const trimmed = text.trim();

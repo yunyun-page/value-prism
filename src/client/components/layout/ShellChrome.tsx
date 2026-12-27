@@ -4,7 +4,6 @@ import { Search, Sun, Moon, UserCheck, Menu, X, type LucideIcon } from 'lucide-r
 import type { ThemeMode } from '@/client/lib/theme';
 import { useI18n } from '@/client/lib/i18n';
 import { useStickyScrollPadding } from '@/client/lib/useStickyScrollPadding';
-import { AnchorRibbon } from './AnchorRibbon';
 import { ModalDialog } from './ModalDialog';
 
 /**
@@ -57,24 +56,6 @@ export function PrismMarkBlue({
       <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke="#10B981" strokeWidth="4.4" strokeLinecap="round" />
       <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke="#2563EB" strokeWidth="4.4" strokeLinecap="round" />
       <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** Value Prism refracted-ray brand mark, monochrome zinc strokes. */
-export function PrismMarkMono({
-  className,
-  onDark = false,
-}: {
-  readonly className: string;
-  readonly onDark?: boolean;
-}) {
-  const strokes = onDark ? ['#A1A1AA', '#D4D4D8', '#F4F4F5'] : ['#52525B', '#3F3F46', '#18181B'];
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
-      <line x1="6.5" y1="24.5" x2="17.2" y2="7.5" stroke={strokes[0]} strokeWidth="4.4" strokeLinecap="round" />
-      <line x1="6.5" y1="24.5" x2="23.8" y2="14.9" stroke={strokes[1]} strokeWidth="4.4" strokeLinecap="round" />
-      <line x1="6.5" y1="24.5" x2="25.5" y2="24.5" stroke={strokes[2]} strokeWidth="4.4" strokeLinecap="round" />
     </svg>
   );
 }
@@ -440,16 +421,4 @@ export function GlobalHeader({ chrome }: GlobalHeaderProps) {
   );
 }
 
-export interface RibbonStripProps {
-  readonly variant?: 'inline' | 'inline-compact' | 'inline-xs';
-  readonly xlOnly?: boolean;
-}
 
-/** Anchor-ETF ribbon strip directly under the global header (unified 36px height). */
-export function RibbonStrip({ xlOnly = false }: RibbonStripProps) {
-  return (
-    <div className={xlOnly ? 'hidden xl:block' : ''}>
-      <AnchorRibbon variant="standalone" />
-    </div>
-  );
-}

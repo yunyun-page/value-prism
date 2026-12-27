@@ -1,4 +1,5 @@
 import { escapeCsvCell } from '@/client/features/screener/exportCsv';
+import { downloadCsv } from '@/client/lib/download';
 import type { RegulatoryFiling } from '@/shared/types';
 
 /** Track B4: exports the currently filtered regulatory filings list as RFC 4180 CSV. */
@@ -27,11 +28,5 @@ export function exportFilingsCsv(filings: RegulatoryFiling[]): void {
         .join(','),
     ),
   ];
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'value-prism-filings.csv';
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv('value-prism-filings.csv', lines);
 }

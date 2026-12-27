@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchJson } from '@/client/lib/api';
+import { isAbortError } from '@/client/lib/apiCache';
+import { getSafeLocalStorage } from '@/client/lib/storage';
 import type { SyncHealthReport } from '@/shared/types';
 
 export const AUTO_REFRESH_MS = 60_000;
@@ -11,11 +13,7 @@ type SyncHealthCacheStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'
 
 function resolveStorage(storage?: SyncHealthCacheStorage | null): SyncHealthCacheStorage | null {
   if (storage !== undefined) return storage;
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch {
-    return null;
-  }
+  return getSafeLocalStorage();
 }
 
 /** Reads the last persisted sync-health snapshot used when the network is offline. */
@@ -64,7 +62,7 @@ async function fetchSyncHealthWithOfflineFallback(signal: AbortSignal): Promise<
 
 export function readPausedPreference(storage?: Pick<Storage, 'getItem'> | null): boolean {
   try {
-    const target = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
+    const target = storage === undefined ? getSafeLocalStorage() : storage;
     return target?.getItem(SYNC_AUTO_REFRESH_PAUSED_KEY) === 'true';
   } catch {
     return false;
@@ -73,7 +71,7 @@ export function readPausedPreference(storage?: Pick<Storage, 'getItem'> | null):
 
 export function writePausedPreference(paused: boolean, storage?: Pick<Storage, 'setItem'> | null): void {
   try {
-    const target = storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : storage;
+    const target = storage === undefined ? getSafeLocalStorage() : storage;
     target?.setItem(SYNC_AUTO_REFRESH_PAUSED_KEY, String(paused));
   } catch {
     // ignore storage errors
@@ -113,10 +111,6 @@ export interface SyncHealthController {
 
 export function isDocumentVisible(doc?: Pick<VisibilityDocument, 'visibilityState'>): boolean {
   return !doc || doc.visibilityState !== 'hidden';
-}
-
-function isAbortError(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'name' in err && err.name === 'AbortError';
 }
 
 /**
