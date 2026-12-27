@@ -21,6 +21,10 @@ const EMBEDDING_BATCH_SIZE = 20;
 const MAX_MEMO_EMBEDDINGS = 512;
 const memoEmbeddings = new Map<string, number[]>();
 
+export function clearMemoizedEmbeddings(): void {
+  memoEmbeddings.clear();
+}
+
 function rememberEmbedding(hash: string, vector: number[]): void {
   if (memoEmbeddings.size >= MAX_MEMO_EMBEDDINGS) {
     const oldest = memoEmbeddings.keys().next().value;
