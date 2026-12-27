@@ -9,6 +9,27 @@ import {
   readMarketauxDailyUsage,
 } from '../services/news/marketauxAdapter';
 import { cacheOf, portsOf, type ApiApp } from './helpers';
+import type { CacheStore } from '@/worker/lib/cache';
+import type { ModelUsageSummaryRow } from '../services/gemini/runtime';
+
+const MODEL_USAGE_CACHE_TTL_MS = 15_000;
+let lastInMemoryUsageCache: { expiresAt: number; value: Promise<ModelUsageSummaryRow[]> } | null = null;
+const kvUsageCache = new WeakMap<object, { expiresAt: number; value: Promise<ModelUsageSummaryRow[]> }>();
+
+function readCachedModelUsageSummary(cache: CacheStore, kvBinding?: KVNamespace): Promise<ModelUsageSummaryRow[]> {
+  const now = Date.now();
+  if (kvBinding) {
+    const hit = kvUsageCache.get(kvBinding);
+    if (hit && hit.expiresAt > now) return hit.value;
+    const value = readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]);
+    kvUsageCache.set(kvBinding, { expiresAt: now + MODEL_USAGE_CACHE_TTL_MS, value });
+    return value;
+  }
+  if (lastInMemoryUsageCache && lastInMemoryUsageCache.expiresAt > now) return lastInMemoryUsageCache.value;
+  const value = readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]);
+  lastInMemoryUsageCache = { expiresAt: now + MODEL_USAGE_CACHE_TTL_MS, value };
+  return value;
+}
 
 export function registerSystemRoutes(app: ApiApp): void {
   app.get('/api/health', async (c) => {
@@ -18,7 +39,7 @@ export function registerSystemRoutes(app: ApiApp): void {
     // shared KV quota counters the batch maintains, at the default caps.
     const [audit, geminiUsage, marketDataQuota, marketauxRequestsUsedToday, recentRuns] = await Promise.all([
       securities.auditAllowlistCompliance(),
-      readModelUsageSummary(cache, [...ALLOWED_GEMINI_MODELS]),
+      readCachedModelUsageSummary(cache, c.env?.VALUE_PRISM_KV),
       readMarketDataQuota(cache, DEFAULT_TWELVE_DATA_DAILY_CAP, DEFAULT_TWELVE_DATA_MINUTE_CAP),
       readMarketauxDailyUsage(cache),
       sync.getRecentSyncRuns(1).catch(() => []),
