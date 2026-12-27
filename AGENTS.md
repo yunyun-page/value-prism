@@ -73,3 +73,14 @@ Strictly scoped to constituents of 7 anchor global developed-market value ETFs (
 - **Build safety**: production builds must ship no source maps or `.dev.vars`/`.env`; `scripts/strip-build-secrets.mjs` strips copied secrets and CI scans the whole `dist/` tree. Do not weaken these gates.
 - **E2E**: Playwright config boots `npm run dev` itself (`reuseExistingServer: false`, strict port 5173, override via `E2E_PORT`); install Chromium once via `npx playwright install chromium`. CI writes `.dev.vars` with `ENVIRONMENT=development` before E2E so session auth works.
 - **Tests as guardrails**: `tests/unit/static-audit.test.ts`, `compliance-model-policy.test.ts`, `client-bundle-audit.test.ts`, and `worker-bundle-audit.test.ts` assert domain/compliance/bundle rules; update them intentionally with any related code change.
+
+## Agent Execution Rules
+- **Working directory**: use absolute paths with `cd` (`cd /path/to/value-prism && ...`) or `git -C` in every shell call rather than assuming cwd persistence across calls.
+- **Concise outputs**: keep tool output bounded — pipe verbose test/build logs through `tail -n 40`, use `--reporter=dot` for targeted Vitest runs and `--jq` filters for `gh` JSON queries. Never dump full build logs into context.
+- **Parallel tool calls**: issue independent read-only lookups (Grep/Read/glob queries) in a single parallel tool batch; sequence only calls that depend on earlier output.
+- **Read before Edit/Write**: read a file with Read before editing or overwriting it; never blind-overwrite files.
+- **No fragile inline `node -e` patches**: avoid `node -e` string replacements or `sed -i` on multi-line source blocks (Windows CRLF silently breaks `node -e` replacements). Prefer the Edit tool, or Python `Path.read_text`/`write_text` guarded by `assert s.count(old) == N`.
+- **Test progression**: run targeted tests first (`npx vitest run <files>`), then full gates (`npm run typecheck`, `npm run lint`, `npm test`), and production build + `REQUIRE_BUNDLE_AUDIT=1` bundle audits before pushing bundle-affecting changes.
+- **CI & merge discipline**: after pushing, match the CI run to the exact pushed `headSha` (`gh run list --branch <branch> --json databaseId,headSha`) and `gh run watch <id> --exit-status` before merging — branch protection is off, so `gh pr merge` merges immediately regardless of pending checks. Never trust `gh pr checks` immediately after push (it can report the previous commit's run).
+- **Agent regression evals**: run `npm run test:evals` (`evals/run.mjs` + `evals/failures.jsonl`) to execute deterministic local graders (`command`, `config`, `trace`); pass `--trace <agent-trace.jsonl>` to grade a recorded agent tool trace instead of built-in fixtures.
+- **Windows shell hygiene**: never spawn external console windows (`start`, `cmd /c start`, `Start-Process`); use the agent's native background execution for dev servers.
