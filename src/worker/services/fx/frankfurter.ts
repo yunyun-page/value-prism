@@ -1,5 +1,6 @@
 import { SEED_AS_OF_DATE, SEED_ECB_RATE_MAP } from '@/worker/db/fxFallback';
 import type { CacheStore } from '@/worker/lib/cache';
+import { logStructured } from '@/worker/lib/logger';
 
 export const FRANKFURTER_ECB_QUOTES = [
   'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'SEK', 'DKK', 'NOK', 'SGD', 'HKD', 'NZD', 'ILS',
@@ -87,7 +88,11 @@ export async function fetchEcbFxRates(
       memoizedFx = { expiresAt: Date.now() + FX_ISOLATE_TTL_MS, value: snapshot };
     }
     return snapshot;
-  } catch {
+  } catch (err) {
+    logStructured('warn', 'fx.frankfurter.fallback_to_seed', {
+      reason: err instanceof Error ? err.message : String(err),
+      fallbackAsOfDate: SEED_AS_OF_DATE,
+    });
     const fallback: FxRatesSnapshot = {
       baseCurrency: 'USD',
       provider: 'ecb',

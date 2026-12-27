@@ -49,21 +49,19 @@ describe('Demo session sign-in field requirements and auth rate limiting (Track 
       'Content-Type': 'application/json',
       'cf-connecting-ip': '203.0.113.77',
     };
-    let okCount = 0;
-    let rejected = false;
-    for (let i = 0; i < 40; i += 1) {
-      const res = await app.request('/api/auth/session', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ email: `rate-${i}@valueprism.app`, displayName: `Rate ${i}`, tier: 'free' }),
-      });
-      if (res.status === 429) {
-        rejected = true;
-        break;
-      }
-      if (res.status === 200) okCount += 1;
-    }
-    expect(rejected).toBe(true);
-    expect(okCount).toBeLessThanOrEqual(30);
+    // The rate-limit bucket check/increment is synchronous, so a concurrent burst
+    // of limit+2 requests is deterministic and avoids serial JWT signing latency.
+    const responses = await Promise.all(
+      Array.from({ length: 32 }, (_, i) =>
+        app.request('/api/auth/session', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ email: `rate-${i}@valueprism.app`, displayName: `Rate ${i}`, tier: 'free' }),
+        }),
+      ),
+    );
+    const statuses = responses.map((r) => r.status);
+    expect(statuses.filter((s) => s === 200)).toHaveLength(30);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(2);
   });
 });

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SEED_AS_OF_DATE, SEED_ECB_RATE_MAP } from '@/worker/db/fxFallback';
 import { ALLOWED_COUNTRY_CODES } from '@/shared/allowlist';
 import { REGION_GROUPS, VALUE_STYLE_TAGS } from '@/shared/types';
 import { ValuePrismRepository } from '@/worker/db/repository';
@@ -13,6 +14,27 @@ function toBase64Url(bytes: Uint8Array): string {
   }
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
+
+function createDeterministicExternalFetchStub(): typeof fetch {
+  return (async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.includes('api.frankfurter.dev')) {
+      return new Response(
+        JSON.stringify({ base: 'USD', date: SEED_AS_OF_DATE, rates: SEED_ECB_RATE_MAP }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    throw new Error(`Unexpected external network fetch in api integration test: ${url}`);
+  }) as typeof fetch;
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', createDeterministicExternalFetchStub());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 async function createAccessTestIssuer(teamDomain = 'valueprism.cloudflareaccess.com', aud = 'vp-prod-aud') {
   const pair = await crypto.subtle.generateKey(

@@ -12,9 +12,9 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup-i18n.ts'],
     globals: false,
-    // Integration tests exercise live read paths (e.g. the ECB/Frankfurter FX
-    // fetch behind /api/stocks/:figi); 5s is flaky under CI network variance.
-    testTimeout: 30_000,
+    // External HTTP (e.g. Frankfurter ECB FX) is stubbed in integration tests;
+    // 15s guards hung promises without masking slow failures behind 30s waits.
+    testTimeout: 15_000,
     hookTimeout: 30_000,
   },
 });

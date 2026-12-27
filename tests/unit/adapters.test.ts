@@ -129,6 +129,25 @@ describe('Universe, Market Data, FX, News & Official Filings Adapters', () => {
     expect(snap.rates.EUR).toBe(0.94);
   });
 
+  it('falls back to seeded ECB rates with a structured warning when Frankfurter fails', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const cache = new InMemoryCacheStore();
+      const failingFetch = vi.fn().mockRejectedValue(new Error('network down'));
+      const snap = await fetchEcbFxRates(cache, failingFetch as unknown as typeof fetch);
+      expect(snap.asOfDate).toBe('2026-12-04');
+      expect(snap.rates.EUR).toBeGreaterThan(0);
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(warnSpy.mock.calls[0][0] as string)).toMatchObject({
+        level: 'warn',
+        event: 'fx.frankfurter.fallback_to_seed',
+        meta: { reason: 'network down' },
+      });
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
   it('blocks EODHD in production without enterprise flag and caches quotes in MockMarketDataAdapter', async () => {
     expect(() => new EodhdAdapter('demo-key', 'production', false)).toThrow(/Enterprise/);
     const cache = new InMemoryCacheStore();
