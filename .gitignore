@@ -21,6 +21,9 @@ test-results/
 .stitch/compare/
 .stitch/designs/
 
+# Local agent memory
+.workbuddy-ai/
+
 # OS & Editor
 .DS_Store
 Thumbs.db

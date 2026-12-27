@@ -66,11 +66,6 @@ export const ANCHOR_ETF_CSV_SOURCES: Record<string, AnchorEtfSourceSpec> = {
   AVDV: { ticker: 'AVDV', issuer: 'Avantis Investors', disclosureRegime: 'SEC_RULE_6C11_CSV', csvUrl: 'https://www.avantisinvestors.com/avantis-investments/avantis-international-small-cap-value-etf/', fallbackSupported: true },
 };
 
-export interface EtfHoldingsFallbackProvider {
-  readonly providerName: 'finnhub' | 'fmp';
-  fetchHoldings(etfTicker: string): Promise<IngestedEtfHolding[]>;
-}
-
 /**
  * RFC-4180 quote-safe CSV line parser (handles quoted fields containing commas like "1,234,567.89").
  */

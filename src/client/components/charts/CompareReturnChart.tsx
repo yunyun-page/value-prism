@@ -21,6 +21,7 @@ import {
   type ChartTableColumn,
   type ChartTableRow,
 } from './AccessibleChartFrame';
+import { formatUtcDate } from './chartFormat';
 
 export const COMPARE_SERIES_COLORS = ['#0077A8', '#0B3D91', '#B01763', '#006C45'] as const;
 export const COMPARE_SERIES_COLORS_DARK = ['#60A5FA', '#4ADE80', '#C084FC', '#FBBF24'] as const;
@@ -34,10 +35,6 @@ interface CompareReturnChartProps {
   range: ChartRange;
   onRangeChange: (range: ChartRange) => void;
   title: string;
-}
-
-function formatUtcDate(timestampSec: number): string {
-  return new Date(timestampSec * 1000).toISOString().slice(0, 10);
 }
 
 interface CompareReturnLegendHandle {

@@ -91,10 +91,6 @@ export function isAllowedCountry(countryCode: string): countryCode is AllowedCou
   return COUNTRY_SET.has(countryCode.trim().toUpperCase());
 }
 
-export function isAllowedMic(mic: string): mic is AllowedMic {
-  return MIC_SET.has(mic.trim().toUpperCase());
-}
-
 export function validateDevelopedEquity(
   candidate: EquityAllowlistCandidate,
 ): AllowlistValidationResult {

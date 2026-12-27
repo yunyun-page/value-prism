@@ -1,16 +1,5 @@
 import { SEED_SECURITY_COUNT } from './fxFallback';
-
-let seedDataPromise: Promise<typeof import('./seedData')> | null = null;
-
-function loadSeedData(): Promise<typeof import('./seedData')> {
-  if (!seedDataPromise) {
-    seedDataPromise = import('./seedData').catch((err) => {
-      seedDataPromise = null;
-      throw err;
-    });
-  }
-  return seedDataPromise;
-}
+import { loadSeedData } from './utils';
 
 /** Deterministic seed bars (generateDeterministicBarsForListing) always end on this UTC date. */
 export const SEED_BARS_END_DATE_ISO = '2026-12-04';

@@ -1,4 +1,5 @@
 import type { ScreenerRow } from '@/worker/db/repository';
+import { downloadCsv } from '@/client/lib/download';
 
 const FORMULA_TRIGGER_RE = /^\s*[=+\-@\t\r]/;
 const CSV_SPECIAL_CHAR_RE = /[",\r\n]/;
@@ -55,11 +56,5 @@ export function exportScreenerCsv(rows: ScreenerRow[], currency: string): void {
         .join(','),
     ),
   ];
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `value-prism-screener-${currency.toLowerCase()}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(`value-prism-screener-${currency.toLowerCase()}.csv`, lines);
 }

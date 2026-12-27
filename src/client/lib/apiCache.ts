@@ -1,3 +1,5 @@
+import { getSafeLocalStorage as getPersistentStorage } from './storage';
+
 interface CacheEntry {
   value: unknown;
   expiresAt: number;
@@ -30,15 +32,6 @@ const PERSIST_MAX_ENTRY_CHARS = 100_000;
 
 const responseCache = new Map<string, CacheEntry>();
 const inFlightRequests = new Map<string, InFlightEntry>();
-
-function getPersistentStorage(): Storage | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage;
-  } catch {
-    return null;
-  }
-}
 
 function readPersistIndex(storage: Storage): string[] {
   try {
