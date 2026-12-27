@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { assertBuildPresent } from '../helpers/assertBuildPresent';
 
 const ICON_NAME_RE = /name:[`"']([a-z0-9-]+)[`"'],size:24/g;
 
@@ -16,8 +17,8 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
 
     expect(viteConfig).not.toContain('icons-vendor');
     expect(viteConfig).not.toContain('node_modules/lucide-react');
-    expect(viteConfig).toContain("if (id.includes('node_modules/lightweight-charts')) return 'charts-vendor';");
-    expect(viteConfig).toContain("return 'react-vendor';");
+    expect(viteConfig).toMatch(/id\.includes\(['"]node_modules\/lightweight-charts['"]\)\s*\)\s*return\s+['"]charts-vendor['"]/);
+    expect(viteConfig).toMatch(/return\s+['"]react-vendor['"]/);
   });
 
   it('lazy-loads NotFoundPage in App.tsx instead of statically importing it', () => {
@@ -32,7 +33,7 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
   it('emits no icons-vendor preload, keeps react-vendor decoupled, and excludes lazy-only icons from initial entry', () => {
     const distClientDir = path.resolve(root, 'dist/client');
     const indexHtmlPath = path.join(distClientDir, 'index.html');
-    if (!fs.existsSync(indexHtmlPath)) {
+    if (!assertBuildPresent(indexHtmlPath)) {
       return;
     }
 

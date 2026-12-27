@@ -11,6 +11,7 @@ import {
   YUNYUN_HUB_ORIGIN,
 } from '@/shared/securityHeaders';
 import { SEED_HOLDINGS, SEED_LISTINGS, SEED_SECURITIES } from '@/worker/db/seedData';
+import { assertBuildPresent } from '../helpers/assertBuildPresent';
 
 function collectFiles(dir: string, exts: string[]): string[] {
   const results: string[] = [];
@@ -262,7 +263,7 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
 
     // If a production build is present, the served document must hash identically.
     const distHtmlPath = path.resolve(process.cwd(), 'dist/client/index.html');
-    if (fs.existsSync(distHtmlPath)) {
+    if (assertBuildPresent(distHtmlPath)) {
       const distScript = extractInlineScript(fs.readFileSync(distHtmlPath, 'utf8'));
       expect(distScript).toBeTruthy();
       expect(sha256Base64(distScript!)).toBe(INLINE_THEME_SCRIPT_SHA256);

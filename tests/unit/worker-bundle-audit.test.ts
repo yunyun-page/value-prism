@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SEED_SECURITY_COUNT } from '@/worker/db/fxFallback';
+import { assertBuildPresent } from '../helpers/assertBuildPresent';
 import { SEED_SECURITIES } from '@/worker/db/seedData';
 
 const STATIC_IMPORT_RE = /^\s*import\s+(?!type\b)[\s\S]*?\bfrom\s+['"]([^'"]+)['"]/gm;
@@ -59,7 +60,7 @@ describe('Cloudflare Worker Bundle & Import Hygiene Audit', () => {
   it('keeps the built Worker eager startup bundle minified, under 180 kB, and free of dead SDK/seed code', () => {
     const workerDistDir = path.resolve(root, 'dist/value_prism');
     const entryPath = path.join(workerDistDir, 'index.js');
-    if (!fs.existsSync(entryPath)) {
+    if (!assertBuildPresent(entryPath)) {
       return;
     }
 
