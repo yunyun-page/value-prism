@@ -13,10 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Typecheck · Lint · Unit/Integration · Build · E2E
+  static:
+    name: Static · Audit · Typecheck · Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -28,11 +28,10 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit
 
       # High/critical gate only: moderate advisories in dev tooling are triaged
-      # via Dependabot instead of blocking every PR. (2026-12: zod high +
-      # vitest/tinypool criticals were fixed by major upgrades; keep them out.)
+      # via Dependabot instead of blocking every PR.
       - name: Audit dependencies (high+ gate)
         run: npm audit --audit-level=high
 
@@ -42,8 +41,42 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit, integration & static audit tests
+  unit:
+    name: Unit · Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Unit & integration tests
         run: npm test
+
+  build-audit:
+    name: Production Build · Bundle & Secret Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
 
       - name: Production build
         run: npm run build
@@ -56,10 +89,6 @@ jobs:
       - name: Assert no source maps or secrets leaked into the build output
         shell: bash
         run: |
-          # Scan the WHOLE dist/ tree: the Cloudflare Vite plugin copies the local
-          # .dev.vars into the Worker output dir (dist/<worker>/.dev.vars), which a
-          # client-only check would miss. `npm run build` strips those via
-          # scripts/strip-build-secrets.mjs; this gate proves none leaked.
           if find dist -name '*.map' -print -quit | grep -q .; then
             echo "::error::Source maps found in dist/; production builds must not ship them."
             find dist -name '*.map'
@@ -72,30 +101,50 @@ jobs:
           fi
           echo "Build output clean: no source maps, no .dev.vars/.env anywhere under dist/."
 
+  e2e:
+    name: E2E (Shard ${{ matrix.shard }}/${{ strategy.matrix.shard.length }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      # E2E boots the dev server (`npm run dev`), which must run as development:
-      # wrangler.jsonc defaults ENVIRONMENT=production (fail-closed), and without
-      # a .dev.vars override that makes POST /api/auth/session fail with 503
-      # SESSION_SECRET_REQUIRED, leaving the header auth button stuck on "Guest"
-      # (the auth-tier E2E timed out waiting for "Free (5/d)"). A local checkout
-      # masks this via the developer's .dev.vars (ENVIRONMENT=development);
-      # CI has no .dev.vars, so write the minimal development override here —
-      # after the build/secrets gate above, so nothing can leak into dist/.
-      # Non-production then uses the built-in dev session-secret fallback.
       - name: Write E2E dev vars (ENVIRONMENT=development)
         shell: bash
         run: printf 'ENVIRONMENT=development\n' > .dev.vars
 
-      - name: E2E tests
-        run: npm run test:e2e
+      - name: E2E tests (shard)
+        run: npx playwright test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.matrix.shard.length }}
 
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-artifacts
+          name: playwright-artifacts-shard-${{ matrix.shard }}
           path: |
             test-results
             playwright-report
