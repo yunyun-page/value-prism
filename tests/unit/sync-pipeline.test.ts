@@ -25,8 +25,8 @@ async function settleWithFakeTimers<T>(promise: Promise<T>): Promise<T> {
     settled = true;
     return value;
   });
-  for (let step = 0; step < 600 && !settled; step += 1) {
-    await vi.advanceTimersByTimeAsync(1_000);
+  for (let step = 0; step < 12_000 && !settled; step += 1) {
+    await vi.advanceTimersByTimeAsync(50);
   }
   return tracked;
 }
