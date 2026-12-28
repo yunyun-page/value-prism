@@ -106,6 +106,8 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
 
         <div className="flex flex-wrap items-center gap-2">
           <div
+            role="group"
+            aria-label={t('pulse.treemapGroupMode')}
             className="inline-flex rounded-full border p-1 text-xs"
             style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
@@ -113,10 +115,12 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
               type="button"
               aria-pressed={groupBy === 'region'}
               onClick={() => setGroupBy('region')}
-              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
+              className="px-3 min-h-[44px] sm:min-h-[32px] rounded-full font-semibold cursor-pointer transition-colors"
               style={{
                 background: groupBy === 'region' ? 'var(--brand-cobalt)' : 'transparent',
                 color: groupBy === 'region' ? '#FFFFFF' : 'var(--ink-muted)',
+                outline: groupBy === 'region' ? '2px solid var(--brand-cobalt)' : undefined,
+                outlineOffset: groupBy === 'region' ? '1px' : undefined,
               }}
             >
               {t('pulse.treemapByRegion')}
@@ -125,10 +129,12 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
               type="button"
               aria-pressed={groupBy === 'gicsSector'}
               onClick={() => setGroupBy('gicsSector')}
-              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
+              className="px-3 min-h-[44px] sm:min-h-[32px] rounded-full font-semibold cursor-pointer transition-colors"
               style={{
                 background: groupBy === 'gicsSector' ? 'var(--brand-cobalt)' : 'transparent',
                 color: groupBy === 'gicsSector' ? '#FFFFFF' : 'var(--ink-muted)',
+                outline: groupBy === 'gicsSector' ? '2px solid var(--brand-cobalt)' : undefined,
+                outlineOffset: groupBy === 'gicsSector' ? '1px' : undefined,
               }}
             >
               {t('pulse.treemapBySector')}
@@ -136,6 +142,8 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
           </div>
 
           <div
+            role="group"
+            aria-label={t('pulse.treemapMetric')}
             className="inline-flex rounded-full border p-1 text-xs"
             style={{ borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
           >
@@ -151,10 +159,12 @@ export function ValueTreemap({ securities }: ValueTreemapProps) {
                 type="button"
                 aria-pressed={metric === id}
                 onClick={() => setMetric(id)}
-                className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
+                className="px-3 min-h-[44px] sm:min-h-[32px] rounded-full font-semibold cursor-pointer transition-colors"
                 style={{
                   background: metric === id ? 'var(--brand-cobalt)' : 'transparent',
                   color: metric === id ? '#FFFFFF' : 'var(--ink-muted)',
+                  outline: metric === id ? '2px solid var(--brand-cobalt)' : undefined,
+                  outlineOffset: metric === id ? '1px' : undefined,
                 }}
               >
                 {label}
