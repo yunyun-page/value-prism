@@ -60,8 +60,8 @@ export function StockWorkbenchPage() {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      {/* Left 65% (8 cols): Header, Chart, Quantitative Strip, Peers, Tabs */}
-      <div className="xl:col-span-8 space-y-6 min-w-0">
+      {/* Left 65% (8 cols) or full width when no Value-Trap report */}
+      <div className={`${valueTrapReport ? 'xl:col-span-8' : 'xl:col-span-12'} space-y-6 min-w-0`}>
         <StockHeader
           security={security}
           listings={listings}
@@ -110,9 +110,11 @@ export function StockWorkbenchPage() {
       </div>
 
       {/* Right 35% (4 cols): Docked Gemini Value-Trap Card */}
-      <aside className="xl:col-span-4 space-y-6 min-w-0">
-        <ValueTrapCard report={valueTrapReport} />
-      </aside>
+      {valueTrapReport && (
+        <aside className="xl:col-span-4 space-y-6 min-w-0">
+          <ValueTrapCard report={valueTrapReport} />
+        </aside>
+      )}
     </div>
   );
 }

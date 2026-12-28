@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronDown } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, XCircle } from 'lucide-react';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
 import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import type { SyncStatusResponse } from '../wire.types';
@@ -98,16 +98,35 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
             {t('wire.cronLabel', { schedule: syncStatus.cronSchedule })}
           </span>
         </div>
-        {syncStatus.latestRun ? (
-          <span className="inline-flex items-center gap-1.5 font-mono-num" style={{ color: 'var(--ink-secondary)' }}>
-            {syncStatus.latestRun.status === 'completed' ? (
-              <CheckCircle2 className="w-3.5 h-3.5" style={{ color: 'var(--positive)' }} aria-hidden="true" />
-            ) : (
-              <AlertCircle className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} aria-hidden="true" />
-            )}
-            {t('wire.lastRun')} ({formatTrigger(syncStatus.latestRun.triggerSource)}): {syncStatus.latestRun.completedAt.slice(0, 19).replace('T', ' ')} UTC
-          </span>
-        ) : (
+        {syncStatus.latestRun ? (() => {
+          const runStatus = syncStatus.latestRun.status;
+          const statusMeta =
+            runStatus === 'completed'
+              ? { Icon: CheckCircle2, color: 'var(--positive)' }
+              : runStatus === 'failed'
+                ? { Icon: XCircle, color: 'var(--negative)' }
+                : { Icon: AlertTriangle, color: 'var(--warning)' };
+          const RunStatusIcon = statusMeta.Icon;
+          return (
+            <span className="inline-flex flex-wrap items-center gap-1.5 font-mono-num" style={{ color: 'var(--ink-secondary)' }}>
+              <RunStatusIcon className="w-3.5 h-3.5" style={{ color: statusMeta.color }} aria-hidden="true" />
+              <span
+                className="font-sans font-semibold"
+                style={{
+                  color:
+                    runStatus === 'completed'
+                      ? 'var(--positive)'
+                      : runStatus === 'failed'
+                        ? 'var(--negative)'
+                        : 'var(--warning)',
+                }}
+              >
+                {t(`sync.runStatus.${runStatus}`)}
+              </span>
+              {t('wire.lastRun')} ({formatTrigger(syncStatus.latestRun.triggerSource)}): {syncStatus.latestRun.completedAt.slice(0, 19).replace('T', ' ')} UTC
+            </span>
+          );
+        })() : (
           <span style={{ color: 'var(--ink-muted)' }}>{t('wire.noRuns')}</span>
         )}
       </div>
@@ -205,17 +224,17 @@ export function PipelineStatusStrip({ syncStatus }: PipelineStatusStripProps) {
       )}
 
       {syncStatus.latestRun && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 pt-1">
           {syncStatus.latestRun.stepSummary.map((st) => (
             <div
               key={st.stage}
               className="rounded-lg border px-2.5 py-2 text-xs"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}
             >
-              <div className="flex items-center justify-between gap-1 font-bold">
-                <span className="truncate">{formatStage(st.stage)}</span>
+              <div className="flex flex-wrap items-center justify-between gap-1 font-bold">
+                <span className="min-w-0 break-words">{formatStage(st.stage)}</span>
                 <span
-                  className="font-mono-num uppercase text-[10px] shrink-0"
+                  className="font-mono-num uppercase text-[11px] shrink-0"
                   style={{
                     color:
                       st.status === 'ok'

@@ -53,7 +53,7 @@ export function KpiStatStrip({ etfs = [], topGainer, topDecliner, topYielder }: 
             className="text-[11px] font-mono-num font-bold px-2.5 py-0.5 rounded-full shrink-0 whitespace-nowrap"
             style={{ background: 'var(--positive-soft)', color: 'var(--positive-ink)' }}
           >
-            {etfs.length > 0 ? `${upCount}/7 ${t('pulse.kpiUp')}` : '—'}
+            {etfs.length > 0 ? `${upCount}/${etfs.length} ${t('pulse.kpiUp')}` : '—'}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">

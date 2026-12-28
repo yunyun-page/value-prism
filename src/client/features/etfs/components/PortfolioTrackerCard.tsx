@@ -176,7 +176,7 @@ export function PortfolioTrackerCard({ onApplyAllocations }: PortfolioTrackerCar
             onChange={(event) => setCsv(event.target.value)}
             rows={3}
             placeholder={t('portfolio.csvPlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-xs font-mono-num outline-none"
+            className="w-full px-3 py-2 rounded-lg border text-xs font-mono-num focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -206,11 +206,13 @@ export function PortfolioTrackerCard({ onApplyAllocations }: PortfolioTrackerCar
       )}
 
       {errors.length > 0 && (
-        <ul role="alert" className="text-xs space-y-0.5" style={{ color: 'var(--negative-ink)' }}>
-          {errors.map((err) => (
-            <li key={err}>{err}</li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul className="text-xs space-y-0.5" style={{ color: 'var(--negative-ink)' }}>
+            {errors.map((err) => (
+              <li key={err}>{err}</li>
+            ))}
+          </ul>
+        </div>
       )}
       {unrecognized.length > 0 && (
         <p role="status" className="text-xs" style={{ color: 'var(--warning-ink)' }}>
@@ -227,6 +229,7 @@ export function PortfolioTrackerCard({ onApplyAllocations }: PortfolioTrackerCar
       {positions.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
+            <caption className="sr-only">{t('portfolio.positions')}</caption>
             <thead>
               <tr className="text-left" style={{ color: 'var(--ink-muted)' }}>
                 <th scope="col" className="py-1.5 pr-3 font-semibold">{t('portfolio.positions')}</th>

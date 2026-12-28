@@ -544,7 +544,7 @@ describe('Keyboard status disclosure buttons (WCAG 2.2 SC 2.1.1)', () => {
   });
 
   describe('SyncRunHistory', () => {
-    it('omits title and renders StageChip as a native disclosure button with min-h-[24px] when stage.detail is non-empty', () => {
+    it('omits title and renders StageChip as a native disclosure button with min-h-[44px] sm:min-h-7 when stage.detail is non-empty', () => {
       const report = makeSyncHealthReport([
         { stage: 'fx_ecb', status: 'ok', count: 14, detail: 'Updated 14 ECB reference rates', durationMs: 250 },
         { stage: 'quotes', status: 'error', count: 0, detail: 'Rate limit exceeded on XTKS', durationMs: 410 },
@@ -563,11 +563,12 @@ describe('Keyboard status disclosure buttons (WCAG 2.2 SC 2.1.1)', () => {
         expect(attrs).toContain('type="button"');
         expect(attrs).toContain('aria-expanded="false"');
         expect(attrs).toMatch(/aria-controls="[^"]+"/);
-        expect(attrs).toContain('min-h-[24px]');
+        expect(attrs).toContain('min-h-[44px]');
+        expect(attrs).toContain('sm:min-h-7');
       }
 
       const svgs = [...html.matchAll(/<svg\b([^>]*)>/g)];
-      expect(svgs).toHaveLength(2);
+      expect(svgs).toHaveLength(3);
       for (const [, attrs] of svgs) {
         expect(attrs).toContain('aria-hidden="true"');
       }

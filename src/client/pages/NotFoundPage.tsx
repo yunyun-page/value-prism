@@ -21,7 +21,7 @@ export function NotFoundPage() {
   }, []);
   return (
     <section
-      className="vp-card rounded-2xl p-10 text-center space-y-4"
+      className="vp-card rounded-2xl p-6 sm:p-10 text-center space-y-4"
       style={{
         background: 'var(--bg-surface)',
         borderColor: 'var(--border-default)',
@@ -38,14 +38,14 @@ export function NotFoundPage() {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Link
           to="/"
-          className="vp-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold"
+          className="vp-btn-primary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold"
         >
           <Home className="w-3.5 h-3.5" aria-hidden="true" />
           {t('notfound.home')}
         </Link>
         <Link
           to="/screener"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg text-xs font-semibold border"
           style={{
             borderColor: 'var(--border-default)',
             color: 'var(--ink-primary)',

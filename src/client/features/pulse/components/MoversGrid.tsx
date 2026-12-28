@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { SectionHeading } from '@/client/components/ui/SectionHeading';
+import { EmptyState } from '@/client/components/AsyncState';
 import { useI18n } from '@/client/lib/i18n';
 import { formatMultiple, formatPct } from '@/shared/currency';
 import type { PulseTreemapSecurity } from '@/shared/types';
@@ -11,6 +12,8 @@ interface MoversGridProps {
   topYielders: PulseTreemapSecurity[];
   deepQuality: PulseTreemapSecurity[];
 }
+
+const changeColor = (value: number) => (value >= 0 ? 'var(--positive)' : 'var(--negative)');
 
 export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality }: MoversGridProps) {
   const { t } = useI18n();
@@ -35,7 +38,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             accent: 'var(--positive)',
             items: topGainers,
             metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
-            metricColor: 'var(--positive)',
+            metricColor: (s: PulseTreemapSecurity) => changeColor(s.dayChangePct),
           },
           {
             title: t('pulse.topDecliners'),
@@ -43,7 +46,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             accent: 'var(--negative)',
             items: topDecliners,
             metric: (s: PulseTreemapSecurity) => formatPct(s.dayChangePct),
-            metricColor: 'var(--negative)',
+            metricColor: (s: PulseTreemapSecurity) => changeColor(s.dayChangePct),
           },
           {
             title: t('pulse.topYielders'),
@@ -51,7 +54,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             accent: 'var(--accent-blue)',
             items: topYielders,
             metric: (s: PulseTreemapSecurity) => `${s.shareholderYieldPct.toFixed(2)}%`,
-            metricColor: 'var(--positive)',
+            metricColor: (s: PulseTreemapSecurity) => changeColor(s.shareholderYieldPct),
           },
           {
             title: t('pulse.deepValue'),
@@ -59,7 +62,7 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
             accent: 'var(--accent-ai)',
             items: deepQuality,
             metric: (s: PulseTreemapSecurity) => `${formatMultiple(s.fwdPe)} · F${s.piotroskiFScore}`,
-            metricColor: 'var(--accent-blue)',
+            metricColor: () => 'var(--accent-blue)',
           },
         ].map((card) => {
           const Icon = card.icon;
@@ -77,26 +80,35 @@ export function MoversGrid({ topGainers, topDecliners, topYielders, deepQuality 
                 <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: card.accent }} aria-hidden="true" />
                 <span className="truncate">{card.title}</span>
               </SectionHeading>
-              <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
-                {card.items.map((s) => (
-                  <Link
-                    key={s.shareClassFigi}
-                    to={`/stocks/${s.shareClassFigi}`}
-                    className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs vp-row-hover transition-colors"
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                      <span className="font-mono-num font-bold shrink-0" style={{ color: 'var(--accent-blue)' }}>
-                        {s.primaryListing.localTicker}
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {card.items.length === 0 ? (
+                  <div className="px-3.5">
+                    <EmptyState message={t('common.empty')} compact />
+                  </div>
+                ) : (
+                  card.items.map((s) => (
+                    <Link
+                      key={s.shareClassFigi}
+                      to={`/stocks/${s.shareClassFigi}`}
+                      className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs vp-row-hover transition-colors"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                        <span className="font-mono-num font-bold shrink-0" style={{ color: 'var(--accent-blue)' }}>
+                          {s.primaryListing.localTicker}
+                        </span>
+                        <span className="truncate min-w-0" style={{ color: 'var(--ink-primary)' }}>
+                          {s.name}
+                        </span>
+                      </div>
+                      <span
+                        className="font-mono-num font-bold shrink-0 ml-2 whitespace-nowrap"
+                        style={{ color: card.metricColor(s) }}
+                      >
+                        {card.metric(s)}
                       </span>
-                      <span className="truncate min-w-0" style={{ color: 'var(--ink-primary)' }}>
-                        {s.name}
-                      </span>
-                    </div>
-                    <span className="font-mono-num font-bold shrink-0 ml-2 whitespace-nowrap" style={{ color: card.metricColor }}>
-                      {card.metric(s)}
-                    </span>
-                  </Link>
-                ))}
+                    </Link>
+                  ))
+                )}
               </div>
             </div>
           );

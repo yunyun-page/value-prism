@@ -12,7 +12,8 @@ interface WireNewsListProps {
 }
 
 export function WireNewsList({ data, loading = false }: WireNewsListProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const enLang = locale === 'ko' ? 'en' : undefined;
   const formatCatalyst = (catalystType: string) => {
     const key = `catalyst.${catalystType}`;
     return isTranslationKey(key) ? t(key) : catalystType.replace(/_/g, ' ');
@@ -35,7 +36,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
         </h2>
       </div>
 
-      <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="divide-y divide-[var(--border-subtle)]">
         {loading && data.news.length === 0 && (
           <div className="space-y-4 animate-pulse" role="status" aria-label={t('wire.loadingNews')}>
             {[0, 1, 2].map((idx) => (
@@ -54,7 +55,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
               <div className="flex items-center gap-2">
                 <Link
                   to={`/stocks/${c.shareClassFigi}`}
-                  className="font-mono-num text-xs font-bold px-2 py-0.5 rounded"
+                  className="inline-flex items-center min-h-[44px] sm:min-h-[24px] font-mono-num text-xs font-bold px-2 py-0.5 rounded"
                   style={{ background: 'var(--accent-blue-soft)', color: 'var(--accent-blue)' }}
                 >
                   {c.primaryTicker} · {c.countryCode}
@@ -66,8 +67,8 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
               <AiProvenanceBadge provenance={c.aiProvenance} />
             </div>
 
-            <h3 className="text-[15px] font-bold leading-snug">{c.englishHeadline}</h3>
-            <ul className="list-disc pl-5 text-sm space-y-1 leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            <h3 className="text-[15px] font-bold leading-snug" lang={enLang}>{c.englishHeadline}</h3>
+            <ul className="list-disc pl-5 text-sm space-y-1 leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={enLang}>
               {c.aiSummaryBullets.map((b) => (
                 <li key={b}>{b}</li>
               ))}
@@ -80,6 +81,7 @@ export function WireNewsList({ data, loading = false }: WireNewsListProps) {
                   href={s.canonicalUrl}
                   label={`${s.sourceDomain} (${s.language.toUpperCase()})`}
                   context={formatNewsSourceContext(c.primaryTicker, c.englishHeadline)}
+                  className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[24px] text-xs font-medium hover:underline"
                 />
               ))}
             </div>

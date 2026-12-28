@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Grid3X3 } from 'lucide-react';
 import {
@@ -31,6 +31,32 @@ export function OverlapMatrix({
   const { t } = useI18n();
   const headingId = useId();
 
+  // Roving tabIndex state: tracks [rowIndex, colIndex] of the focused cell
+  const [rovingIdx, setRovingIdx] = useState<[number, number]>([0, 0]);
+  const cellRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
+
+  const tickers = overlap.etfTickers;
+  const n = tickers.length;
+
+  const focusCell = (ri: number, ci: number) => {
+    const clamped: [number, number] = [
+      Math.max(0, Math.min(n - 1, ri)),
+      Math.max(0, Math.min(n - 1, ci)),
+    ];
+    setRovingIdx(clamped);
+    const key = `${tickers[clamped[0]]}-${tickers[clamped[1]]}`;
+    cellRefs.current.get(key)?.focus();
+  };
+
+  const handleCellKeyDown = (e: React.KeyboardEvent, ri: number, ci: number) => {
+    switch (e.key) {
+      case 'ArrowRight': e.preventDefault(); focusCell(ri, ci + 1); break;
+      case 'ArrowLeft':  e.preventDefault(); focusCell(ri, ci - 1); break;
+      case 'ArrowDown':  e.preventDefault(); focusCell(ri + 1, ci); break;
+      case 'ArrowUp':    e.preventDefault(); focusCell(ri - 1, ci); break;
+    }
+  };
+
   return (
     <section className="vp-card rounded-2xl p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -61,7 +87,7 @@ export function OverlapMatrix({
               type="button"
               aria-pressed={overlapMode === modeKey}
               onClick={() => onOverlapModeChange(modeKey)}
-              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors"
+              className="px-3 py-1 rounded-full font-semibold cursor-pointer transition-colors min-h-[32px] sm:min-h-0"
               style={{
                 background: overlapMode === modeKey ? 'var(--brand-cobalt)' : 'transparent',
                 color: overlapMode === modeKey ? '#FFFFFF' : 'var(--ink-muted)',
@@ -79,7 +105,7 @@ export function OverlapMatrix({
             <DataTableColumnHeader className="py-2 px-2 text-left font-mono-num" style={{ color: 'var(--ink-muted)' }}>
               ETF
             </DataTableColumnHeader>
-            {overlap.etfTickers.map((col) => (
+            {tickers.map((col) => (
               <DataTableColumnHeader key={col} className="py-2 px-2 font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
                 {col}
               </DataTableColumnHeader>
@@ -87,12 +113,12 @@ export function OverlapMatrix({
           </DataTableRow>
         </DataTableHead>
         <DataTableBody>
-          {overlap.etfTickers.map((rowTicker) => (
+          {tickers.map((rowTicker, ri) => (
             <DataTableRow key={rowTicker}>
               <DataTableRowHeader className="py-1.5 px-2 text-left font-mono-num font-bold" style={{ color: 'var(--ink-primary)' }}>
                 {rowTicker}
               </DataTableRowHeader>
-              {overlap.etfTickers.map((colTicker) => {
+              {tickers.map((colTicker, ci) => {
                 const cell = overlap.matrix[rowTicker]?.[colTicker];
                 const pct = cell
                   ? overlapMode === 'weight'
@@ -119,10 +145,15 @@ export function OverlapMatrix({
                 const overlapModeLabel =
                   overlapMode === 'weight' ? t('etfs.weightOverlapLabel') : t('etfs.countOverlapLabel');
 
+                const isRoving = rovingIdx[0] === ri && rovingIdx[1] === ci;
+                const cellKey = `${rowTicker}-${colTicker}`;
+
                 return (
                   <DataTableCell key={colTicker} className="p-1">
                     <button
+                      ref={(el) => { cellRefs.current.set(cellKey, el); }}
                       type="button"
+                      tabIndex={isRoving ? 0 : -1}
                       aria-pressed={isSelected}
                       aria-label={t('etfs.overlapCellLabel', {
                         row: rowTicker,
@@ -130,7 +161,11 @@ export function OverlapMatrix({
                         mode: overlapModeLabel,
                         pct: pct.toFixed(1),
                       })}
-                      onClick={() => onSelectedPairChange({ a: rowTicker, b: colTicker })}
+                      onClick={() => {
+                        setRovingIdx([ri, ci]);
+                        onSelectedPairChange({ a: rowTicker, b: colTicker });
+                      }}
+                      onKeyDown={(e) => handleCellKeyDown(e, ri, ci)}
                       className={`w-full py-2 px-1.5 rounded-md font-mono-num cursor-pointer transition-opacity hover:opacity-85 ${
                         isSelected ? 'border-2 font-bold underline decoration-2 underline-offset-2' : 'border font-semibold'
                       }`}

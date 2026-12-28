@@ -68,12 +68,13 @@ export function ScreenerToolbar({
               type="button"
               aria-pressed={currency === ccy}
               onClick={() => onCurrencyChange(ccy)}
-              className="px-3.5 py-1.5 rounded-full font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-8 px-3.5 py-1.5 rounded-full font-semibold cursor-pointer transition-colors"
               style={{
-                background: currency === ccy ? 'var(--brand-cobalt)' : 'transparent',
-                color: currency === ccy ? '#FFFFFF' : 'var(--ink-muted)',
+                background: currency === ccy ? 'var(--accent-blue-solid)' : 'transparent',
+                color: currency === ccy ? 'var(--on-accent-blue)' : 'var(--ink-muted)',
               }}
             >
+              {currency === ccy && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
               {ccy === 'NATIVE' ? t('screener.nativeCurrency') : t('screener.currencyUsdEcb')}
             </button>
           ))}
@@ -83,7 +84,7 @@ export function ScreenerToolbar({
           type="button"
           aria-pressed={watchlistOnly}
           onClick={() => onWatchlistOnlyChange(!watchlistOnly)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{
             background: watchlistOnly ? 'var(--warning-soft)' : 'var(--bg-surface)',
             borderColor: watchlistOnly ? 'var(--warning)' : 'var(--border-default)',
@@ -97,7 +98,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={copyFilterLink}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
         >
           {copiedLink ? (
@@ -112,7 +113,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -122,7 +123,7 @@ export function ScreenerToolbar({
         <button
           type="button"
           onClick={onExport}
-          className="vp-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
+          className="vp-btn-primary inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-9 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
           {t('screener.export')}

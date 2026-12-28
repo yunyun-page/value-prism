@@ -83,8 +83,8 @@ export function HoldingsTable({ ticker, holdings }: HoldingsTableProps) {
                 </DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-right font-mono-num whitespace-nowrap">{formatMultiple(h.fwdPe)}</DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-right font-mono-num whitespace-nowrap">{formatMultiple(h.pbRatio)}</DataTableCell>
-                <DataTableCell className="py-1.5 px-3 text-right font-mono-num font-semibold whitespace-nowrap" style={{ color: 'var(--positive)' }}>
-                  {h.shareholderYieldPct.toFixed(2)}%
+                <DataTableCell className="py-1.5 px-3 text-right font-mono-num font-semibold whitespace-nowrap" style={{ color: h.shareholderYieldPct > 0 ? 'var(--positive)' : 'var(--ink-secondary)' }}>
+                  {h.shareholderYieldPct > 0 ? '+' : ''}{h.shareholderYieldPct.toFixed(2)}%
                 </DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-center font-mono-num font-bold whitespace-nowrap">{h.piotroskiFScore}/9</DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-center font-mono-num whitespace-nowrap">{h.etfOverlapCount}/7</DataTableCell>

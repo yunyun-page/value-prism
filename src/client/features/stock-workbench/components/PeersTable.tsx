@@ -9,6 +9,7 @@ import {
   DataTableRow,
   DataTableRowHeader,
 } from '@/client/components/DataTable';
+import { EmptyState } from '@/client/components/AsyncState';
 import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { formatMultiple } from '@/shared/currency';
 import type { Security } from '@/shared/types';
@@ -32,6 +33,11 @@ export function PeersTable({ security, peers }: PeersTableProps) {
           {t('stock.peers')} — {sectorLabel}
         </h2>
       </div>
+      {peers.length === 0 ? (
+        <div className="px-5">
+          <EmptyState message={t('common.empty')} compact />
+        </div>
+      ) : (
       <DataTable aria-labelledby={headingId} className="w-full text-left border-collapse text-xs">
         <DataTableHead>
           <DataTableRow style={{ background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}>
@@ -86,6 +92,7 @@ export function PeersTable({ security, peers }: PeersTableProps) {
           })}
         </DataTableBody>
       </DataTable>
+      )}
     </section>
   );
 }
