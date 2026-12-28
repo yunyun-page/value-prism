@@ -17,10 +17,10 @@
     "test:evals": "node evals/run.mjs"
   },
   "dependencies": {
-    "@google/genai": "^3.11.1",
+    "@google/genai": "^3.12.0",
     "hono": "^4.10.0",
     "lightweight-charts": "^5.4.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.8",
@@ -29,22 +29,22 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@cloudflare/vite-plugin": "^1.13.0",
-    "@cloudflare/workers-types": "^5.20261216.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0",
-    "vite": "^8.4.5",
+    "typescript-eslint": "^8.77.0",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   }
 }
