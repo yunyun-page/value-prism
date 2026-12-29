@@ -1,0 +1,68 @@
+name: Auto Merge PR
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+concurrency:
+  group: auto-merge-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  auto-merge:
+    name: Squash-merge verified non-draft PR
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge PR matching verified CI head SHA and trigger deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Locate the open, non-draft PR targeting main whose HEAD matches the verified CI commit
+          PR_JSON="$(gh pr list \
+            --repo "$REPO" \
+            --state open \
+            --base main \
+            --head "$HEAD_BRANCH" \
+            --json number,isDraft,headRefOid)"
+
+          PR_NUMBER="$(node -e '
+            const prs = JSON.parse(process.argv[1]);
+            const sha = process.argv[2];
+            const match = prs.find(
+              (p) => !p.isDraft && p.headRefOid === sha
+            );
+            if (match) process.stdout.write(String(match.number));
+          ' "$PR_JSON" "$HEAD_SHA")"
+
+          if [ -z "$PR_NUMBER" ]; then
+            echo "No eligible open non-draft PR targeting main matches head SHA $HEAD_SHA; skipping."
+            exit 0
+          fi
+
+          echo "Squash-merging PR #$PR_NUMBER (head SHA: $HEAD_SHA)..."
+          gh pr merge "$PR_NUMBER" \
+            --repo "$REPO" \
+            --squash \
+            --match-head-commit "$HEAD_SHA"
+
+          echo "Triggering deploy.yml on main..."
+          gh workflow run deploy.yml \
+            --repo "$REPO" \
+            --ref main
