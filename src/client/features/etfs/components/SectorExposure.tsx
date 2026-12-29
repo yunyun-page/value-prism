@@ -37,7 +37,7 @@ export function SectorExposure({ sectorBreakdownByEtf }: SectorExposureProps) {
                     <span style={{ color: 'var(--ink-secondary)' }}>{sectorLabel}</span>
                     <span className="font-mono-num font-semibold">{s.weightPct}%</span>
                   </div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface)' }}>
+                  <div className="h-2 rounded-full overflow-hidden" aria-hidden="true" style={{ background: 'var(--bg-surface)' }}>
                     <div
                       className="h-full rounded-full"
                       style={{

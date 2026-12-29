@@ -25,7 +25,7 @@ export function SyncSummaryCards({ data }: SyncSummaryCardsProps) {
           className="vp-card rounded-2xl px-4 py-3.5"
           style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
         >
-          <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+          <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
             {card.label}
           </div>
           <div className="text-xl font-bold font-mono-num mt-0.5" style={{ color: card.color }}>

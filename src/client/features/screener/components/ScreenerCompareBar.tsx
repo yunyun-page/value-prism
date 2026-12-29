@@ -60,7 +60,7 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
             <button
               type="button"
               onClick={onClear}
-              className="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
+              className="min-h-[44px] sm:min-h-9 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
             >
               {t('screener.compareClear')}
@@ -68,7 +68,7 @@ export function ScreenerCompareBar({ compareFigis, onClear }: ScreenerCompareBar
             {compareFigis.length >= 2 && (
               <Link
                 to={`/compare?figis=${encodeURIComponent(compareFigis.join(','))}`}
-                className="vp-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold"
+                className="vp-btn-primary inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-4 py-1.5 rounded-full text-xs font-semibold"
               >
                 <GitCompareArrows className="w-3.5 h-3.5" aria-hidden="true" />
                 {t('screener.compareSelected')} ({compareFigis.length})

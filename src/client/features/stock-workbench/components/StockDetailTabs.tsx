@@ -39,7 +39,7 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
                 </span>
                 <AiProvenanceBadge provenance={n.aiProvenance} />
               </div>
-              <div className="text-sm font-bold">{n.englishHeadline}</div>
+              <h3 className="text-sm font-bold">{n.englishHeadline}</h3>
               <ul className="list-disc pl-5 text-xs space-y-1" style={{ color: 'var(--ink-secondary)' }}>
                 {n.aiSummaryBullets.map((b) => (
                   <li key={b}>{b}</li>
@@ -76,7 +76,7 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
                   {f.filedAt.slice(0, 10)}
                 </span>
               </div>
-              <div className="text-sm font-semibold">{f.title}</div>
+              <h3 className="text-sm font-semibold">{f.title}</h3>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>{f.aiSummary}</p>
               <ExternalSourceLink
                 href={f.sourceUrl}
@@ -104,7 +104,7 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
           {etfHoldings.map((h) => (
             <div key={h.id} className="rounded-lg border p-3.5 flex items-center justify-between" style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)' }}>
               <div>
-                <div className="font-mono-num font-bold text-sm">{h.etfTicker}</div>
+                <h3 className="font-mono-num font-bold text-sm">{h.etfTicker}</h3>
                 <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>{t('stock.asOf')} {h.asOfDate}</div>
               </div>
               <div className="text-right font-mono-num">
@@ -119,12 +119,13 @@ export function StockDetailTabs({ news, filings, etfHoldings, activeTab, onTabCh
   ];
 
   return (
-    <section className="vp-card rounded-2xl overflow-hidden">
+    <section aria-label={t('stock.detailTabsLabel')} className="vp-card rounded-2xl overflow-hidden">
       <Tabs
         items={tabItems}
         activeId={activeTab}
         onChange={onTabChange}
         ariaLabel={t('stock.detailTabsLabel')}
+        tabListClassName="flex border-b px-4 pt-3 gap-4 text-sm font-semibold overflow-x-auto"
       />
     </section>
   );

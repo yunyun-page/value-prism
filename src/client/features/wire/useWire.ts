@@ -56,7 +56,10 @@ export function useWire() {
 
   const loadSyncStatus = useCallback(() => {
     fetchJson<SyncStatusResponse>('/api/sync/status')
-      .then((d) => setSyncStatus(d))
+      .then((d) => {
+        setSyncStatus(d);
+        setSyncMessage(null);
+      })
       .catch((err: unknown) => {
         setSyncMessage(err instanceof Error ? err.message : t('wire.error.loadSyncStatus'));
       });
@@ -83,5 +86,6 @@ export function useWire() {
     wireError,
     syncMessage,
     loadWire,
+    loadSyncStatus,
   };
 }

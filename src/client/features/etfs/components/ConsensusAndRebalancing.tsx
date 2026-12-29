@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useId } from 'react';
 import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { EtfsResponse } from '../etf.types';
@@ -10,15 +11,18 @@ interface ConsensusAndRebalancingProps {
 
 export function ConsensusAndRebalancing({ consensusHoldings, rebalancingDiffs }: ConsensusAndRebalancingProps) {
   const { t } = useI18n();
+  const consensusHeadingId = useId();
+  const rebalancingHeadingId = useId();
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <section
+        aria-labelledby={consensusHeadingId}
         className="lg:col-span-7 rounded-xl border overflow-hidden"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 id={consensusHeadingId} className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('etfs.consensusTitle')}
           </h2>
         </div>
@@ -56,11 +60,12 @@ export function ConsensusAndRebalancing({ consensusHoldings, rebalancingDiffs }:
       </section>
 
       <section
+        aria-labelledby={rebalancingHeadingId}
         className="lg:col-span-5 rounded-xl border overflow-hidden"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="px-5 py-3.5 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-          <h2 className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <h2 id={rebalancingHeadingId} className="text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t('etfs.rebalancingTitle')}
           </h2>
         </div>

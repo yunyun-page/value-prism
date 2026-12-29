@@ -31,6 +31,7 @@ export function StockHeader({
   const venuesLabelId = useId();
   const gbpNorm = normalizeLondonPence(activeListing.lastPrice, activeListing.currency);
   const pos = activeListing.dayChangePct >= 0;
+  const position52wPct = range52w ? Math.min(100, Math.max(0, range52w.positionPct)) : 0;
 
   return (
     <section className="vp-card rounded-2xl p-5 space-y-4">
@@ -59,8 +60,9 @@ export function StockHeader({
             </h1>
             <button
               type="button"
+              aria-pressed={watchlisted}
               onClick={() => void onToggleWatchlist(security.shareClassFigi)}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-8 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors"
               style={{
                 background: watchlisted ? 'var(--warning-soft)' : 'var(--bg-surface-subtle)',
                 borderColor: watchlisted ? 'var(--warning)' : 'var(--border-subtle)',
@@ -72,7 +74,7 @@ export function StockHeader({
             </button>
             <Link
               to={`/compare?figis=${encodeURIComponent(security.shareClassFigi)}`}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full border text-xs font-semibold hover:opacity-85"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-8 px-3 py-1 rounded-full border text-xs font-semibold hover:opacity-85"
               style={{
                 background: 'var(--accent-blue-soft)',
                 borderColor: 'var(--accent-blue-border)',
@@ -130,7 +132,7 @@ export function StockHeader({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => onSelectListing(l.id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono-num cursor-pointer ${
+                className={`inline-flex items-center gap-1 min-h-[44px] sm:min-h-8 px-2.5 py-1 rounded-md text-xs font-mono-num cursor-pointer ${
                   isActive ? 'border-2 font-bold' : 'border font-semibold'
                 }`}
                 style={{
@@ -151,7 +153,7 @@ export function StockHeader({
             <Link
               key={h.id}
               to={`/etfs/${h.etfTicker}`}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono-num border hover:opacity-80"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-7 px-2 py-0.5 rounded text-xs font-mono-num border hover:opacity-80"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-subtle)', color: 'var(--ink-secondary)' }}
             >
               <Layers className="w-3 h-3" aria-hidden="true" />
@@ -175,12 +177,12 @@ export function StockHeader({
             <div className="relative h-2 rounded-full" style={{ background: 'var(--bg-surface-subtle)' }}>
               <div
                 className="h-full rounded-full"
-                style={{ width: `${range52w.positionPct}%`, background: 'var(--accent-blue)' }}
+                style={{ width: `${position52wPct}%`, background: 'var(--accent-blue)' }}
               />
               <span
                 className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2"
                 style={{
-                  left: `${range52w.positionPct}%`,
+                  left: `${position52wPct}%`,
                   background: 'var(--bg-surface)',
                   borderColor: 'var(--accent-blue)',
                 }}

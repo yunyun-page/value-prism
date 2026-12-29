@@ -50,7 +50,7 @@ export function WireFilters({
           value={q}
           onChange={(e) => onQChange(e.target.value)}
           placeholder={t('wire.filterPlaceholder')}
-          className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+          className="w-full px-3 py-2 rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
         />
       </div>
@@ -67,7 +67,7 @@ export function WireFilters({
           id={catalystId}
           value={catalystType}
           onChange={(e) => onCatalystTypeChange(e.target.value)}
-          className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+          className="w-full px-3 py-2 rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
         >
           <option value="">{t('wire.allCatalysts')}</option>
@@ -93,7 +93,7 @@ export function WireFilters({
           id={regimeId}
           value={regime}
           onChange={(e) => onRegimeChange(e.target.value as '' | FilingRegime)}
-          className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+          className="w-full px-3 py-2 rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
           style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
         >
           <option value="">{t('wire.allRegimes')}</option>

@@ -40,7 +40,7 @@ export function SessionClocks({ sessions }: SessionClocksProps) {
               {ex.label} {ex.localTime}
             </span>
             <span
-              className="text-[10px] font-bold tracking-wide"
+              className="text-[11px] font-bold tracking-wide"
               style={{ color: isOpen ? 'var(--positive)' : 'var(--ink-muted)' }}
             >
               {statusLabel}

@@ -44,7 +44,7 @@ export function SyncHeader({ data, refreshing, nowTick, paused, onRefresh, onTog
           <button
             type="button"
             onClick={onTogglePause}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-surface-subtle)] text-xs font-semibold cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:bg-[var(--bg-surface-subtle)] text-xs font-semibold cursor-pointer transition-colors"
           >
             {paused ? (
               <Play className="w-3.5 h-3.5" aria-hidden="true" />
@@ -57,7 +57,7 @@ export function SyncHeader({ data, refreshing, nowTick, paused, onRefresh, onTog
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
-            className="vp-btn-primary inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+            className="vp-btn-primary inline-flex items-center gap-2 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{refreshing ? t('sync.refreshing') : t('sync.refresh')}</span>

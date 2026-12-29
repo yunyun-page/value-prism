@@ -133,7 +133,7 @@ export function PortfolioXRayCard({ etfs, externalPreset }: PortfolioXRayCardPro
               key={p.labelKey}
               type="button"
               onClick={() => applyPreset(p.weights)}
-              className="px-3 py-1 rounded-full border text-xs font-medium cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
+              className="inline-flex items-center justify-center px-3 py-1 min-h-[32px] rounded-full border text-xs font-medium cursor-pointer transition-colors hover:border-[var(--brand-cyan)]"
               style={{
                 background: 'var(--bg-surface-subtle)',
                 borderColor: 'var(--border-default)',
@@ -292,7 +292,7 @@ export function PortfolioXRayCard({ etfs, externalPreset }: PortfolioXRayCardPro
                       </span>
                       <span className="font-mono-num font-semibold shrink-0">{s.weightPct.toFixed(1)}%</span>
                     </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
+                    <div aria-hidden="true" className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
                       <div
                         className="h-full rounded-full"
                         style={{ width: `${Math.min(100, s.weightPct)}%`, background: 'var(--accent-blue)' }}
@@ -327,7 +327,7 @@ export function PortfolioXRayCard({ etfs, externalPreset }: PortfolioXRayCardPro
                       </span>
                       <span className="font-mono-num font-semibold">{c.weightPct.toFixed(1)}%</span>
                     </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
+                    <div aria-hidden="true" className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-subtle)' }}>
                       <div
                         className="h-full rounded-full"
                         style={{ width: `${Math.min(100, c.weightPct)}%`, background: 'var(--positive)' }}

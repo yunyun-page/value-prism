@@ -1,4 +1,5 @@
-import { TrendingUp } from 'lucide-react';
+import { useId } from 'react';
+import { Circle } from 'lucide-react';
 import { useI18n } from '@/client/lib/i18n';
 import { AiProvenanceBadge } from '@/client/components/compliance/AiProvenanceBadge';
 import type { DailyBriefing } from '@/shared/types';
@@ -38,11 +39,13 @@ const KO_REGION_LABELS: Record<string, string> = {
  */
 export function BriefingCard({ briefing }: BriefingCardProps) {
   const { locale, t } = useI18n();
+  const headingId = useId();
   const localize = (text: string) => (locale === 'ko' ? (KO_BRIEFING_TEXT[text] ?? text) : text);
+  const localizeLang = (text: string) => (locale === 'ko' && localize(text) === text ? 'en' : undefined);
   const regionLabel = (region: string) => (locale === 'ko' ? (KO_REGION_LABELS[region] ?? region) : region);
 
   return (
-    <aside className="xl:col-span-4 vp-card-ai rounded-2xl overflow-hidden flex flex-col justify-between">
+    <aside aria-labelledby={headingId} className="xl:col-span-4 vp-card-ai rounded-2xl overflow-hidden flex flex-col justify-between">
       <div>
         <div className="vp-ai-header px-5 py-4 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -55,7 +58,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
             <div className="text-[11px] font-bold uppercase tracking-wider mb-0.5" style={{ color: 'var(--accent-ai)' }}>
               {t('pulse.briefing')}
             </div>
-            <h2 className="font-display text-[15px] font-bold leading-snug" style={{ color: 'var(--ink-primary)' }}>
+            <h2 id={headingId} className="font-display text-[15px] font-bold leading-snug" style={{ color: 'var(--ink-primary)' }} lang={localizeLang(briefing.title)}>
               {localize(briefing.title)}
             </h2>
             <div className="text-[11px] font-mono-num mt-1" style={{ color: 'var(--ink-muted)' }}>
@@ -65,15 +68,15 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
         </div>
 
         <div className="p-4 space-y-4">
-          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={localizeLang(briefing.summary)}>
             {localize(briefing.summary)}
           </p>
 
           <ul className="space-y-2 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
             {briefing.keyTakeaways.map((item) => (
               <li key={item} className="flex items-start gap-2">
-                <TrendingUp className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: 'var(--accent-ai)' }} aria-hidden="true" />
-                <span>{item}</span>
+                <Circle className="w-2 h-2 shrink-0 mt-1.5 fill-current" style={{ color: 'var(--ink-muted)' }} aria-hidden="true" />
+                <span lang={localizeLang(item)}>{localize(item)}</span>
               </li>
             ))}
           </ul>
@@ -101,7 +104,7 @@ export function BriefingCard({ briefing }: BriefingCardProps) {
               <span className="font-bold mr-1.5 whitespace-nowrap" style={{ color: 'var(--ink-primary)' }}>
                 {regionLabel(s.region)}:
               </span>
-              {localize(s.note)}
+              <span lang={localizeLang(s.note)}>{localize(s.note)}</span>
             </div>
           ))}
         </div>

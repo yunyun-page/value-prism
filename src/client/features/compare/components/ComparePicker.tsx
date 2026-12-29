@@ -32,6 +32,7 @@ export function ComparePicker({
 
   return (
     <section
+      aria-label={t('compare.title')}
       className="vp-card rounded-2xl p-5 space-y-3"
       style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-card)' }}
     >
@@ -44,7 +45,7 @@ export function ComparePicker({
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold"
               style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)' }}
             >
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ background: color }} />
               <Link
                 to={`/stocks/${item.security.shareClassFigi}`}
                 className="hover:underline"
@@ -63,7 +64,7 @@ export function ComparePicker({
                   style={{ color: 'var(--ink-muted)' }}
                   aria-label={t('compare.removeSecurity', { name: item.security.name })}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
             </div>

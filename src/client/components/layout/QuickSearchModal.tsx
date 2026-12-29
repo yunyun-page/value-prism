@@ -103,7 +103,7 @@ export function QuickSearchModal({ controls }: QuickSearchModalProps) {
         <button
           type="button"
           onClick={closeSearch}
-          className="p-1 rounded cursor-pointer"
+          className="flex items-center justify-center min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded cursor-pointer"
           style={{ color: 'var(--ink-muted)' }}
           aria-label={t('shell.closeSearch')}
         >

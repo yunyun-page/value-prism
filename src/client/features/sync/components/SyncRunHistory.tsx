@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, XCircle } from 'lucide-react';
 import {
   DataTable,
   DataTableBody,
@@ -54,7 +54,7 @@ function StageChip({ stage, isExpanded, panelId, onToggle, registerTrigger }: St
       onClick={() => onToggle(stage.stage)}
       aria-expanded={isExpanded}
       aria-controls={panelId}
-      className="inline-flex items-center gap-1 min-h-[24px] px-2 py-0.5 rounded border font-mono-num text-[11px] cursor-pointer transition-colors"
+      className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-7 px-2 py-0.5 rounded border font-mono-num text-[11px] cursor-pointer transition-colors"
       style={{
         background: 'var(--bg-surface-subtle)',
         borderColor: isExpanded ? color : 'var(--border-subtle)',
@@ -161,7 +161,7 @@ function RunStagesCell({ runId, stages }: { runId: string; stages: SyncStageResu
             <button
               type="button"
               onClick={closeAndRestoreFocus}
-              className="inline-flex items-center justify-center min-h-[24px] min-w-[24px] px-2 py-0.5 text-xs rounded border cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-7 sm:min-w-7 px-2 py-0.5 text-xs rounded border cursor-pointer"
               style={{ borderColor: 'var(--border-subtle)', color: 'var(--ink-muted)' }}
             >
               {t('common.close')}
@@ -211,6 +211,13 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
             {data.recentRuns.map((run) => {
               const triggerKey = `sync.triggerSource.${run.triggerSource}`;
               const statusKey = `sync.runStatus.${run.status}`;
+              const statusMeta =
+                run.status === 'completed'
+                  ? { color: 'var(--positive-ink)', background: 'var(--positive-soft)', Icon: CheckCircle2 }
+                  : run.status === 'failed'
+                    ? { color: 'var(--negative-ink)', background: 'var(--negative-soft)', Icon: XCircle }
+                    : { color: 'var(--warning-ink)', background: 'var(--warning-soft)', Icon: AlertTriangle };
+              const StatusIcon = statusMeta.Icon;
               return (
               <DataTableRow key={run.id} className="border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <DataTableRowHeader className="py-2.5 pr-3 text-left font-normal whitespace-nowrap">
@@ -224,12 +231,10 @@ export function SyncRunHistory({ data, nowTick }: SyncRunHistoryProps) {
                 </DataTableCell>
                 <DataTableCell className="py-2.5 pr-3">
                   <span
-                    className="inline-flex px-2 py-0.5 rounded-full font-bold"
-                    style={{
-                      color: run.status === 'completed' ? 'var(--positive-ink)' : 'var(--warning-ink)',
-                      background: run.status === 'completed' ? 'var(--positive-soft)' : 'var(--warning-soft)',
-                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold"
+                    style={{ color: statusMeta.color, background: statusMeta.background }}
                   >
+                    <StatusIcon className="w-3.5 h-3.5" aria-hidden="true" />
                     {isTranslationKey(statusKey) ? t(statusKey) : run.status}
                   </span>
                 </DataTableCell>

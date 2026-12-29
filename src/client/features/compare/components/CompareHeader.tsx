@@ -24,7 +24,7 @@ export function CompareHeader({ copied, onCopyShareUrl }: CompareHeaderProps) {
       <button
         type="button"
         onClick={onCopyShareUrl}
-        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
+        className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-9 px-3.5 py-2 rounded-lg border text-xs font-semibold cursor-pointer"
         style={{ background: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--ink-secondary)' }}
       >
         {copied ? (

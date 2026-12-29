@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star } from 'lucide-react';
 import {
@@ -60,6 +60,8 @@ export function ScreenerTable({
   onToggleCompareFigi,
 }: ScreenerTableProps) {
   const { t } = useI18n();
+  const limitHintId = useId();
+  const compareLimitReached = compareFigis.length >= 4;
   const prevSortRef = useRef({ sortBy, sortDir });
   const [sortAnnouncement, setSortAnnouncement] = useState('');
 
@@ -75,19 +77,25 @@ export function ScreenerTable({
   }, [sortBy, sortDir, t]);
 
   return (
-    <section className="vp-card rounded-2xl overflow-hidden">
+    <section aria-busy={loading} className="vp-card rounded-2xl overflow-hidden">
+      {compareLimitReached && (
+        <span id={limitHintId} className="sr-only">
+          {t('screener.compareLimitReached')}
+        </span>
+      )}
       <div className="vp-halftone-cyan px-5 py-3.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--border-default)', color: 'var(--ink-muted)' }}>
         <StatusAnnouncer as="span">
           {t('screener.showing')} <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{rows.length}</strong> {t('screener.ofCount')}{' '}
           <strong className="font-mono-num" style={{ color: 'var(--ink-primary)' }}>{totalCount}</strong> {t('screener.developedEquitiesNote')}
         </StatusAnnouncer>
         <StatusAnnouncer visuallyHidden message={sortAnnouncement} />
+        <StatusAnnouncer visuallyHidden message={loading ? t('screener.loadingResults') : ''} />
         <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={page === 0}
             onClick={() => onPageChange(Math.max(0, page - 1))}
-            className="px-2.5 py-1 rounded border font-semibold cursor-pointer disabled:opacity-40"
+            className="min-h-[44px] sm:min-h-8 px-2.5 py-1 rounded border font-semibold cursor-pointer disabled:opacity-40"
             style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
           >
             {t('screener.prev')}
@@ -99,7 +107,7 @@ export function ScreenerTable({
             type="button"
             disabled={(page + 1) * PAGE_SIZE >= totalCount}
             onClick={() => onPageChange(page + 1)}
-            className="px-2.5 py-1 rounded border font-semibold cursor-pointer disabled:opacity-40"
+            className="min-h-[44px] sm:min-h-8 px-2.5 py-1 rounded border font-semibold cursor-pointer disabled:opacity-40"
             style={{ background: 'var(--bg-surface-subtle)', borderColor: 'var(--border-default)', color: 'var(--ink-primary)' }}
           >
             {t('screener.next')}
@@ -143,10 +151,11 @@ export function ScreenerTable({
                     <input
                       type="checkbox"
                       checked={compareFigis.includes(row.shareClassFigi)}
-                      disabled={!compareFigis.includes(row.shareClassFigi) && compareFigis.length >= 4}
+                      disabled={compareLimitReached && !compareFigis.includes(row.shareClassFigi)}
                       onChange={() => onToggleCompareFigi(row.shareClassFigi)}
                       aria-label={t('screener.selectForComparison', { name: row.name })}
-                      className="mt-1.5 rounded cursor-pointer accent-blue-600 w-6 h-6"
+                      aria-describedby={compareLimitReached && !compareFigis.includes(row.shareClassFigi) ? limitHintId : undefined}
+                      className="mt-0.5 sm:mt-1.5 rounded cursor-pointer accent-blue-600 w-11 h-11 sm:w-6 sm:h-6"
                       style={{ accentColor: 'var(--ink-primary)' }}
                     />
                     <button
@@ -201,7 +210,10 @@ export function ScreenerTable({
                 <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.fwdPe)}</DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{formatMultiple(row.pbRatio)}</DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-right font-mono-num">{row.fcfYieldPct.toFixed(1)}%</DataTableCell>
-                <DataTableCell className="py-1.5 px-3 text-right font-mono-num font-semibold" style={{ color: 'var(--positive)' }}>
+                <DataTableCell
+                  className="py-1.5 px-3 text-right font-mono-num font-semibold"
+                  style={{ color: row.shareholderYieldPct >= 0 ? 'var(--positive)' : 'var(--negative)' }}
+                >
                   {row.shareholderYieldPct.toFixed(2)}%
                 </DataTableCell>
                 <DataTableCell className="py-1.5 px-3 text-center">

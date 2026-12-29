@@ -35,7 +35,7 @@ const NotFoundPage = lazy(() =>
 function RouteFallback() {
   const { t } = useI18n();
   return (
-    <div className="space-y-4 animate-pulse" role="status" aria-label={t('common.loadingView')}>
+    <div className="space-y-4 animate-pulse" role="status" aria-busy="true" aria-label={t('common.loadingView')}>
       <div className="h-14 rounded-xl" style={{ background: 'var(--bg-surface-subtle)' }} />
       <div className="h-72 rounded-xl" style={{ background: 'var(--bg-surface-subtle)' }} />
     </div>

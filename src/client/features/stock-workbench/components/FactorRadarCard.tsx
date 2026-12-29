@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { EmptyState } from '@/client/components/AsyncState';
 import { getChartPalette } from '@/client/components/charts/chartPalette';
 import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { useTheme } from '@/client/lib/theme';
@@ -11,13 +13,21 @@ interface FactorRadarCardProps {
 export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCardProps) {
   const { t } = useI18n();
   const { theme } = useTheme();
+  const listId = useId();
   const palette = getChartPalette(theme);
-  // Unified design system: Prism Blue for quantitative factor radar & bars.
-  const barColor = 'linear-gradient(90deg, #0B3D91 0%, #00A3D9 100%)';
   const radarFill = palette.radarFill;
   const radarStroke = palette.radarStroke;
 
-  if (!factorPercentiles) return null;
+  if (!factorPercentiles) {
+    return (
+      <section className="vp-card rounded-2xl p-5">
+        <h2 className="font-display text-sm font-bold mb-4" style={{ color: 'var(--ink-primary)' }}>
+          {t('stock.factorRadar')}
+        </h2>
+        <EmptyState message={t('common.empty')} compact />
+      </section>
+    );
+  }
 
   const axes = [
     { label: t('stock.radarAxisVal'), val: factorPercentiles.value },
@@ -55,7 +65,14 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
       </div>
       <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
         <div className="md:col-span-4 flex justify-center">
-          <svg width="180" height="180" viewBox="0 0 180 180" role="img" aria-label={t('stock.radarAriaLabel')}>
+          <svg
+            width="180"
+            height="180"
+            viewBox="0 0 180 180"
+            role="img"
+            aria-label={t('stock.radarAriaLabel')}
+            aria-describedby={listId}
+          >
             {[25, 50, 75, 100].map((ring) => (
               <polygon
                 key={ring}
@@ -92,7 +109,7 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
             })}
           </svg>
         </div>
-        <div className="md:col-span-8 space-y-2.5">
+        <div id={listId} className="md:col-span-8 space-y-2.5">
           {[
             { label: t('stock.radarFullVal'), val: factorPercentiles.value },
             { label: t('stock.radarFullFcf'), val: factorPercentiles.cashFlow },
@@ -112,7 +129,7 @@ export function FactorRadarCard({ security, factorPercentiles }: FactorRadarCard
                   className="h-full rounded-full"
                   style={{
                     width: `${axis.val}%`,
-                    background: barColor,
+                    background: radarStroke,
                   }}
                 />
               </div>

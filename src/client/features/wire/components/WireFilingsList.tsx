@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, FileCheck2, Eye } from 'lucide-react';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
@@ -15,8 +15,17 @@ interface WireFilingsListProps {
 }
 
 export function WireFilingsList({ data, loading = false }: WireFilingsListProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const enLang = locale === 'ko' ? 'en' : undefined;
   const [previewFiling, setPreviewFiling] = useState<RegulatoryFiling | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewTriggerRef = useRef<HTMLElement | null>(null);
+  const closePreview = useCallback(() => setPreviewOpen(false), []);
+  const restorePreviewTriggerFocus = useCallback(() => {
+    previewTriggerRef.current?.focus();
+    previewTriggerRef.current = null;
+  }, []);
+
   const formatRegime = (regime: string) => {
     const key = `regime.${regime}`;
     return isTranslationKey(key) ? t(key) : regime.replace(/_/g, ' ');
@@ -47,7 +56,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
           style={{ borderColor: 'var(--border-default)', color: 'var(--ink-primary)', background: 'var(--bg-surface)' }}
         >
           <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          {t('wire.exportCsv')}
+          {t('wire.exportCsv')} ({data.filings.length})
         </button>
       </div>
 
@@ -74,15 +83,22 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
               <span className="font-mono-num font-bold" style={{ color: 'var(--accent-blue)' }}>
                 {formatRegime(f.regime)} · {f.docCode}
               </span>
-              <Link to={`/stocks/${f.shareClassFigi}`} className="font-mono-num font-bold hover:underline">
+              <Link
+                to={`/stocks/${f.shareClassFigi}`}
+                className="inline-flex items-center font-mono-num font-bold hover:underline min-h-[44px] sm:min-h-[24px]"
+              >
                 {f.primaryTicker} ({f.countryCode})
               </Link>
             </div>
             <div className="flex items-start justify-between gap-2">
-              <div className="text-sm font-bold leading-snug">{f.title}</div>
+              <div className="text-sm font-bold leading-snug" lang={enLang}>{f.title}</div>
               <button
                 type="button"
-                onClick={() => setPreviewFiling(f)}
+                onClick={(e) => {
+                  previewTriggerRef.current = e.currentTarget;
+                  setPreviewFiling(f);
+                  setPreviewOpen(true);
+                }}
                 className="inline-flex items-center gap-1 shrink-0 min-h-[24px] min-w-[24px] px-2 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer hover:underline"
                 style={{ borderColor: 'var(--border-default)', color: 'var(--ink-secondary)', background: 'var(--bg-surface)' }}
               >
@@ -90,7 +106,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
                 {t('wire.preview')}
               </button>
             </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={enLang}>
               {f.aiSummary}
             </p>
             <div className="flex items-center justify-between pt-1">
@@ -100,6 +116,7 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
                 ticker={f.primaryTicker}
                 regime={formatRegime(f.regime)}
                 docCode={f.docCode}
+                className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[24px] text-xs font-medium hover:underline"
               />
               <span className="font-mono-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {f.filedAt.slice(0, 10)}
@@ -110,7 +127,12 @@ export function WireFilingsList({ data, loading = false }: WireFilingsListProps)
       </div>
 
       {previewFiling && (
-        <FilingPreviewModal filing={previewFiling} onClose={() => setPreviewFiling(null)} />
+        <FilingPreviewModal
+          filing={previewFiling}
+          open={previewOpen}
+          onClose={closePreview}
+          onAfterClose={restorePreviewTriggerFocus}
+        />
       )}
     </section>
   );

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import { ExternalSourceLink } from '@/client/components/ExternalSourceLink';
-import { useI18n } from '@/client/lib/i18n';
+import { isTranslationKey, useI18n } from '@/client/lib/i18n';
 import { EmptyState } from '@/client/components/AsyncState';
 import type { RegulatoryFiling } from '@/shared/types';
 
@@ -10,7 +10,12 @@ interface RecentFilingsProps {
 }
 
 export function RecentFilings({ filings }: RecentFilingsProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const enLang = locale === 'ko' ? 'en' : undefined;
+  const formatRegime = (regime: string) => {
+    const key = `regime.${regime}`;
+    return isTranslationKey(key) ? t(key) : regime.replace(/_/g, ' ');
+  };
 
   return (
     <section className="lg:col-span-4 vp-card rounded-2xl overflow-hidden">
@@ -35,7 +40,7 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
         </Link>
       </div>
 
-      <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="divide-y divide-[var(--border-subtle)]">
         {filings.length === 0 && (
           <div className="px-4 py-6">
             <EmptyState message={t('common.empty')} compact />
@@ -45,20 +50,20 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
           <div key={f.id} className="px-4 py-3 space-y-1.5 vp-row-hover transition-colors">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-mono-num font-bold" style={{ color: 'var(--accent-blue)' }}>
-                {f.regime.replace('_', ' ')} · {f.docCode}
+                {formatRegime(f.regime)} · {f.docCode}
               </span>
               <Link
                 to={`/stocks/${f.shareClassFigi}`}
-                className="font-mono-num font-bold hover:underline"
+                className="inline-flex items-center min-h-[44px] sm:min-h-[24px] font-mono-num font-bold hover:underline"
                 style={{ color: 'var(--ink-primary)' }}
               >
                 {f.primaryTicker}
               </Link>
             </div>
-            <div className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--ink-primary)' }}>
+            <div className="text-[13px] font-semibold leading-snug" style={{ color: 'var(--ink-primary)' }} lang={enLang}>
               {f.title}
             </div>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }} lang={enLang}>
               {f.aiSummary}
             </p>
             <ExternalSourceLink
@@ -67,6 +72,7 @@ export function RecentFilings({ filings }: RecentFilingsProps) {
               ticker={f.primaryTicker}
               regime={f.regime.replace(/_/g, ' ')}
               docCode={f.docCode}
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-[24px] text-xs font-medium hover:underline"
             />
           </div>
         ))}

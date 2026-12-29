@@ -54,6 +54,10 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
   const countryOptions = COUNTRIES.map((c) => ({ value: c, label: c }));
   const etfOptions = ANCHOR_ETFS.map((e) => ({ value: e, label: e }));
   const styleOptions = VALUE_STYLES.map((st) => ({ value: st.id, label: t(st.labelKey) }));
+  const invalidMaxFwdPe = error !== null && maxFwdPe.trim() !== '' && !Number.isFinite(Number(maxFwdPe));
+  const invalidMaxPb = error !== null && maxPb.trim() !== '' && !Number.isFinite(Number(maxPb));
+  const invalidMinFcfYield = error !== null && minFcfYield.trim() !== '' && !Number.isFinite(Number(minFcfYield));
+  const invalidMinShYield = error !== null && minShareholderYield.trim() !== '' && !Number.isFinite(Number(minShareholderYield));
 
   return (
     <section
@@ -70,7 +74,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             key={preset.id}
             type="button"
             onClick={() => applyPreset(preset)}
-            className="px-2.5 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:opacity-85"
+            className="inline-flex items-center min-h-[44px] sm:min-h-8 px-2.5 py-1 rounded-full border text-xs font-semibold cursor-pointer transition-colors hover:opacity-85"
             style={{
               background: 'var(--bg-surface-subtle)',
               borderColor: 'var(--border-default)',
@@ -93,7 +97,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('screener.searchPlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+            className="w-full px-3 py-2 rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
         </div>
@@ -115,13 +119,17 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             id="screener-max-pe"
             type="number"
             step="0.5"
-            aria-invalid={error !== null && maxFwdPe.trim() !== '' && !Number.isFinite(Number(maxFwdPe)) ? true : undefined}
+            aria-invalid={invalidMaxFwdPe ? true : undefined}
+            aria-describedby={invalidMaxFwdPe ? 'screener-max-pe-error' : undefined}
             value={maxFwdPe}
             onChange={(e) => setMaxFwdPe(e.target.value)}
             placeholder={t('screener.pePlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
+            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+            style={{ background: 'var(--bg-canvas)', borderColor: invalidMaxFwdPe ? 'var(--negative)' : 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
+          {invalidMaxFwdPe && (
+            <p id="screener-max-pe-error" className="sr-only">{t('screener.error.numeric')}</p>
+          )}
         </div>
 
         <div>
@@ -132,7 +140,7 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             id="screener-thesis"
             value={thesisStatus}
             onChange={(e) => setThesisStatus(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border text-sm outline-none"
+            className="w-full px-3 py-2 rounded-lg border text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
           >
             <option value="">{t('screener.allThesisStates')}</option>
@@ -154,13 +162,17 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             id="screener-max-pb"
             type="number"
             step="0.1"
-            aria-invalid={error !== null && maxPb.trim() !== '' && !Number.isFinite(Number(maxPb)) ? true : undefined}
+            aria-invalid={invalidMaxPb ? true : undefined}
+            aria-describedby={invalidMaxPb ? 'screener-max-pb-error' : undefined}
             value={maxPb}
             onChange={(e) => setMaxPb(e.target.value)}
             placeholder={t('screener.pbPlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
+            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+            style={{ background: 'var(--bg-canvas)', borderColor: invalidMaxPb ? 'var(--negative)' : 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
+          {invalidMaxPb && (
+            <p id="screener-max-pb-error" className="sr-only">{t('screener.error.numeric')}</p>
+          )}
         </div>
 
         <div>
@@ -171,13 +183,17 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             id="screener-min-fcf"
             type="number"
             step="0.5"
-            aria-invalid={error !== null && minFcfYield.trim() !== '' && !Number.isFinite(Number(minFcfYield)) ? true : undefined}
+            aria-invalid={invalidMinFcfYield ? true : undefined}
+            aria-describedby={invalidMinFcfYield ? 'screener-min-fcf-error' : undefined}
             value={minFcfYield}
             onChange={(e) => setMinFcfYield(e.target.value)}
             placeholder={t('screener.fcfPlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
+            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+            style={{ background: 'var(--bg-canvas)', borderColor: invalidMinFcfYield ? 'var(--negative)' : 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
+          {invalidMinFcfYield && (
+            <p id="screener-min-fcf-error" className="sr-only">{t('screener.error.numeric')}</p>
+          )}
         </div>
 
         <div>
@@ -188,13 +204,17 @@ export function ScreenerFilterBar({ controls, error }: ScreenerFilterBarProps) {
             id="screener-min-sh"
             type="number"
             step="0.5"
-            aria-invalid={error !== null && minShareholderYield.trim() !== '' && !Number.isFinite(Number(minShareholderYield)) ? true : undefined}
+            aria-invalid={invalidMinShYield ? true : undefined}
+            aria-describedby={invalidMinShYield ? 'screener-min-sh-error' : undefined}
             value={minShareholderYield}
             onChange={(e) => setMinShareholderYield(e.target.value)}
             placeholder={t('screener.shPlaceholder')}
-            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num outline-none"
-            style={{ background: 'var(--bg-canvas)', borderColor: 'var(--border-control)', color: 'var(--ink-primary)' }}
+            className="w-full px-3 py-2 rounded-lg border text-sm font-mono-num focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+            style={{ background: 'var(--bg-canvas)', borderColor: invalidMinShYield ? 'var(--negative)' : 'var(--border-control)', color: 'var(--ink-primary)' }}
           />
+          {invalidMinShYield && (
+            <p id="screener-min-sh-error" className="sr-only">{t('screener.error.numeric')}</p>
+          )}
         </div>
 
         <FilterChipGroup
