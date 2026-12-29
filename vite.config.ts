@@ -18,7 +18,7 @@ export default defineConfig({
     },
   },
   environments: {
-    value_prism: {
+    ssr: {
       build: {
         minify: true,
         sourcemap: false,

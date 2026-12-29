@@ -27,7 +27,7 @@ import { createSyncBatchCacheStore } from './sync-batch-cache';
 import type { SyncStage } from '../src/shared/types';
 import { createD1RestAdapter, createKvRestAdapter } from './cf-rest';
 
-// Non-secret resource IDs from wrangler.jsonc; overridable via env for forks.
+// Non-secret resource IDs from cloudflare.config.ts; overridable via env for forks.
 const DEFAULT_DATABASE_ID = '3c791fe8-3189-4a54-a9d4-99eceea1c9ef';
 const DEFAULT_KV_NAMESPACE_ID = 'c6d0c48cad6e41a7a4893cd3ec47b767';
 

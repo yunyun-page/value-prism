@@ -15,7 +15,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const distDir = path.resolve(process.cwd(), 'dist');
+const scanRoots = [
+  path.resolve(process.cwd(), '.cloudflare', 'output'),
+  path.resolve(process.cwd(), 'dist'),
+];
 const SECRET_FILE = /^\.dev\.vars$|^\.env(\..*)?$/;
 
 function stripSecrets(dir) {
@@ -33,9 +36,9 @@ function stripSecrets(dir) {
   return removed;
 }
 
-const removed = stripSecrets(distDir);
+const removed = scanRoots.flatMap((dir) => stripSecrets(dir));
 if (removed.length > 0) {
   console.log(`[strip-build-secrets] Removed secret file(s) from build output: ${removed.join(', ')}`);
 } else {
-  console.log('[strip-build-secrets] No secret files found under dist/.');
+  console.log('[strip-build-secrets] No secret files found under build output.');
 }

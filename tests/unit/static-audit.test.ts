@@ -247,7 +247,7 @@ describe('Value Prism Static Compliance & Architecture Audit', () => {
     ).toBe(INLINE_THEME_SCRIPT_SHA256);
 
     // If a production build is present, the served document must hash identically.
-    const distHtmlPath = path.resolve(process.cwd(), 'dist/client/index.html');
+    const distHtmlPath = path.resolve(process.cwd(), '.cloudflare/output/v1/workers/default/assets/index.html');
     if (assertBuildPresent(distHtmlPath)) {
       const distScript = extractInlineScript(fs.readFileSync(distHtmlPath, 'utf8'));
       expect(distScript).toBeTruthy();

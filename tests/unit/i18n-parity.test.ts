@@ -337,7 +337,7 @@ describe('i18n dictionary parity', () => {
   });
 
   it('emits separate async en and ko chunks and excludes both dictionaries from index-*.js', () => {
-    const distClientDir = path.resolve(process.cwd(), 'dist/client');
+    const distClientDir = path.resolve(process.cwd(), '.cloudflare/output/v1/workers/default/assets');
     const distHtmlPath = path.join(distClientDir, 'index.html');
     const assetsDir = path.join(distClientDir, 'assets');
     if (!assertBuildPresent(distHtmlPath) || !fs.existsSync(assetsDir)) {

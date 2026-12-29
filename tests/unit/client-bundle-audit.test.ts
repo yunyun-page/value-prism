@@ -31,7 +31,7 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
   });
 
   it('emits no icons-vendor preload, keeps react-vendor decoupled, and excludes lazy-only icons from initial entry', () => {
-    const distClientDir = path.resolve(root, 'dist/client');
+    const distClientDir = path.resolve(root, '.cloudflare/output/v1/workers/default/assets');
     const indexHtmlPath = path.join(distClientDir, 'index.html');
     if (!assertBuildPresent(indexHtmlPath)) {
       return;
@@ -41,7 +41,7 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
     const assetsDir = path.join(distClientDir, 'assets');
     const assetFiles = fs.readdirSync(assetsDir);
 
-    // 1. No icons-vendor chunk in dist/client/assets/ or dist/client/index.html.
+    // 1. No icons-vendor chunk in assets/ or index.html.
     expect(assetFiles.filter((file) => file.startsWith('icons-vendor-'))).toEqual([]);
     expect(indexHtml).not.toContain('icons-vendor');
 

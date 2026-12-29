@@ -58,7 +58,7 @@ describe('Cloudflare Worker Bundle & Import Hygiene Audit', () => {
   });
 
   it('keeps the built Worker eager startup bundle minified, under 180 kB, and free of dead SDK/seed code', () => {
-    const workerDistDir = path.resolve(root, 'dist/value_prism');
+    const workerDistDir = path.resolve(root, '.cloudflare/output/v1/workers/default/bundle');
     const entryPath = path.join(workerDistDir, 'index.js');
     if (!assertBuildPresent(entryPath)) {
       return;
