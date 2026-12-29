@@ -1,6 +1,6 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
 	worker: {
 		name: "value-prism",
 		compatibilityDate: "2026-12-06",
@@ -36,9 +36,10 @@ export default defineConfig({
 			// (scripts/run-sync-direct.ts) with GitHub Secrets, so provider keys are
 			// intentionally absent from the Worker.
 			GEMINI_ENABLED: bindings.text("true"),
-			// Fail-closed default: deployed edges run as production unless a local
-			// `.dev.vars` explicitly overrides it to development.
-			ENVIRONMENT: bindings.text("production"),
+			// Fail-closed default: every mode except explicit `development` (Vite dev / E2E)
+			// runs as production, because `.dev.vars` no longer overrides `bindings.text(...)`
+			// under `@cloudflare/vite-plugin` v2.
+			ENVIRONMENT: bindings.text(mode === "development" ? "development" : "production"),
 			DB: bindings.d1({
 				name: "value-prism-db",
 				id: "3c791fe8-3189-4a54-a9d4-99eceea1c9ef",
@@ -51,4 +52,4 @@ export default defineConfig({
 			ASSETS: bindings.assets(),
 		},
 	},
-});
+}));
