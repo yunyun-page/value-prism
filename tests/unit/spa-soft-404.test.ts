@@ -82,10 +82,10 @@ describe('SPA soft-404 hardening (Track A2)', () => {
   });
 
   it('routes every path through the worker first so unknown routes cannot bypass the 404 rewrite', () => {
-    const wrangler = fs.readFileSync(path.resolve(process.cwd(), 'wrangler.jsonc'), 'utf8');
-    expect(wrangler).toContain('"run_worker_first": ["/*"]');
+    const config = fs.readFileSync(path.resolve(process.cwd(), 'cloudflare.config.ts'), 'utf8');
+    expect(config).toMatch(/runWorkerFirst:\s*\[\s*"\/\*"/);
     // The Worker delegates non-API requests to `env.ASSETS`; without the explicit
     // assets binding it is undefined and every non-API path would 404.
-    expect(wrangler).toContain('"binding": "ASSETS"');
+    expect(config).toMatch(/ASSETS:\s*bindings\.assets\(\)/);
   });
 });

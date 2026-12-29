@@ -16,7 +16,7 @@ if (!threw) {
   process.exit(1);
 }
 
-if (!fs.existsSync(path.resolve(process.cwd(), 'dist', 'value_prism', 'index.js'))) {
+if (!fs.existsSync(path.resolve(process.cwd(), '.cloudflare', 'output', 'v1', 'workers', 'default', 'bundle', 'index.js'))) {
   const build = spawnSync('npm run build', { shell: true, stdio: 'inherit' });
   if (build.status !== 0) process.exit(build.status ?? 1);
 }

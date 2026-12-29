@@ -31,7 +31,7 @@ describe('Client Bundle & Icon Chunking Regression Audit', () => {
   });
 
   it('emits no icons-vendor preload, keeps react-vendor decoupled, and excludes lazy-only icons from initial entry', () => {
-    const distClientDir = path.resolve(root, 'dist/client');
+    const distClientDir = path.resolve(root, '.cloudflare/output/v1/workers/default/assets');
     const indexHtmlPath = path.join(distClientDir, 'index.html');
     if (!assertBuildPresent(indexHtmlPath)) {
       return;

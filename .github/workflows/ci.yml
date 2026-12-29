@@ -109,17 +109,18 @@ jobs:
       - name: Assert no source maps or secrets leaked into the build output
         shell: bash
         run: |
-          if find dist -name '*.map' -print -quit | grep -q .; then
-            echo "::error::Source maps found in dist/; production builds must not ship them."
-            find dist -name '*.map'
+          OUTPUT_DIR=".cloudflare/output"
+          if find "$OUTPUT_DIR" -name '*.map' -print -quit | grep -q .; then
+            echo "::error::Source maps found in $OUTPUT_DIR; production builds must not ship them."
+            find "$OUTPUT_DIR" -name '*.map'
             exit 1
           fi
-          if find dist \( -name '.dev.vars' -o -name '.env' -o -name '.env.*' \) -print -quit | grep -q .; then
-            echo "::error::Secret/env file found in dist/."
-            find dist \( -name '.dev.vars' -o -name '.env' -o -name '.env.*' \)
+          if find "$OUTPUT_DIR" \( -name '.dev.vars' -o -name '.env' -o -name '.env.*' \) -print -quit | grep -q .; then
+            echo "::error::Secret/env file found in $OUTPUT_DIR."
+            find "$OUTPUT_DIR" \( -name '.dev.vars' -o -name '.env' -o -name '.env.*' \)
             exit 1
           fi
-          echo "Build output clean: no source maps, no .dev.vars/.env anywhere under dist/."
+          echo "Build output clean: no source maps, no .dev.vars/.env anywhere under $OUTPUT_DIR."
 
   e2e:
     name: E2E (Shard ${{ matrix.shard }}/4)

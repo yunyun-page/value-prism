@@ -12,9 +12,10 @@
     "lint": "eslint src tests scripts",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "cf-typegen": "wrangler types",
-    "db:migrate:local": "wrangler d1 migrations apply value-prism-db --local",
-    "test:evals": "node evals/run.mjs"
+    "cf-typegen": "cf workers types",
+    "db:migrate:local": "cf d1 migrations apply 3c791fe8-3189-4a54-a9d4-99eceea1c9ef --local",
+    "test:evals": "node evals/run.mjs",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
@@ -28,7 +29,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@cloudflare/vite-plugin": "^1.13.0",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@cloudflare/workers-types": "^5.20261223.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
@@ -37,6 +38,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "cf": "^1.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "tailwindcss": "^4.1.0",
